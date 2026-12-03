@@ -340,7 +340,7 @@ pub(crate) fn disambiguate_utc_offset_override(values: &[String]) -> Option<(Str
 // Value-shape datetime recoveries — from a single value up
 // ═══════════════════════════════════════════════════════════════════════════════
 //
-// The model reads a one-value column (`finetype infer -i`, `ft_infer(v)`) with no
+// The model reads a one-value column (`finetype infer -i`, `finetype_infer(v)`) with no
 // sibling values to correct it, and before these rules nothing read these four
 // shapes from one headerless value. Rule 14 reads a duration only on the `sedol`
 // label and from three values; Rule 2 reads a short date only when the label is

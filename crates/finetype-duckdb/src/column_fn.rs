@@ -1,32 +1,32 @@
-//! Column-level helpers shared by the `ft_profile` and `ft_detail` aggregates.
+//! Column-level helpers shared by the `finetype_profile` and `finetype_detail` aggregates.
 //!
 //! Both aggregates live in `profile_agg.rs` and share one state: a seeded
 //! reservoir of up to `PROFILE_SAMPLE_CAP` values per group, plus the first
-//! header hint the group saw. `ft_profile` finalizes that state into a
-//! three-field STRUCT; `ft_detail` finalizes the same state into the full
+//! header hint the group saw. `finetype_profile` finalizes that state into a
+//! three-field STRUCT; `finetype_detail` finalizes the same state into the full
 //! classification as a JSON string, formatted here. Because the sample is
-//! shared, `ft_detail(col)` explains the verdict `ft_profile(col)` gives over the
+//! shared, `finetype_detail(col)` explains the verdict `finetype_profile(col)` gives over the
 //! same rows.
 //!
 //! Usage:
 //! ```sql
-//! -- Why did the column type as it did? One row, the same sample as ft_profile.
-//! SELECT ft_detail(col_value) FROM values_table;
+//! -- Why did the column type as it did? One row, the same sample as finetype_profile.
+//! SELECT finetype_detail(col_value) FROM values_table;
 //!
 //! -- Per column, with the column's name as the header hint
-//! SELECT col_name, ft_detail(col_value, col_name)
+//! SELECT col_name, finetype_detail(col_value, col_name)
 //! FROM values_table GROUP BY col_name;
 //! ```
 //!
 //! Both aggregates take an aggregate-level `ORDER BY` on DuckDB 2.0. On DuckDB
-//! 1.5, `ft_profile(col ORDER BY col)` and `ft_detail(col ORDER BY col)` read
+//! 1.5, `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)` read
 //! out of bounds inside DuckDB (see `profile_agg.rs`).
 
 use crate::type_mapping;
 
 use finetype_model::ColumnResult;
 
-/// Sample cap for the `ft_profile` and `ft_detail` aggregates. The classifier pools
+/// Sample cap for the `finetype_profile` and `finetype_detail` aggregates. The classifier pools
 /// `sample_size` (100) values, so keeping more is wasted work: each group's
 /// state holds at most this many values however many rows it sees, which is
 /// what lets the aggregate run over a whole column without materialising it.

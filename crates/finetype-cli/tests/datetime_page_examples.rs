@@ -149,7 +149,7 @@ fn ft_infer_reads_the_page_loop_as_the_cli_does() {
         .collect();
     let ext_dir = std::env::temp_dir().join(format!("finetype-ext-{}", std::process::id()));
     let sql = format!(
-        "SET extension_directories=['{}'];\nLOAD '{}';\nSELECT ft_infer(v) FROM (VALUES {}) t(i, v) ORDER BY i;",
+        "SET extension_directories=['{}'];\nLOAD '{}';\nSELECT finetype_infer(v) FROM (VALUES {}) t(i, v) ORDER BY i;",
         ext_dir.display(),
         extension.display(),
         rows.join(", ")
@@ -173,7 +173,7 @@ fn ft_infer_reads_the_page_loop_as_the_cli_does() {
     assert_eq!(
         ext_labels.len(),
         values.len(),
-        "ft_infer returned {} rows for {} values: {ext_labels:?}",
+        "finetype_infer returned {} rows for {} values: {ext_labels:?}",
         ext_labels.len(),
         values.len()
     );
@@ -182,7 +182,7 @@ fn ft_infer_reads_the_page_loop_as_the_cli_does() {
     let missed = misses(&answers);
     assert!(
         missed.is_empty(),
-        "ft_infer read {} of the page's eight outside the expected type:\n  {}",
+        "finetype_infer read {} of the page's eight outside the expected type:\n  {}",
         missed.len(),
         missed.join("\n  ")
     );
@@ -190,12 +190,12 @@ fn ft_infer_reads_the_page_loop_as_the_cli_does() {
         .iter()
         .filter_map(|(v, ext)| {
             let cli = cli_infer(v);
-            (cli != *ext).then(|| format!("{v:?}: ft_infer {ext}, CLI {cli}"))
+            (cli != *ext).then(|| format!("{v:?}: finetype_infer {ext}, CLI {cli}"))
         })
         .collect();
     assert!(
         disagree.is_empty(),
-        "ft_infer and finetype infer -i disagree:\n  {}",
+        "finetype_infer and finetype infer -i disagree:\n  {}",
         disagree.join("\n  ")
     );
 }

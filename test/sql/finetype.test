@@ -9,9 +9,9 @@
 # single-value labels (e.g. a bare email or UUID) are deliberately not asserted
 # here so a routine retrain does not break the community rebuild.
 
-# Before loading the extension, ft_infer() does not exist.
+# Before loading the extension, finetype_infer() does not exist.
 statement error
-SELECT ft_infer('hello');
+SELECT finetype_infer('hello');
 ----
 Catalog Error
 
@@ -20,97 +20,97 @@ require finetype
 
 # Version string is well-formed.
 query I
-SELECT ft_version() LIKE 'finetype %';
+SELECT finetype_version() LIKE 'finetype %';
 ----
 true
 
 # Validation-backed types are stable.
 query I
-SELECT ft_infer('https://example.com');
+SELECT finetype_infer('https://example.com');
 ----
 technology.internet.url
 
 query I
-SELECT ft_infer('2024-01-15');
+SELECT finetype_infer('2024-01-15');
 ----
 datetime.date.iso
 
 query I
-SELECT ft_infer('true');
+SELECT finetype_infer('true');
 ----
 representation.boolean.terms
 
 query I
-SELECT ft_infer('192.168.1.1');
+SELECT finetype_infer('192.168.1.1');
 ----
 technology.internet.ip_v4
 
 # NULL passes through as NULL.
 query I
-SELECT ft_infer(NULL);
+SELECT finetype_infer(NULL);
 ----
 NULL
 
 # Empty string is unknown.
 query I
-SELECT ft_infer('');
+SELECT finetype_infer('');
 ----
 unknown
 
 # Any string input classifies without error.
 statement ok
-SELECT ft_infer('user@example.com');
+SELECT finetype_infer('user@example.com');
 
-# ft_detail() is an aggregate. With no FROM it reads the one literal as a
+# finetype_detail() is an aggregate. With no FROM it reads the one literal as a
 # one-row column, and returns JSON carrying the type and a duckdb_type.
 query I
-SELECT ft_detail('192.168.1.1') LIKE '%technology.internet.ip_v4%';
+SELECT finetype_detail('192.168.1.1') LIKE '%technology.internet.ip_v4%';
 ----
 true
 
 query I
-SELECT ft_detail('192.168.1.1') LIKE '%INET%';
+SELECT finetype_detail('192.168.1.1') LIKE '%INET%';
 ----
 true
 
-# ft_cast() normalizes a boolean.
+# finetype_cast() normalizes a boolean.
 query I
-SELECT ft_cast('true');
+SELECT finetype_cast('true');
 ----
 true
 
-# ft_cast() passes a UUID through unchanged.
+# finetype_cast() passes a UUID through unchanged.
 query I
-SELECT ft_cast('550e8400-e29b-41d4-a716-446655440000');
+SELECT finetype_cast('550e8400-e29b-41d4-a716-446655440000');
 ----
 550e8400-e29b-41d4-a716-446655440000
 
-# ft_unpack() annotates a JSON object's fields.
+# finetype_unpack() annotates a JSON object's fields.
 query I
-SELECT ft_unpack('{"ip": "10.0.0.1"}') LIKE '%technology.internet.ip_v4%';
+SELECT finetype_unpack('{"ip": "10.0.0.1"}') LIKE '%technology.internet.ip_v4%';
 ----
 true
 
-# ft_unpack() on non-JSON returns NULL.
+# finetype_unpack() on non-JSON returns NULL.
 query I
-SELECT ft_unpack('not json');
+SELECT finetype_unpack('not json');
 ----
 NULL
 
-# ft_validate_text() checks a value against a JSON Schema fragment and names
-# the failed constraint. It returns a STRUCT, where the removed
-# finetype_validate scalar returned a bare VARCHAR.
+# finetype_validate_text() checks a value against a JSON Schema fragment and names
+# the failed constraint. It returns a STRUCT, where the finetype_validate scalar
+# removed in 0.6.57 returned a bare VARCHAR.
 query I
-SELECT ft_validate_text('192.168.1.1', '{"type":"string","minLength":5}').valid;
+SELECT finetype_validate_text('192.168.1.1', '{"type":"string","minLength":5}').valid;
 ----
 true
 
 query I
-SELECT ft_validate_text('ab', '{"type":"string","minLength":5}').constraint;
+SELECT finetype_validate_text('ab', '{"type":"string","minLength":5}').constraint;
 ----
 min_length
 
-# ft_profile is an aggregate over a column: it pools the column's values into one
+# finetype_profile is an aggregate over a column: it pools the column's values into one
 # sample and answers once. A homogeneous IPv4 column therefore profiles as ip_v4.
 statement ok
 CREATE TABLE ips AS SELECT * FROM (
@@ -118,11 +118,11 @@ CREATE TABLE ips AS SELECT * FROM (
 ) AS t(value);
 
 query I
-SELECT ft_profile(value).type FROM ips;
+SELECT finetype_profile(value).type FROM ips;
 ----
 technology.internet.ip_v4
 
-# ft_detail is the same aggregate with the full answer: one row per group, and
+# finetype_detail is the same aggregate with the full answer: one row per group, and
 # `samples` counts what the group read, so LIMIT on the result cannot shrink it.
 # The count is the sample size, not a model prediction.
 statement ok
@@ -131,51 +131,51 @@ CREATE TABLE dates AS SELECT * FROM (
 ) AS t(value);
 
 query I
-SELECT ft_detail(value) LIKE '%"samples": 4,%' FROM dates;
+SELECT finetype_detail(value) LIKE '%"samples": 4,%' FROM dates;
 ----
 true
 
 query I
-SELECT ft_detail(value) LIKE '%"samples": 4,%' FROM dates LIMIT 1;
+SELECT finetype_detail(value) LIKE '%"samples": 4,%' FROM dates LIMIT 1;
 ----
 true
 
 query I
-SELECT ft_detail(value, 'value') LIKE '%"samples": 4,%' FROM dates;
+SELECT finetype_detail(value, 'value') LIKE '%"samples": 4,%' FROM dates;
 ----
 true
 
 # Registered as an aggregate at both arities, and at no other kind.
 query III
 SELECT function_type, count(*), string_agg(parameter_types::VARCHAR, ' ' ORDER BY len(parameter_types))
-FROM duckdb_functions() WHERE function_name = 'ft_detail' GROUP BY function_type;
+FROM duckdb_functions() WHERE function_name = 'finetype_detail' GROUP BY function_type;
 ----
 aggregate	2	[VARCHAR] [VARCHAR, VARCHAR]
 
 # The list() forms are retired. The call as it used to be written fails at
 # bind, because list() is itself an aggregate ...
 statement error
-SELECT ft_detail(list(value)) FROM dates;
+SELECT finetype_detail(list(value)) FROM dates;
 ----
 Binder Error: aggregate function calls cannot be nested
 
 statement error
-SELECT ft_detail(list(value), 'value') FROM dates;
+SELECT finetype_detail(list(value), 'value') FROM dates;
 ----
 Binder Error: aggregate function calls cannot be nested
 
 # ... and the LIST signature itself is gone, however the list is built.
 statement error
-SELECT ft_detail(l) FROM (SELECT list(value) AS l FROM dates);
+SELECT finetype_detail(l) FROM (SELECT list(value) AS l FROM dates);
 ----
-Binder Error: No function matches the given name and argument types 'ft_detail(VARCHAR[])'
+Binder Error: No function matches the given name and argument types 'finetype_detail(VARCHAR[])'
 
 statement error
-SELECT ft_detail(l, 'value') FROM (SELECT list(value) AS l FROM dates);
+SELECT finetype_detail(l, 'value') FROM (SELECT list(value) AS l FROM dates);
 ----
-Binder Error: No function matches the given name and argument types 'ft_detail(VARCHAR[], 
+Binder Error: No function matches the given name and argument types 'finetype_detail(VARCHAR[], 
 
-# ft_detail explains the verdict ft_profile gave: both finalize one shared,
+# finetype_detail explains the verdict finetype_profile gave: both finalize one shared,
 # seeded reservoir, so over the same rows in one statement their labels are
 # equal. The column is shuffled emails and IPv4 addresses in unequal shares,
 # large enough to span chunks and threads, and sits where a different sample
@@ -189,12 +189,12 @@ FROM range(12000) t(i)
 ORDER BY hash(i);
 
 query I
-SELECT ft_detail(v) LIKE '{"type": "' || ft_profile(v).type || '",%' FROM mixed;
+SELECT finetype_detail(v) LIKE '{"type": "' || finetype_profile(v).type || '",%' FROM mixed;
 ----
 true
 
 query I
-SELECT ft_detail(v, 'v') LIKE '{"type": "' || ft_profile(v, 'v').type || '",%' FROM mixed;
+SELECT finetype_detail(v, 'v') LIKE '{"type": "' || finetype_profile(v, 'v').type || '",%' FROM mixed;
 ----
 true
 
@@ -202,8 +202,102 @@ true
 query II
 SELECT count(*), count(*) FILTER (WHERE agree) FROM (
     SELECT CASE WHEN k < 2 THEN 'a' WHEN k < 5 THEN 'b' ELSE 'c' END AS g,
-           ft_detail(v) LIKE '{"type": "' || ft_profile(v).type || '",%' AS agree
+           finetype_detail(v) LIKE '{"type": "' || finetype_profile(v).type || '",%' AS agree
     FROM mixed GROUP BY g
 );
 ----
 3	3
+
+# ── The deprecated ft_ aliases ────────────────────────────────────────────────
+# Each finetype_ function also answers to its ft_ name, the surface up to
+# 0.6.68, until 0.6.70. Each alias is the same implementation under another
+# name, so every pair below returns the same value over the same input.
+
+# Eight names, each registered as the same kinds under both prefixes.
+query I
+SELECT count(DISTINCT function_name) FROM duckdb_functions()
+WHERE function_name IN ('ft_infer', 'ft_detail', 'ft_cast', 'ft_unpack',
+    'ft_validate_text', 'ft_version', 'ft_validate', 'ft_profile');
+----
+8
+
+# Every ft_ registration has a finetype_ twin of the same name after the
+# prefix, kind, return type and parameters.
+query I
+SELECT count(*) FROM (
+    SELECT substr(function_name, 4), function_type, return_type,
+           parameters::VARCHAR, parameter_types::VARCHAR
+    FROM duckdb_functions() WHERE function_name LIKE 'ft\_%' ESCAPE '\'
+    EXCEPT
+    SELECT substr(function_name, 10), function_type, return_type,
+           parameters::VARCHAR, parameter_types::VARCHAR
+    FROM duckdb_functions() WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+);
+----
+0
+
+query I
+SELECT ft_version() = finetype_version();
+----
+true
+
+query I
+SELECT ft_infer('192.168.1.1') = finetype_infer('192.168.1.1');
+----
+true
+
+query I
+SELECT ft_cast('01/15/2024') = finetype_cast('01/15/2024');
+----
+true
+
+query I
+SELECT ft_unpack('{"ip": "10.0.0.1"}') = finetype_unpack('{"ip": "10.0.0.1"}');
+----
+true
+
+query I
+SELECT ft_validate_text('ab', '{"type":"string","minLength":5}')
+     = finetype_validate_text('ab', '{"type":"string","minLength":5}');
+----
+true
+
+query I
+SELECT ft_profile(value) = finetype_profile(value) FROM ips;
+----
+true
+
+query I
+SELECT ft_detail(value, 'value') = finetype_detail(value, 'value') FROM dates;
+----
+true
+
+query I
+SELECT count(*) FROM (
+    SELECT * FROM ft_profile('ips')
+    EXCEPT
+    SELECT * FROM finetype_profile('ips')
+);
+----
+0
+
+query I
+SELECT count(*) FROM (
+    SELECT * FROM ft_validate('ips', '{"properties": {"value": {"type": "string", "minLength": 9}}}')
+    EXCEPT
+    SELECT * FROM finetype_validate('ips', '{"properties": {"value": {"type": "string", "minLength": 9}}}')
+);
+----
+0
+
+# The macro reports something to compare: 10.0.0.1 and 8.8.8.8 are shorter than 9.
+query II
+SELECT total, rejects FROM finetype_validate('ips', '{"properties": {"value": {"type": "string", "minLength": 9}}}');
+----
+4	2
+
+# finetype_validate is the table macro, not the scalar of that name removed in
+# 0.6.57, so a call written for the old scalar fails at bind.
+statement error
+SELECT finetype_validate('192.168.1.1', '{"type":"string"}');
+----

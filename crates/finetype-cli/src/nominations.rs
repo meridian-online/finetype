@@ -1,7 +1,7 @@
 //! Type nominations: what a column IS, declared by the person who built it.
 //!
 //! A nomination is taken as given. FineType does not check it against the data
-//! and does not let inference overturn it — the drift contract is `ft_validate`
+//! and does not let inference overturn it — the drift contract is `finetype_validate`
 //! against a schema, and it stays where it is. What a nomination buys is that
 //! the label is *correct* rather than *guessed*, so everything the taxonomy
 //! states about that label — its Frictionless type, its format, its length and

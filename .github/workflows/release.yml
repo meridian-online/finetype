@@ -363,7 +363,7 @@ jobs:
       # A correct trailer is not evidence the artefact is this extension: any
       # stamped shared library passes the reading above. This loads the one
       # binary a linux_amd64 runner can load and makes it answer for itself —
-      # `ft_version()` (compiled in from Cargo.toml) against its own trailer
+      # `finetype_version()` (compiled in from Cargo.toml) against its own trailer
       # (written by the build contract from the tag), off one file in one
       # session. It is also what refuses a tag cut against a tree whose
       # Cargo.toml version says something else.
