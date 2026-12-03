@@ -481,6 +481,13 @@ def check(root: Path, catalog: dict) -> list[str]:
         lineno = next(
             ln for n, k, r, ln in documented if (n, k, _normalise(r)) == (name, kind, ret)
         )
+        if name in catalog.get("aliases", {}):
+            twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
+            failures.append(
+                f"{SURFACE_FILE}:{lineno}: a row for `{name}`, a deprecated alias of "
+                f"`{twin}` until {ALIASES_REMOVED_IN}; the registry lists `{twin}` only"
+            )
+            continue
         failures.append(
             f"{SURFACE_FILE}:{lineno}: a row for `{name}` as a {kind}, which the "
             f"loaded extension does not register"
@@ -773,7 +780,7 @@ def self_test(root: Path, catalog: dict) -> int:
                 "| `finetype_cast(value)`",
                 "| `ft_cast(value)` | scalar | VARCHAR |\n| `finetype_cast(value)`",
             ),
-            "a row for `ft_cast` as a scalar, which the loaded extension does not register",
+            "a row for `ft_cast`, a deprecated alias of `finetype_cast`",
         ),
     ]
 

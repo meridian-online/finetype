@@ -342,12 +342,15 @@ gh pr list -R duckdb/community-extensions --search finetype --state merged -L 1
 ```
 
 **Resubmit only when it earns an external PR — batch, don't PR per patch:**
-- extension users should get materially newer finetype (new/renamed types or `ft_` functions), or
+- extension users should get materially newer finetype (new/renamed types or `finetype_` functions), or
 - a DuckDB bump broke the pinned build and needs a new `ref` (see `weekly-duckdb-compat.yml`).
 
 If **yes** — in the `community-extensions` repo (a fork of `duckdb/community-extensions`):
 1. Edit `extensions/finetype/description.yml`: bump `version` → `{new_version}`, repoint
-   `repo.ref` to the release commit/tag, and refresh the type count + `ft_` docs if they changed.
+   `repo.ref` to the release commit/tag, and refresh the type count + function docs if they changed.
+   `extended_description` and `hello_world` call the `finetype_` names: the `ft_` names are
+   deprecated aliases that 0.6.70 stops registering, so an entry still calling `ft_` must move
+   before a 0.6.70 or later build is published to the registry.
 2. If the duckdb pin moved, confirm the `ref` builds on DuckDB's CI first (Windows MSVC is the
    usual break — see Binary pre-flight #7).
 3. PR upstream to `duckdb/community-extensions` (branch `finetype-v{new_version}`); their CI
