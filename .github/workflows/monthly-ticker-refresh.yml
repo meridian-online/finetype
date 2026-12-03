@@ -3,14 +3,18 @@ name: Monthly ticker-set refresh check
 # The us_tickers membership set (labels/sets/us_tickers.txt, backing
 # finance.securities.ticker) is a snapshot of the SEC's company_tickers.json.
 # Companies list and delist continuously, so the checked-in set drifts. This job
-# re-fetches monthly and, if the set is stale, files a tracking issue — it does
-# NOT auto-commit or open a PR (this repo is direct-push, audit-before-edit; the
-# refresh is a signal, never a gate). The >=90% column guard tolerates a month of
-# drift easily, so a stale set never breaks inference; this just keeps it fresh.
+# re-fetches monthly and, if the set is stale, pushes the refreshed set to the
+# `ticker-set-refresh` branch and files (or comments on) a tracking issue whose
+# link opens the refresh pull request in one click. It never touches main: the
+# refresh lands through a reviewed pull request like any other change. The
+# >=90% column guard tolerates a month of drift easily, so a stale set never
+# breaks inference; this just keeps it fresh.
 #
-# To refresh: run `python3 scripts/fetch_us_tickers.py` locally and commit the
-# updated labels/sets/us_tickers.txt (the embedded build picks it up via
-# include_str! — no network at build time).
+# Why a branch and a link rather than opening the pull request here: the repo's
+# Actions setting does not let GITHUB_TOKEN create pull requests, and a pull
+# request opened by GITHUB_TOKEN would not trigger CI anyway. Opening it from the
+# link runs CI as usual. The embedded build picks the set up via include_str!,
+# so there is no network at build time.
 
 on:
   schedule:
@@ -30,25 +34,64 @@ jobs:
     outputs:
       stale: ${{ steps.check.outputs.stale }}
     steps:
+      # Compare main's set, whichever branch a manual run starts from.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - id: check
-        # --check exits 1 when the on-disk set differs from a fresh SEC fetch
-        # (comparing code lines only, so the header snapshot date is ignored).
+        # --check exits 0 when the set is current, 1 when its code lines differ
+        # from a fresh fetch (the header snapshot date is ignored), and 2 when a
+        # fetch fails. A failed fetch fails the run rather than reading as stale.
         run: |
-          if python3 scripts/fetch_us_tickers.py --check; then
-            echo "stale=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "stale=true" >> "$GITHUB_OUTPUT"
-          fi
+          set +e
+          python3 scripts/fetch_us_tickers.py --check
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "stale=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "stale=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Fetching the ticker sources failed (exit $rc)"; exit "$rc" ;;
+          esac
 
-  notify:
+  refresh:
     needs: check
     if: needs.check.outputs.stale == 'true'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       issues: write
+      pull-requests: read
     steps:
+      # Build on the default branch even when a manual run starts from another
+      # branch, so the refresh branch is always one commit on top of main.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      # A push made with GITHUB_TOKEN starts no workflow, so rewriting the branch
+      # under an open refresh pull request would change its head with no CI run.
+      # While one is open, leave its branch alone and point the issue at it.
+      - id: open-pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # --head matches the branch name only, so drop a fork's pull request that
+          # happens to use the same branch name: only this repo's branch counts.
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --head ticker-set-refresh --state open --json number,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - name: Push the refreshed set to the ticker-set-refresh branch
+        if: steps.open-pr.outputs.number == ''
+        run: |
+          python3 scripts/fetch_us_tickers.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c ticker-set-refresh
+          git add labels/sets/us_tickers.txt
+          git commit -m "Refresh the US ticker set from SEC and Nasdaq Trader"
+          # Rebuilt from main each month, so a force push replaces last month's branch.
+          git push --force origin ticker-set-refresh
       - uses: actions/github-script@v7
+        env:
+          OPEN_PR: ${{ steps.open-pr.outputs.number }}
         with:
           script: |
             const label = 'ticker-set-refresh';
@@ -61,28 +104,37 @@ jobs:
             const existing = await github.rest.issues.listForRepo({
               owner: context.repo.owner, repo: context.repo.repo, state: 'open', labels: label,
             });
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const repoUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}`;
+            const run = `${repoUrl}/actions/runs/${context.runId}`;
+            let issueNumber;
+            if (existing.data.length > 0) {
+              issueNumber = existing.data[0].number;
+            } else {
+              const created = await github.rest.issues.create({
+                owner: context.repo.owner, repo: context.repo.repo,
+                title: 'Ticker membership set is stale — refresh from SEC',
+                body: 'The monthly check found the checked-in ticker set out of date. Details follow.',
+                labels: [label],
+              });
+              issueNumber = created.data.number;
+            }
+            // The link opens a pull request whose description closes this issue on merge.
+            const prTitle = encodeURIComponent('Refresh the US ticker set from SEC and Nasdaq Trader');
+            const prBody = encodeURIComponent(`Closes #${issueNumber}`);
+            const openPr = `${repoUrl}/compare/main...ticker-set-refresh?expand=1&title=${prTitle}&body=${prBody}`;
+            const next = process.env.OPEN_PR
+              ? `Refresh pull request #${process.env.OPEN_PR} is still open, so this run left its branch unchanged. Merge it; next month's run refreshes again from main.`
+              : `The refreshed set is on the \`ticker-set-refresh\` branch. Open the refresh pull request (it closes this issue on merge): ${openPr}`;
             const body = [
-              `The checked-in ticker set (\`labels/sets/us_tickers.txt\`, backing \`finance.securities.ticker\`) has drifted from the SEC's current \`company_tickers.json\`.`,
+              `The checked-in ticker set (\`labels/sets/us_tickers.txt\`, backing \`finance.securities.ticker\`) has drifted from the SEC and Nasdaq Trader symbol lists.`,
               ``,
-              `Refresh it:`,
-              '```',
-              `python3 scripts/fetch_us_tickers.py`,
-              `git add labels/sets/us_tickers.txt && git commit -m "chore(ticker): refresh us_tickers set from SEC"`,
-              '```',
+              next,
               ``,
               `Not urgent — the >=90% column guard tolerates the drift, so inference is unaffected.`,
               ``,
               `Run: ${run}`,
             ].join('\n');
-            if (existing.data.length > 0) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner, repo: context.repo.repo,
-                issue_number: existing.data[0].number, body,
-              });
-            } else {
-              await github.rest.issues.create({
-                owner: context.repo.owner, repo: context.repo.repo,
-                title: 'Ticker membership set is stale — refresh from SEC', body, labels: [label],
-              });
-            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: issueNumber, body,
+            });
