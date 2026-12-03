@@ -301,3 +301,4 @@ SELECT total, rejects FROM finetype_validate('ips', '{"properties": {"value": {"
 statement error
 SELECT finetype_validate('192.168.1.1', '{"type":"string"}');
 ----
+Binder Error: Function "finetype_validate" is a table function but it was used as a scalar function
