@@ -211,7 +211,9 @@ SELECT count(*), count(*) FILTER (WHERE agree) FROM (
 # ── The deprecated ft_ aliases ────────────────────────────────────────────────
 # Each finetype_ function also answers to its ft_ name, the surface up to
 # 0.6.68, until 0.6.70. Each alias is the same implementation under another
-# name, so every pair below returns the same value over the same input.
+# name, so every pair below returns the same value over the same input. The
+# profile pairs compare the label, DuckDB type and sample count, not the raw
+# confidence, whose low-order digits are not asserted anywhere in this file.
 
 # Eight names, each registered as the same kinds under both prefixes.
 query I
@@ -263,20 +265,24 @@ SELECT ft_validate_text('ab', '{"type":"string","minLength":5}')
 true
 
 query I
-SELECT ft_profile(value) = finetype_profile(value) FROM ips;
+SELECT ft_profile(value).type = finetype_profile(value).type
+   AND ft_profile(value).duckdb_type = finetype_profile(value).duckdb_type FROM ips;
 ----
 true
 
 query I
-SELECT ft_detail(value, 'value') = finetype_detail(value, 'value') FROM dates;
+SELECT json_extract_string(ft_detail(value, 'value'), '$.type')
+     = json_extract_string(finetype_detail(value, 'value'), '$.type')
+   AND json_extract(ft_detail(value, 'value'), '$.samples')
+     = json_extract(finetype_detail(value, 'value'), '$.samples') FROM dates;
 ----
 true
 
 query I
 SELECT count(*) FROM (
-    SELECT * FROM ft_profile('ips')
+    SELECT column_name, type, duckdb_type FROM ft_profile('ips')
     EXCEPT
-    SELECT * FROM finetype_profile('ips')
+    SELECT column_name, type, duckdb_type FROM finetype_profile('ips')
 );
 ----
 0

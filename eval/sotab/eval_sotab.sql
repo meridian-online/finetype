@@ -73,7 +73,7 @@ LIMIT 20;
 .print '          RUNNING FINETYPE CLASSIFICATION                        '
 .print '═══════════════════════════════════════════════════════════════════'
 
--- One row per column. ft_detail is an aggregate over the column's values, so
+-- One row per column. finetype_detail is an aggregate over the column's values, so
 -- its label, confidence and vote come from one classification.
 CREATE OR REPLACE TABLE classified AS
 WITH detailed AS (
@@ -82,7 +82,7 @@ WITH detailed AS (
         col_index,
         gt_label,
         count(*) AS values_read,
-        ft_detail(col_value) AS detail_json
+        finetype_detail(col_value) AS detail_json
     FROM column_values
     GROUP BY table_name, col_index, gt_label
 )
@@ -91,8 +91,8 @@ FROM detailed;
 
 SELECT count(*) AS columns_classified, sum(values_read) AS values_classified FROM classified;
 
--- Per-column prediction. The label is ft_detail's, so there is no vote to take
--- here; vote_pct keeps its name for the reports below and is ft_detail's
+-- Per-column prediction. The label is finetype_detail's, so there is no vote to take
+-- here; vote_pct keeps its name for the reports below and is finetype_detail's
 -- confidence for the column, as a percentage.
 CREATE OR REPLACE TABLE column_predictions AS
 SELECT
@@ -420,15 +420,15 @@ SELECT
 FROM classified;
 
 -- ═══════════════════════════════════════════════════════════════════════════════
--- 8. COLUMN-LEVEL CLASSIFICATION via the ft_profile aggregate
+-- 8. COLUMN-LEVEL CLASSIFICATION via the finetype_profile aggregate
 -- ═══════════════════════════════════════════════════════════════════════════════
--- Uses ft_profile(col) for integrated column-level classification
+-- Uses finetype_profile(col) for integrated column-level classification
 -- with built-in disambiguation rules (date formats, coordinates, boolean subtypes,
 -- categorical detection, numeric range analysis, etc.)
 
 .print ''
 .print '═══════════════════════════════════════════════════════════════════'
-.print '           ft_profile(col) vs ft_detail(col) (section 2)   '
+.print '           finetype_profile(col) vs finetype_detail(col) (section 2)   '
 .print '═══════════════════════════════════════════════════════════════════'
 
 -- 8a. Run column-level classification
@@ -437,8 +437,8 @@ SELECT
     cv.table_name,
     cv.col_index,
     cv.gt_label,
-    ft_profile(cv.col_value).type AS predicted_label,
-    ft_detail(cv.col_value) AS detail_json
+    finetype_profile(cv.col_value).type AS predicted_label,
+    finetype_detail(cv.col_value) AS detail_json
 FROM column_values cv
 GROUP BY cv.table_name, cv.col_index, cv.gt_label;
 
@@ -480,13 +480,13 @@ SELECT
 FROM column_predictions_v2 cp
 LEFT JOIN schema_mapping sm ON cp.gt_label = sm.sotab_label;
 
--- 8c. Side-by-side headline comparison. Section 2 is ft_detail(col), the same
--- aggregate state as ft_profile(col) here, so a difference between the two is
+-- 8c. Side-by-side headline comparison. Section 2 is finetype_detail(col), the same
+-- aggregate state as finetype_profile(col) here, so a difference between the two is
 -- the sample each statement drew, not a different method.
 .print ''
-.print '--- COMPARISON: ft_detail(col) (section 2) vs ft_profile(col) ---'
+.print '--- COMPARISON: finetype_detail(col) (section 2) vs finetype_profile(col) ---'
 SELECT
-    'ft_detail(col), section 2' AS method,
+    'finetype_detail(col), section 2' AS method,
     count(*) AS total,
     sum(CASE WHEN label_match THEN 1 ELSE 0 END) AS label_correct,
     ROUND(sum(CASE WHEN label_match THEN 1 ELSE 0 END) * 100.0 / count(*), 1) AS label_pct,
@@ -495,7 +495,7 @@ SELECT
 FROM eval_results WHERE match_quality IS NOT NULL
 UNION ALL
 SELECT
-    'ft_profile(col)' AS method,
+    'finetype_profile(col)' AS method,
     count(*) AS total,
     sum(CASE WHEN label_match THEN 1 ELSE 0 END) AS label_correct,
     ROUND(sum(CASE WHEN label_match THEN 1 ELSE 0 END) * 100.0 / count(*), 1) AS label_pct,
@@ -507,7 +507,7 @@ FROM eval_results_v2 WHERE match_quality IS NOT NULL;
 .print ''
 .print '--- COMPARISON: Format-detectable only (direct + close) ---'
 SELECT
-    'ft_detail(col), section 2' AS method,
+    'finetype_detail(col), section 2' AS method,
     count(*) AS total,
     sum(CASE WHEN label_match THEN 1 ELSE 0 END) AS label_correct,
     ROUND(sum(CASE WHEN label_match THEN 1 ELSE 0 END) * 100.0 / count(*), 1) AS label_pct,
@@ -516,7 +516,7 @@ SELECT
 FROM eval_results WHERE detectability = 'format_detectable'
 UNION ALL
 SELECT
-    'ft_profile(col)' AS method,
+    'finetype_profile(col)' AS method,
     count(*) AS total,
     sum(CASE WHEN label_match THEN 1 ELSE 0 END) AS label_correct,
     ROUND(sum(CASE WHEN label_match THEN 1 ELSE 0 END) * 100.0 / count(*), 1) AS label_pct,
@@ -524,9 +524,9 @@ SELECT
     ROUND(sum(CASE WHEN domain_match THEN 1 ELSE 0 END) * 100.0 / count(*), 1) AS domain_pct
 FROM eval_results_v2 WHERE detectability = 'format_detectable';
 
--- 8e. Where ft_profile(col) differs from section 2's ft_detail(col)
+-- 8e. Where finetype_profile(col) differs from section 2's finetype_detail(col)
 .print ''
-.print '--- Columns where ft_profile(col) CHANGED the prediction ---'
+.print '--- Columns where finetype_profile(col) CHANGED the prediction ---'
 SELECT
     v1.predicted_label AS section_2_label,
     v2.predicted_label AS column_fn,
@@ -546,7 +546,7 @@ LIMIT 30;
 
 -- 8f. Net improvement summary
 .print ''
-.print '--- Net improvement: ft_profile(col) vs ft_detail(col) (section 2) ---'
+.print '--- Net improvement: finetype_profile(col) vs finetype_detail(col) (section 2) ---'
 WITH diff AS (
     SELECT
         CASE
