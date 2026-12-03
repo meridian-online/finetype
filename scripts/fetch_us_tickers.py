@@ -155,9 +155,10 @@ def main() -> int:
         nasdaq_files = sys.argv[i + 1 : i + 3]
     try:
         tickers = fetch_tickers(from_file, nasdaq_files)
-    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+    except Exception as exc:  # noqa: BLE001 - any fetch or parse failure
         # Exit 2, not 1: --check uses 1 for "stale", and a failed fetch must not
-        # read as staleness to the monthly workflow.
+        # read as staleness to the monthly workflow. Python's own exit code for an
+        # uncaught exception is 1, so every failure is caught here.
         print(f"fetching the ticker sources failed: {exc}", file=sys.stderr)
         return 2
     rendered = render(tickers)
