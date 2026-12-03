@@ -34,16 +34,24 @@ jobs:
     outputs:
       stale: ${{ steps.check.outputs.stale }}
     steps:
+      # Compare main's set, whichever branch a manual run starts from.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
       - id: check
-        # --check exits 1 when the on-disk set differs from a fresh SEC fetch
-        # (comparing code lines only, so the header snapshot date is ignored).
+        # --check exits 0 when the set is current, 1 when its code lines differ
+        # from a fresh fetch (the header snapshot date is ignored), and 2 when a
+        # fetch fails. A failed fetch fails the run rather than reading as stale.
         run: |
-          if python3 scripts/fetch_us_tickers.py --check; then
-            echo "stale=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "stale=true" >> "$GITHUB_OUTPUT"
-          fi
+          set +e
+          python3 scripts/fetch_us_tickers.py --check
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "stale=false" >> "$GITHUB_OUTPUT" ;;
+            1) echo "stale=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Fetching the ticker sources failed (exit $rc)"; exit "$rc" ;;
+          esac
 
   refresh:
     needs: check

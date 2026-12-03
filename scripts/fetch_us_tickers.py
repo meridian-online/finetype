@@ -26,6 +26,9 @@ set is embedded from the committed .txt via include_str! (membership.rs).
 Usage:
     python3 scripts/fetch_us_tickers.py            # fetch + rewrite the set
     python3 scripts/fetch_us_tickers.py --check     # exit 1 if the set is stale
+
+Exit codes: 0 done (or, with --check, the set is current); 1 the set is stale
+(--check only); 2 a source could not be fetched or parsed.
 """
 import json
 import subprocess
@@ -150,7 +153,13 @@ def main() -> int:
     if "--from-nasdaq-files" in sys.argv:
         i = sys.argv.index("--from-nasdaq-files")
         nasdaq_files = sys.argv[i + 1 : i + 3]
-    tickers = fetch_tickers(from_file, nasdaq_files)
+    try:
+        tickers = fetch_tickers(from_file, nasdaq_files)
+    except (RuntimeError, OSError, ValueError, KeyError, subprocess.TimeoutExpired) as exc:
+        # Exit 2, not 1: --check uses 1 for "stale", and a failed fetch must not
+        # read as staleness to the monthly workflow.
+        print(f"fetching the ticker sources failed: {exc}", file=sys.stderr)
+        return 2
     rendered = render(tickers)
     if check:
         current = OUT.read_text() if OUT.exists() else ""
