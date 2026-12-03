@@ -52,9 +52,20 @@ jobs:
     permissions:
       contents: write
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
+      # A push made with GITHUB_TOKEN starts no workflow, so rewriting the branch
+      # under an open refresh pull request would change its head with no CI run.
+      # While one is open, leave its branch alone and point the issue at it.
+      - id: open-pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh pr list --repo "$GITHUB_REPOSITORY" --head ticker-set-refresh --state open --json number --jq '.[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
       - name: Push the refreshed set to the ticker-set-refresh branch
+        if: steps.open-pr.outputs.number == ''
         run: |
           python3 scripts/fetch_us_tickers.py
           git config user.name "github-actions[bot]"
@@ -65,6 +76,8 @@ jobs:
           # Rebuilt from main each month, so a force push replaces last month's branch.
           git push --force origin ticker-set-refresh
       - uses: actions/github-script@v7
+        env:
+          OPEN_PR: ${{ steps.open-pr.outputs.number }}
         with:
           script: |
             const label = 'ticker-set-refresh';
@@ -95,10 +108,13 @@ jobs:
             const prTitle = encodeURIComponent('Refresh the US ticker set from SEC and Nasdaq Trader');
             const prBody = encodeURIComponent(`Closes #${issueNumber}`);
             const openPr = `${repoUrl}/compare/main...ticker-set-refresh?expand=1&title=${prTitle}&body=${prBody}`;
+            const next = process.env.OPEN_PR
+              ? `Refresh pull request #${process.env.OPEN_PR} is still open, so this run left its branch unchanged. Merge it; next month's run refreshes again from main.`
+              : `The refreshed set is on the \`ticker-set-refresh\` branch. Open the refresh pull request (it closes this issue on merge): ${openPr}`;
             const body = [
               `The checked-in ticker set (\`labels/sets/us_tickers.txt\`, backing \`finance.securities.ticker\`) has drifted from the SEC and Nasdaq Trader symbol lists.`,
               ``,
-              `The refreshed set is on the \`ticker-set-refresh\` branch. Open the refresh pull request (it closes this issue on merge): ${openPr}`,
+              next,
               ``,
               `Not urgent — the >=90% column guard tolerates the drift, so inference is unaffected.`,
               ``,
