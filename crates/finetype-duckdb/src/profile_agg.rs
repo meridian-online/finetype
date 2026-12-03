@@ -1,19 +1,19 @@
-//! `ft_profile` and `ft_detail` as true DuckDB aggregates, registered through
+//! `finetype_profile` and `finetype_detail` as true DuckDB aggregates, registered through
 //! the raw C API.
 //!
-//! `SELECT ft_profile(email) FROM people` is the call a reader reaches for
+//! `SELECT finetype_profile(email) FROM people` is the call a reader reaches for
 //! first. It is an aggregate: DuckDB pools the column's values into one state
 //! per group and hands the pooled sample to the classifier once, which is
 //! exactly the shape the column-oriented model wants.
 //!
-//! `SELECT ft_detail(email) FROM people` is the question asked straight after
+//! `SELECT finetype_detail(email) FROM people` is the question asked straight after
 //! it: why that type, and what else it could have been. It is the same
 //! aggregate with a different finalize — same state, same reservoir, same
 //! seeded sampling, same header capture — so the explanation it returns is of
-//! the verdict `ft_profile` gave over the same rows, not of a different sample.
+//! the verdict `finetype_profile` gave over the same rows, not of a different sample.
 //! Its finalize writes the full classification as a JSON string (`type`,
 //! `confidence`, `duckdb_type`, `samples`, `votes`, and `disambiguation` when a
-//! rule fired) where `ft_profile`'s writes three fields of it.
+//! rule fired) where `finetype_profile`'s writes three fields of it.
 //!
 //! duckdb-rs exposes `vscalar` and `vtab` only, so the registration goes
 //! through `libduckdb_sys` directly — the same raw-FFI route the crate already
@@ -31,9 +31,9 @@
 //! that overloads a name.
 //!
 //! An aggregate also cannot take a name a SCALAR already holds — same
-//! swallowed conflict — which is why `ft_profile` no longer registers a scalar
+//! swallowed conflict — which is why `finetype_profile` no longer registers a scalar
 //! over `LIST`. A table macro at the same name is fine: DuckDB routes by call
-//! position, so `FROM ft_profile('t')` binds the macro and `ft_profile(col)` in
+//! position, so `FROM finetype_profile('t')` binds the macro and `finetype_profile(col)` in
 //! a projection binds this aggregate.
 //!
 //! ## Two things the callbacks must do that are not obvious
@@ -54,7 +54,7 @@
 //!
 //! ## An aggregate-level `ORDER BY`: DuckDB 2.0 only
 //!
-//! On DuckDB 1.5, `ft_profile(col ORDER BY col)` and `ft_detail(col ORDER BY
+//! On DuckDB 1.5, `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY
 //! col)` read out of bounds inside DuckDB and can crash the process or return
 //! a silently wrong answer. The sorted-aggregate
 //! path makes the state vector constant and the C API flattens only the inputs,
@@ -64,7 +64,7 @@
 //! both arrive from DuckDB and look valid. DuckDB 2.0 fixes it
 //! (duckdb/duckdb#26455, not backported to 1.5), and
 //! `test/sql/finetype_order_by.test` runs both aggregates under one on 2.0.
-//! The `ft_profile(tbl)` table macro never emits one.
+//! The `finetype_profile(tbl)` table macro never emits one.
 
 use crate::column_fn::{format_column_result_json, PROFILE_SAMPLE_CAP};
 use crate::{get_column_classifier, type_mapping};
@@ -86,7 +86,7 @@ const RNG_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 /// The answer for a group with nothing classifiable in it.
 const UNKNOWN_LABEL: &str = "unknown";
 const UNKNOWN_DUCKDB_TYPE: &str = "VARCHAR";
-/// `ft_detail`'s answer for the same group.
+/// `finetype_detail`'s answer for the same group.
 const UNKNOWN_DETAIL_JSON: &str =
     r#"{"type":"unknown","confidence":0.0,"duckdb_type":"VARCHAR","samples":0}"#;
 
@@ -339,7 +339,7 @@ unsafe extern "C" fn profile_combine(
 }
 
 /// What classifying one group came to. Both finalizes read this, so
-/// `ft_profile` and `ft_detail` over the same rows are one classification.
+/// `finetype_profile` and `finetype_detail` over the same rows are one classification.
 enum Verdict {
     /// Nothing classifiable reached the group.
     Empty,
@@ -384,7 +384,7 @@ unsafe fn classify_state(state: *const ProfileState) -> Verdict {
     }
 }
 
-/// `ft_profile`'s three fields. A group that could not be classified is
+/// `finetype_profile`'s three fields. A group that could not be classified is
 /// `unknown`, not an error.
 fn profile_fields(verdict: Verdict) -> (String, f64, String) {
     match verdict {
@@ -401,7 +401,7 @@ fn profile_fields(verdict: Verdict) -> (String, f64, String) {
     }
 }
 
-/// `ft_detail`'s JSON string. A failure keeps the `unknown` shape and adds an
+/// `finetype_detail`'s JSON string. A failure keeps the `unknown` shape and adds an
 /// `error` key naming why, so the explanation call explains its own failure.
 fn detail_json(verdict: Verdict) -> String {
     match verdict {
@@ -515,7 +515,7 @@ unsafe fn profile_return_type() -> duckdb_logical_type {
     struct_type
 }
 
-/// `VARCHAR` — `ft_detail`'s JSON string.
+/// `VARCHAR` — `finetype_detail`'s JSON string.
 unsafe fn detail_return_type() -> duckdb_logical_type {
     duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR)
 }
@@ -531,22 +531,26 @@ type Finalize = unsafe extern "C" fn(
 
 /// One of the aggregates over the shared state: its name, what it returns and
 /// the finalize that writes it. The state, `update`, `combine` and the
-/// destructor are common, which is what makes `ft_detail` explain the verdict
-/// `ft_profile` gave rather than one drawn from a different sample.
+/// destructor are common, which is what makes `finetype_detail` explain the verdict
+/// `finetype_profile` gave rather than one drawn from a different sample.
 struct Aggregate {
     name: &'static str,
+    /// The deprecated `ft_` name it also answers to, until `ALIASES_REMOVED_IN`.
+    alias: &'static str,
     return_type: unsafe fn() -> duckdb_logical_type,
     finalize: Finalize,
 }
 
 const AGGREGATES: [Aggregate; 2] = [
     Aggregate {
-        name: "ft_profile",
+        name: "finetype_profile",
+        alias: "ft_profile",
         return_type: profile_return_type,
         finalize: profile_finalize,
     },
     Aggregate {
-        name: "ft_detail",
+        name: "finetype_detail",
+        alias: "ft_detail",
         return_type: detail_return_type,
         finalize: detail_finalize,
     },
@@ -581,7 +585,7 @@ unsafe fn build_aggregate(
     duckdb_aggregate_function_set_destructor(function, Some(profile_destroy));
 
     // Deliver NULLs to `update` instead of filtering the row out. Without this
-    // DuckDB drops any row where ANY argument is NULL, so `ft_profile(v, NULL)`
+    // DuckDB drops any row where ANY argument is NULL, so `finetype_profile(v, NULL)`
     // would see no rows at all and every value in the column would be thrown
     // away because the hint was absent.
     duckdb_aggregate_function_set_special_handling(function);
@@ -593,8 +597,11 @@ unsafe fn build_aggregate(
 ///
 /// # Safety
 /// As for `register`.
-unsafe fn register_aggregate(con: duckdb_connection, aggregate: &Aggregate) -> Result<(), String> {
-    let label = aggregate.name;
+unsafe fn register_aggregate(
+    con: duckdb_connection,
+    aggregate: &Aggregate,
+    label: &str,
+) -> Result<(), String> {
     let name = CString::new(label).map_err(|e| e.to_string())?;
     let set = duckdb_create_aggregate_function_set(name.as_ptr());
     if set.is_null() {
@@ -634,15 +641,16 @@ unsafe fn register_aggregate(con: duckdb_connection, aggregate: &Aggregate) -> R
     }
 }
 
-/// Register `ft_profile` and `ft_detail`, each at `(VARCHAR)` and
-/// `(VARCHAR, VARCHAR)`.
+/// Register `finetype_profile` and `finetype_detail`, each at `(VARCHAR)` and
+/// `(VARCHAR, VARCHAR)`, and each again under its deprecated `ft_` name.
 ///
 /// # Safety
 /// `con` must be a live connection, and the extension API table must already be
 /// initialised.
 pub unsafe fn register(con: duckdb_connection) -> Result<(), String> {
     for aggregate in &AGGREGATES {
-        register_aggregate(con, aggregate)?;
+        register_aggregate(con, aggregate, aggregate.name)?;
+        register_aggregate(con, aggregate, aggregate.alias)?;
     }
     Ok(())
 }

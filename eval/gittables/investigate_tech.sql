@@ -35,14 +35,14 @@ LATERAL (
 ) j(key, value)
 WHERE m.annotations_json IS NOT NULL AND m.annotations_json != '';
 
--- Classify columns: one row per column. ft_detail is an aggregate over the
+-- Classify columns: one row per column. finetype_detail is an aggregate over the
 -- column's values, so its label and confidence come from one classification.
 CREATE OR REPLACE TABLE classified AS
 WITH detailed AS (
     SELECT
         topic, table_name, col_name,
         count(*) AS values_read,
-        ft_detail(col_value) AS detail_json
+        finetype_detail(col_value) AS detail_json
     FROM column_values
     GROUP BY topic, table_name, col_name
 )
@@ -50,7 +50,7 @@ SELECT *, json_extract_string(detail_json, '$.type') AS ft_label
 FROM detailed;
 
 -- Per-column prediction. vote_pct keeps its name for the reports below and is
--- ft_detail's confidence for the column, as a percentage.
+-- finetype_detail's confidence for the column, as a percentage.
 CREATE OR REPLACE TABLE column_predictions AS
 SELECT topic, table_name, col_name, ft_label AS predicted_label,
        ROUND(100.0 * CAST(json_extract_string(detail_json, '$.confidence') AS DOUBLE), 1) AS vote_pct

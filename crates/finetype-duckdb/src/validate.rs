@@ -1,6 +1,6 @@
-//! `ft_validate_text(value, schema)` -- per-cell validation against a JSON Schema fragment.
+//! `finetype_validate_text(value, schema)` -- per-cell validation against a JSON Schema fragment.
 //!
-//! Returns a [`ValueDetail`] (`valid`, `constraint`, `message`, `grade`, `note`); the `ft_validate` table macro
+//! Returns a [`ValueDetail`] (`valid`, `constraint`, `message`, `grade`, `note`); the `finetype_validate` table macro
 //! calls it once per cell.
 
 use finetype_core::{check_value_against_property, Note, NotesMatcher};
@@ -56,7 +56,7 @@ fn note_text(note: &Note) -> String {
     format!("{kind}: {}", note.detail)
 }
 
-/// Detailed single-value validation for `ft_validate_text`.
+/// Detailed single-value validation for `finetype_validate_text`.
 ///
 /// Returns a [`ValueDetail`] mirroring the CLI `RejectRecord` shape (see
 /// `finetype_core::table_validator`) plus the value's grade:
@@ -160,7 +160,7 @@ mod tests {
         );
     }
 
-    /// ac-04: ft_validate_text detail — a conforming value is valid with no
+    /// ac-04: finetype_validate_text detail — a conforming value is valid with no
     /// constraint / message.
     #[test]
     fn test_detail_valid() {

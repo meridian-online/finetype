@@ -41,6 +41,13 @@ WHAT IS ASSERTED
     6. Fail-closed: any `name(` call shape in a scanned doc whose name looks like
        part of this surface must be a function the catalog has — or be listed in
        NOT_FUNCTIONS with the reason it is not one.
+    7. The deprecated `ft_` aliases. The documented surface is the `finetype_`
+       names; each `ft_` name is registered beside its `finetype_` twin for one
+       release (until ALIASES_REMOVED_IN). Every `ft_` name in the catalog must
+       have a `finetype_` twin of the same kind, return type and overloads (or
+       macro parameters), and the catalog's `ft_` names must be exactly ALIASES.
+       Assertions 1 to 5 read the `finetype_` names only, so an alias is never
+       a registry row and never counted.
 
 WHAT IS *NOT* ASSERTED
     Behaviour. This says a function exists and returns what the docs claim; it
@@ -70,6 +77,7 @@ Stdlib only.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import re
@@ -84,6 +92,20 @@ DEFAULT_EXTENSION = "target/release/finetype.duckdb_extension"
 
 # Every function name this surface uses starts with one of these.
 SURFACE_PREFIXES = ("ft_", "finetype")
+
+# The deprecated `ft_` aliases, each registered beside its `finetype_` twin.
+ALIAS_PREFIX, SURFACE_PREFIX = "ft_", "finetype_"
+ALIASES_REMOVED_IN = "0.6.70"
+ALIASES = {
+    "ft_cast",
+    "ft_detail",
+    "ft_infer",
+    "ft_profile",
+    "ft_unpack",
+    "ft_validate",
+    "ft_validate_text",
+    "ft_version",
+}
 
 
 class Fatal(Exception):
@@ -239,13 +261,69 @@ def derive(root: Path, extension: Path) -> dict:
         entry["overloads"].sort()
         entry["struct_fields"] = struct_fields(entry["return_type"])
 
-    return {
-        "version": info["extension_version"],
-        "scalars": scalars,
-        "aggregates": aggregates,
-        "table_functions": table_functions,
-        "table_macros": table_macros,
-    }
+    return split_aliases(
+        {
+            "version": info["extension_version"],
+            "scalars": scalars,
+            "aggregates": aggregates,
+            "table_functions": table_functions,
+            "table_macros": table_macros,
+        }
+    )
+
+
+BUCKETS = ("scalars", "aggregates", "table_functions", "table_macros")
+
+
+def split_aliases(catalog: dict) -> dict:
+    """Move every `ft_` registration out of the surface buckets into `aliases`.
+
+    `aliases[name][bucket]` holds the alias's entry from that bucket, so a name
+    registered as two kinds (`ft_profile`: aggregate and table macro) keeps both.
+    """
+    aliases: dict[str, dict] = {}
+    for bucket in BUCKETS:
+        for name in [n for n in catalog[bucket] if n.startswith(ALIAS_PREFIX)]:
+            aliases.setdefault(name, {})[bucket] = catalog[bucket].pop(name)
+    catalog["aliases"] = aliases
+    return catalog
+
+
+def alias_failures(catalog: dict) -> list[str]:
+    """Each `ft_` alias must be its `finetype_` twin under another name."""
+    failures: list[str] = []
+    aliases = catalog.get("aliases", {})
+    for name in sorted(aliases):
+        twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
+        for bucket, entry in sorted(aliases[name].items()):
+            kind = bucket.rstrip("s").replace("_", " ")
+            if twin not in catalog[bucket]:
+                failures.append(
+                    f"`{name}` is registered as a {kind} with no `{twin}` twin — an "
+                    f"`ft_` name is only a deprecated alias of a `finetype_` function"
+                )
+            elif catalog[bucket][twin] != entry:
+                failures.append(
+                    f"`{name}` and its twin `{twin}` differ as a {kind}: "
+                    f"{entry} against {catalog[bucket][twin]}"
+                )
+        for bucket in BUCKETS:
+            if twin in catalog[bucket] and bucket not in aliases[name]:
+                kind = bucket.rstrip("s").replace("_", " ")
+                failures.append(
+                    f"`{twin}` is registered as a {kind}, and its alias `{name}` is not"
+                )
+    for name in sorted(set(aliases) - ALIASES):
+        failures.append(
+            f"`{name}` is registered but is not one of the deprecated aliases in "
+            f"ALIASES — a new function takes a `finetype_` name only"
+        )
+    for name in sorted(ALIASES - set(aliases)):
+        failures.append(
+            f"the deprecated alias `{name}` is not registered; it stays until "
+            f"{ALIASES_REMOVED_IN}"
+        )
+    return failures
 
 
 def all_names(catalog: dict) -> set[str]:
@@ -330,7 +408,7 @@ STRUCT_CLAIMS: list[tuple[str, str, str]] = [
     (
         "docs/DEVELOPMENT.md",
         r"-- \{(?P<fields>'valid'[^}]*)\}",
-        "ft_validate_text",
+        "finetype_validate_text",
     ),
 ]
 STRUCT_KEY_RE = re.compile(r"'(?P<key>[a-z_]+)'\s*:")
@@ -352,11 +430,6 @@ NOT_FUNCTIONS = {
     "finetype_model": "a crate",
     "finetype_init_c_api": "the C entrypoint symbol",
     "finetype_reject_errors": "the sidecar TABLE the CLI writes, not a function",
-    "finetype_version": (
-        "the version function of the 0.2.0 build the community registry still "
-        "serves to DuckDB 1.4.4 and 1.5.0; the README version table reports it, "
-        "this tree does not register it"
-    ),
 }
 
 
@@ -367,7 +440,7 @@ NOT_FUNCTIONS = {
 
 def check(root: Path, catalog: dict) -> list[str]:
     """Return a list of failures. Empty means the docs match the catalog."""
-    failures: list[str] = []
+    failures: list[str] = alias_failures(catalog)
     derived_rows = registrations(catalog)
     expected = {row for row in derived_rows if row[0] not in UNDOCUMENTED}
 
@@ -408,6 +481,13 @@ def check(root: Path, catalog: dict) -> list[str]:
         lineno = next(
             ln for n, k, r, ln in documented if (n, k, _normalise(r)) == (name, kind, ret)
         )
+        if name in catalog.get("aliases", {}):
+            twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
+            failures.append(
+                f"{SURFACE_FILE}:{lineno}: a row for `{name}`, a deprecated alias of "
+                f"`{twin}` until {ALIASES_REMOVED_IN}; the registry lists `{twin}` only"
+            )
+            continue
         failures.append(
             f"{SURFACE_FILE}:{lineno}: a row for `{name}` as a {kind}, which the "
             f"loaded extension does not register"
@@ -497,7 +577,7 @@ def check(root: Path, catalog: dict) -> list[str]:
                 )
 
     # ── fail-closed: every documented call shape must exist ──────────────────
-    known = all_names(catalog)
+    known = all_names(catalog) | set(catalog.get("aliases", {}))
     for path in scanned_files(root):
         rel = path.relative_to(root).as_posix()
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -590,7 +670,7 @@ def self_test(root: Path, catalog: dict) -> int:
     scalars = len(catalog["scalars"])
     aggregates = len(catalog["aggregates"])
     macros = len(catalog["table_macros"])
-    profile_returns = catalog["aggregates"]["ft_profile"]["return_type"]
+    profile_returns = catalog["aggregates"]["finetype_profile"]["return_type"]
     # The prose says "1 aggregate" or "2 aggregates"; the mutations below have to
     # find the sentence the docs actually carry.
     aggregate_word = "aggregate" if aggregates == 1 else "aggregates"
@@ -598,12 +678,12 @@ def self_test(root: Path, catalog: dict) -> int:
     cases: list[tuple[str, Callable[[Path], None], str]] = [
         (
             "a function loses its row from the registry table",
-            _drop_line("docs/ARCHITECTURE.md", "| `ft_cast(value)`"),
-            "no row for `ft_cast`",
+            _drop_line("docs/ARCHITECTURE.md", "| `finetype_cast(value)`"),
+            "no row for `finetype_cast`",
         ),
         (
             "the registry table names a function that does not exist",
-            _sub("docs/ARCHITECTURE.md", "| `ft_cast(value)`", "| `ft_casts(value)`"),
+            _sub("docs/ARCHITECTURE.md", "| `finetype_cast(value)`", "| `finetype_casts(value)`"),
             "which the loaded extension does not register",
         ),
         (
@@ -655,20 +735,20 @@ def self_test(root: Path, catalog: dict) -> int:
             "the aggregate is documented as a scalar",
             _sub(
                 "docs/ARCHITECTURE.md",
-                "| `ft_profile(col, header?)` | aggregate |",
-                "| `ft_profile(col, header?)` | scalar |",
+                "| `finetype_profile(col, header?)` | aggregate |",
+                "| `finetype_profile(col, header?)` | scalar |",
             ),
-            "no row for `ft_profile` as a aggregate",
+            "no row for `finetype_profile` as a aggregate",
         ),
         (
             "the module doc stops listing a function",
-            _drop_line(MODULE_DOC_FILE, "//! - `ft_cast("),
-            "does not list `ft_cast`",
+            _drop_line(MODULE_DOC_FILE, "//! - `finetype_cast("),
+            "does not list `finetype_cast`",
         ),
         (
             "the module doc lists a function that does not exist",
-            _sub(MODULE_DOC_FILE, "//! - `ft_cast(", "//! - `ft_casts("),
-            "lists `ft_casts`",
+            _sub(MODULE_DOC_FILE, "//! - `finetype_cast(", "//! - `finetype_casts("),
+            "lists `finetype_casts`",
         ),
         (
             "a documented STRUCT literal drifts from the catalog's field names",
@@ -681,17 +761,62 @@ def self_test(root: Path, catalog: dict) -> int:
         ),
         (
             "the docs call a function that was never registered",
-            _append("docs/ARCHITECTURE.md", "\nUse `ft_classify(col)` for this.\n"),
-            "`ft_classify(` is called here",
+            _append("docs/ARCHITECTURE.md", "\nUse `finetype_classify(col)` for this.\n"),
+            "`finetype_classify(` is called here",
         ),
         (
             "the spike artefact is taught as production surface",
             _sub(
                 "docs/ARCHITECTURE.md",
-                "| `ft_cast(value)`",
-                "| `finetype_spike(n)` | TABLE | x |\n| `ft_cast(value)`",
+                "| `finetype_cast(value)`",
+                "| `finetype_spike(n)` | TABLE | x |\n| `finetype_cast(value)`",
             ),
             "listed as deliberately untaught",
+        ),
+        (
+            "an alias is taught as a registry row",
+            _sub(
+                "docs/ARCHITECTURE.md",
+                "| `finetype_cast(value)`",
+                "| `ft_cast(value)` | scalar | VARCHAR |\n| `finetype_cast(value)`",
+            ),
+            "a row for `ft_cast`, a deprecated alias of `finetype_cast`",
+        ),
+    ]
+
+    # Catalog mutations: what the build registers, not what the docs say.
+    catalog_cases: list[tuple[str, Callable[[dict], None], str]] = [
+        (
+            "an ft_ name is registered with no finetype_ twin",
+            lambda c: c["scalars"].pop("finetype_cast"),
+            "`ft_cast` is registered as a scalar with no `finetype_cast` twin",
+        ),
+        (
+            "an alias returns something its twin does not",
+            lambda c: c["aliases"]["ft_cast"]["scalars"].update(return_type="INTEGER"),
+            "`ft_cast` and its twin `finetype_cast` differ as a scalar",
+        ),
+        (
+            "an alias loses an overload its twin has",
+            lambda c: c["aliases"]["ft_detail"]["aggregates"]["overloads"].pop(),
+            "`ft_detail` and its twin `finetype_detail` differ as a aggregate",
+        ),
+        (
+            "the table-macro alias of a two-kind name is dropped",
+            lambda c: c["aliases"]["ft_profile"].pop("table_macros"),
+            "`finetype_profile` is registered as a table macro, and its alias `ft_profile` is not",
+        ),
+        (
+            "a deprecated alias stops being registered",
+            lambda c: c["aliases"].pop("ft_unpack"),
+            "the deprecated alias `ft_unpack` is not registered",
+        ),
+        (
+            "a new function arrives under an ft_ name",
+            lambda c: c["aliases"].setdefault("ft_classify", {}).update(
+                scalars={"return_type": "VARCHAR", "overloads": [], "struct_fields": None}
+            ),
+            "`ft_classify` is registered but is not one of the deprecated aliases",
         ),
     ]
 
@@ -738,10 +863,28 @@ def self_test(root: Path, catalog: dict) -> int:
             else:
                 print(f"  ok   {name}")
 
+        for name, mutate, expected in catalog_cases:
+            mutated = copy.deepcopy(catalog)
+            mutate(mutated)
+            found = check(pristine, mutated)
+            text = "\n".join(found)
+            if not found:
+                print(f"  MISS {name}: mutation survived")
+                failed += 1
+            elif expected not in text:
+                print(f"  WRONG {name}: caught, but not for the stated reason")
+                print(f"      expected to see: {expected}")
+                for line in text.splitlines()[:6]:
+                    print(f"      got: {line}")
+                failed += 1
+            else:
+                print(f"  ok   {name}")
+
+    total = len(cases) + len(catalog_cases)
     if failed:
-        print(f"\nself-test FAILED: {failed} of {len(cases)} mutations not detected")
+        print(f"\nself-test FAILED: {failed} of {total} mutations not detected")
         return 1
-    print(f"\nself-test passed: {len(cases)} mutations detected, control clean")
+    print(f"\nself-test passed: {total} mutations detected, control clean")
     return 0
 
 
@@ -794,6 +937,10 @@ def main(argv: list[str]) -> int:
             print(f"  table fn     {name}")
         for name in sorted(catalog["table_macros"]):
             print(f"  table macro  {name}({', '.join(catalog['table_macros'][name])})")
+        for name in sorted(catalog["aliases"]):
+            twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
+            kinds = ", ".join(b.rstrip("s").replace("_", " ") for b in sorted(catalog["aliases"][name]))
+            print(f"  alias        {name} -> {twin}  ({kinds}; removed in {ALIASES_REMOVED_IN})")
         return 0
 
     if args.self_test:

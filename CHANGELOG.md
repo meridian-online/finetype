@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **The DuckDB extension's functions are named `finetype_*`. Each `ft_*` name is a deprecated alias that 0.6.70 removes.** The `ft_` names were the surface from 0.6.23 to 0.6.68. Each one is still registered beside its new name, with the same implementation, kinds, overloads and return type, so a query written against the DuckDB 1.x line runs unchanged for this release. Each is a rename:
+
+  | Deprecated name (removed in 0.6.70) | New name | Kind |
+  |---|---|---|
+  | `ft_infer(value)` | `finetype_infer(value)` | scalar → VARCHAR |
+  | `ft_profile(col)` / `ft_profile(col, header)` | `finetype_profile(col)` / `finetype_profile(col, header)` | aggregate → `STRUCT("type" VARCHAR, confidence DOUBLE, duckdb_type VARCHAR)` |
+  | `ft_profile(tbl)` | `finetype_profile(tbl)` | table macro |
+  | `ft_detail(col)` / `ft_detail(col, header)` | `finetype_detail(col)` / `finetype_detail(col, header)` | aggregate → JSON VARCHAR |
+  | `ft_validate(tbl, schema)` | `finetype_validate(tbl, schema)` | table macro |
+  | `ft_validate_text(value, schema)` | `finetype_validate_text(value, schema)` | scalar → STRUCT |
+  | `ft_cast(value)` | `finetype_cast(value)` | scalar → VARCHAR |
+  | `ft_unpack(json)` | `finetype_unpack(json)` | scalar → VARCHAR |
+  | `ft_version()` | `finetype_version()` | scalar → VARCHAR |
+
+  **Two of the new names were used before, with other shapes.** Scalars called `finetype_validate` and `finetype_detail` shipped until 0.6.56 (removed in 0.6.57, below). `finetype_validate` is now the table macro over a whole table, not the scalar that returned `'valid'` or a message, so a call written for the old scalar fails at bind; the per-value check is `finetype_validate_text`, which returns a STRUCT with `.valid`. `finetype_detail` is now an aggregate over a column: `finetype_detail(list(col))` fails with `Binder Error: aggregate function calls cannot be nested`, and `SELECT finetype_detail(col) FROM t` returns one row for the column where the old scalar returned one per input row. `finetype_cast`, `finetype_unpack` and `finetype_version` return what the old scalars of those names returned.
+
+  `scripts/check_duckdb_catalog.py` now fails when an `ft_` name has no `finetype_` twin of the same kind, return type and overloads, or when the set of `ft_` names changes, and `test/sql/finetype.test` runs each function under both names and compares the results. The builds the community registry published before this release do not have the new names; the 0.2.0 build it still serves to DuckDB 1.4.4 and 1.5.0 has the old scalars, `finetype_version()` among them.
 - **The US ticker set is refreshed to 3 Dec 2026** (16,528 symbols, up from 16,348 on 17 Jul): 1,221 listings added and 1,041 delisted symbols dropped. Typing results on the documented examples and golden cases are unchanged.
 - **The monthly ticker check now prepares the refresh itself.** When the set has drifted it pushes the refreshed set to the `ticker-set-refresh` branch and comments a link on the tracking issue that opens the refresh pull request, already set to close that issue on merge. Nobody needs to run the fetch script locally any more.
 

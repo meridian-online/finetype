@@ -55,7 +55,7 @@ pub(crate) fn value_sharpen(
 ) -> Option<(String, String)> {
     // Rule 0: value-shape datetime recoveries. Each shape is one no other leaf
     // writes, so these fire on any label but their own and from a single value up
-    // — the one-value column `finetype infer -i` and `ft_infer(v)` hand the model,
+    // — the one-value column `finetype infer -i` and `finetype_infer(v)` hand the model,
     // which no rule below read these shapes from (see datetime_rules.rs).
     for recovery in [
         iso_duration_recovery,

@@ -87,7 +87,7 @@ Column: order_dates
 
 ### DuckDB Extension
 
-**The extension does not report a locale.** `ft_detail`, an aggregate over a
+**The extension does not report a locale.** `finetype_detail`, an aggregate over a
 column, returns `type`, `confidence`, `duckdb_type`, `samples`, `votes` and —
 only when a disambiguation rule fired — `disambiguation`. There is no `locale` key; the CLI's
 `--output json` has one, the extension does not
@@ -111,14 +111,14 @@ INSERT INTO orders VALUES
   ('EN_US', '90210'), ('EN_US', '10001'),
   ('EN_CA', 'M5V 3A8'), ('EN_GB', 'SW1A 1AA');
 
-SELECT ft_detail(phone_number) FROM customers;
+SELECT finetype_detail(phone_number) FROM customers;
 -- → {"type":"identity.person.phone_number","confidence":0.98,"duckdb_type":"VARCHAR","samples":4,"votes":{"identity.person.phone_number":0.98}}
 
 -- Keep the rows only if the COLUMN typed as a phone number (the locale is not
--- in this payload). ft_detail is an aggregate, so it runs once in a CTE and the
+-- in this payload). finetype_detail is an aggregate, so it runs once in a CTE and the
 -- outer query filters on its verdict.
 WITH detail AS (
-  SELECT json_extract_string(ft_detail(phone_number), '$.type') AS detected_type
+  SELECT json_extract_string(finetype_detail(phone_number), '$.type') AS detected_type
   FROM customers
 )
 SELECT customer_id, phone_number
@@ -212,16 +212,16 @@ CREATE TABLE french_dates (month_col VARCHAR);
 INSERT INTO french_dates VALUES
   ('janvier'), ('février'), ('mars'), ('avril'), ('mai'), ('juin');
 
--- French dataset. ft_profile is an aggregate, so it reads the whole column and
+-- French dataset. finetype_profile is an aggregate, so it reads the whole column and
 -- answers once — one row, not one per input row.
-SELECT ft_profile(month_col).type FROM french_dates;
+SELECT finetype_profile(month_col).type FROM french_dates;
 -- → datetime.component.month_name.FR (not EN)
 
 -- Then map the name to a month number, per locale. DuckDB's strptime('%B') is
 -- English-only, so a non-English locale needs its own list. The column's type is
 -- a single value, so join it back across the rows rather than calling the
 -- aggregate inside the CASE.
-WITH col AS (SELECT ft_profile(month_col).type AS col_type FROM french_dates)
+WITH col AS (SELECT finetype_profile(month_col).type AS col_type FROM french_dates)
 SELECT
   month_col,
   CASE col_type
@@ -242,7 +242,7 @@ FROM french_dates, col;
 
 Extract phone numbers from a specific region:
 
-In DuckDB, filter each row on its detected type (the extension reports no locale). A test of each row is a per-value question, so it takes the per-value verb, `ft_infer`, which reads a value without its column and is weaker for that:
+In DuckDB, filter each row on its detected type (the extension reports no locale). A test of each row is a per-value question, so it takes the per-value verb, `finetype_infer`, which reads a value without its column and is weaker for that:
 
 ```sql
 LOAD './target/release/finetype.duckdb_extension';
@@ -254,7 +254,7 @@ INSERT INTO customers VALUES
   (3, '+33 1 42 68 53 00'), (4, '+44 20 7946 0958');
 
 SELECT * FROM customers
-WHERE ft_infer(phone_number) = 'identity.person.phone_number';
+WHERE finetype_infer(phone_number) = 'identity.person.phone_number';
 ```
 
 From the CLI, where a `locale` field IS emitted:
@@ -431,7 +431,7 @@ finetype profile customers.csv
 
 **What to do:**
 - This is correct behavior — your data *is* multi-locale
-- Use `ft_detail(col)` with a `GROUP BY` in DuckDB to check each partition's type; the extension reports no locale, so separating by locale is the CLI's job
+- Use `finetype_detail(col)` with a `GROUP BY` in DuckDB to check each partition's type; the extension reports no locale, so separating by locale is the CLI's job
 - Or filter/validate by expected region using locale information
 
 ## Advanced: Using Locale in ETL Pipelines
@@ -472,13 +472,13 @@ INSERT INTO orders VALUES
 
 -- DuckDB: are the postal codes in each region's partition actually postal codes?
 -- The extension reports a TYPE, not a locale, so this checks the type per group.
--- ft_detail is an aggregate: the CTE types each region's partition once, and
+-- finetype_detail is an aggregate: the CTE types each region's partition once, and
 -- the outer query counts on that verdict.
 WITH typed AS (
   SELECT
     region,
     COUNT(*) AS postal_codes,
-    json_extract_string(ft_detail(postal_code), '$.type') AS detected_type
+    json_extract_string(finetype_detail(postal_code), '$.type') AS detected_type
   FROM orders
   GROUP BY region
 )
@@ -499,4 +499,4 @@ ORDER BY validated DESC;
 - **LOCALE_DETECTION_ARCHITECTURE.md** — Why FineType uses post-hoc validation instead of model-based locale classification
 - **TAXONOMY_COMPARISON.md** — How FineType's locale system compares to other data typing systems
 - **CLI Reference** — `finetype --help` for locale-related flags
-- **DuckDB Functions** — `SELECT ft_version()` to see supported locales
+- **DuckDB Functions** — `SELECT finetype_version()` to see supported locales

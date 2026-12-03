@@ -138,7 +138,7 @@ FILE_ASSETS: dict[str, dict[str, str]] = {
 # DESCRIBE: names AND types. This is the one place types are pinned, and they are
 # the extension's own contract, not a model prediction.
 MACRO_SHAPES: dict[str, tuple[str, list[tuple[str, str]]]] = {
-    "ft_profile('people')": (
+    "finetype_profile('people')": (
         "docs/DEVELOPMENT.md",
         [
             ("column_name", "VARCHAR"),
@@ -147,7 +147,7 @@ MACRO_SHAPES: dict[str, tuple[str, list[tuple[str, str]]]] = {
             ("duckdb_type", "VARCHAR"),
         ],
     ),
-    "ft_validate('people', 'schema.json')": (
+    "finetype_validate('people', 'schema.json')": (
         "docs/DEVELOPMENT.md",
         [
             ("column_name", "VARCHAR"),
@@ -819,7 +819,7 @@ def self_test(root: Path, extension: Path) -> int:
     )
 
     wrong_macro_shape = {
-        "ft_profile('people')": (
+        "finetype_profile('people')": (
             "docs/DEVELOPMENT.md",
             [
                 ("column_name", "VARCHAR"),
@@ -869,7 +869,7 @@ def self_test(root: Path, extension: Path) -> int:
         ),
         (
             "a documented function does not exist",
-            _sub("docs/DEVELOPMENT.md", "SELECT ft_infer(", "SELECT ft_inferr("),
+            _sub("docs/DEVELOPMENT.md", "SELECT finetype_infer(", "SELECT finetype_inferr("),
             "the example does not run",
             None,
             None,
@@ -907,7 +907,7 @@ def self_test(root: Path, extension: Path) -> int:
         (
             "a shell pipeline is put back into a ```sql fence",
             # Anchored on the query's head, not on the verb its filter calls:
-            # the filter moved from ft_detail to ft_infer when ft_detail became
+            # the filter moved from finetype_detail to finetype_infer when finetype_detail became
             # an aggregate, and a target naming the verb lost its place.
             _sub("docs/LOCALE_GUIDE.md",
                  "SELECT * FROM customers\nWHERE ",
