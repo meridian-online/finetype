@@ -1,5 +1,5 @@
 # name: test/sql/finetype_order_by.test
-# description: ft_profile and ft_detail under an aggregate-level ORDER BY
+# description: finetype_profile and finetype_detail under an aggregate-level ORDER BY
 # group: [finetype]
 #
 # Needs DuckDB 2.0 or later. On DuckDB 1.5 these statements read out of bounds
@@ -23,21 +23,21 @@ statement ok
 CREATE TABLE emails AS SELECT 'user' || i || '@example.com' AS x, i % 7 AS g FROM range(200000) r(i);
 
 query I
-SELECT ft_profile(x ORDER BY x).type IS NOT NULL FROM emails;
+SELECT finetype_profile(x ORDER BY x).type IS NOT NULL FROM emails;
 ----
 true
 
 query I
-SELECT count(*) FROM (SELECT ft_profile(x ORDER BY x DESC) FROM emails GROUP BY g);
+SELECT count(*) FROM (SELECT finetype_profile(x ORDER BY x DESC) FROM emails GROUP BY g);
 ----
 7
 
 query I
-SELECT json_valid(ft_detail(x ORDER BY x)) FROM emails;
+SELECT json_valid(finetype_detail(x ORDER BY x)) FROM emails;
 ----
 true
 
 query I
-SELECT count(*) FROM (SELECT ft_detail(x ORDER BY x DESC) FROM emails GROUP BY g);
+SELECT count(*) FROM (SELECT finetype_detail(x ORDER BY x DESC) FROM emails GROUP BY g);
 ----
 7

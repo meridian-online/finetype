@@ -249,7 +249,7 @@ struct LabelOutcome {
 /// and the validation-as-veto does not run: the veto's job is to stop the model
 /// asserting a type the data contradicts, and there is no model assertion here
 /// to stop. A person who declares a column's type has said what it IS; data
-/// that has drifted from it is a `ft_validate` finding against the schema, not
+/// that has drifted from it is a `finetype_validate` finding against the schema, not
 /// grounds for FineType to publish a different type than the one it was told.
 ///
 /// Without one, this is exactly the path it always was: evaluate the veto

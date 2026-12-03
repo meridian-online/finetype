@@ -5,28 +5,30 @@
 //! in both directions — a function this list omits, and a name this list invents,
 //! each fail CI.
 //!
-//! `ft_` is the whole surface. The un-prefixed `finetype*` scalars that shipped
-//! alongside it from 0.6.23 are gone; the migration table is in `CHANGELOG.md`,
-//! and two of the six do not map by renaming.
+//! `finetype_` is the surface. Each function also answers to its `ft_` name, the
+//! surface from 0.6.23 to 0.6.68, as a deprecated alias registered with the same
+//! implementation until `ALIASES_REMOVED_IN`; `scripts/check_duckdb_catalog.py`
+//! fails when an `ft_` name has no `finetype_` twin of the same kind, return type
+//! and overloads. The mapping is in `CHANGELOG.md`.
 //!
-//! - `ft_infer(value)` — Single-value probe → VARCHAR label. Weaker than a column.
-//! - `ft_profile(col)` / `ft_profile(col, header)` — aggregate: column-level
+//! - `finetype_infer(value)` — Single-value probe → VARCHAR label. Weaker than a column.
+//! - `finetype_profile(col)` / `finetype_profile(col, header)` — aggregate: column-level
 //!   classification → `STRUCT(type, confidence, duckdb_type)`. Also a table macro
-//!   `ft_profile(tbl)`: one row per column of `tbl`.
-//! - `ft_detail(col)` / `ft_detail(col, header)` — aggregate over the profile
+//!   `finetype_profile(tbl)`: one row per column of `tbl`.
+//! - `finetype_detail(col)` / `finetype_detail(col, header)` — aggregate over the profile
 //!   reservoir: why the column typed as it did → a JSON string with `type`,
 //!   `confidence`, `duckdb_type`, `samples`, `votes`, and `disambiguation` when a
-//!   rule fired. It shares `ft_profile`'s state and sampling, so over the same
-//!   rows it explains the verdict `ft_profile` gives. Both take an
+//!   rule fired. It shares `finetype_profile`'s state and sampling, so over the same
+//!   rows it explains the verdict `finetype_profile` gives. Both take an
 //!   aggregate-level `ORDER BY` on DuckDB 2.0; on DuckDB 1.5,
-//!   `ft_profile(col ORDER BY col)` and `ft_detail(col ORDER BY col)` read out
+//!   `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)` read out
 //!   of bounds inside DuckDB (see `profile_agg.rs`).
-//! - `ft_validate(tbl, schema)` — table macro: one row per column, with reject counts
-//! - `ft_validate_text(value, schema)` — Per-cell validation →
+//! - `finetype_validate(tbl, schema)` — table macro: one row per column, with reject counts
+//! - `finetype_validate_text(value, schema)` — Per-cell validation →
 //!   `STRUCT(valid, constraint, message)`
-//! - `ft_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
-//! - `ft_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
-//! - `ft_version()` — Returns the extension version
+//! - `finetype_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
+//! - `finetype_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
+//! - `finetype_version()` — Returns the extension version
 //!
 //! The `finetype_spike` table function is registered only under the non-default
 //! `spike` cargo feature; see the comment on its registration in the entrypoint.
@@ -255,7 +257,7 @@ unsafe fn read_varchar(
 // SCALAR FUNCTIONS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// `ft_version()` — Returns the FineType extension version string.
+/// `finetype_version()` — Returns the FineType extension version string.
 struct FineTypeVersion;
 
 impl VScalar for FineTypeVersion {
@@ -283,18 +285,18 @@ impl VScalar for FineTypeVersion {
     }
 }
 
-/// `ft_cast(value VARCHAR) → VARCHAR` — Normalize a value for safe casting.
+/// `finetype_cast(value VARCHAR) → VARCHAR` — Normalize a value for safe casting.
 ///
 /// Classifies the value, then normalizes it to a canonical form suitable for
 /// DuckDB `TRY_CAST()`. Returns NULL if the value doesn't validate for its
 /// detected type.
 ///
 /// Examples:
-/// - `ft_cast('01/15/2024')` → `'2024-01-15'` (US date → ISO)
-/// - `ft_cast('Yes')` → `'true'` (boolean normalization)
-/// - `ft_cast('550E8400-...')` → `'550e8400-...'` (UUID lowercase)
-/// - `ft_cast('1,234')` → `'1234'` (strip formatting)
-/// - `ft_cast('95.5%')` → `'0.955'` (percentage → fraction)
+/// - `finetype_cast('01/15/2024')` → `'2024-01-15'` (US date → ISO)
+/// - `finetype_cast('Yes')` → `'true'` (boolean normalization)
+/// - `finetype_cast('550E8400-...')` → `'550e8400-...'` (UUID lowercase)
+/// - `finetype_cast('1,234')` → `'1234'` (strip formatting)
+/// - `finetype_cast('95.5%')` → `'0.955'` (percentage → fraction)
 struct FineTypeCast;
 
 impl VScalar for FineTypeCast {
@@ -347,7 +349,7 @@ impl VScalar for FineTypeCast {
     }
 }
 
-/// `ft_unpack(json_value VARCHAR) → VARCHAR` — Recursively infer types in JSON.
+/// `finetype_unpack(json_value VARCHAR) → VARCHAR` — Recursively infer types in JSON.
 ///
 /// Parses a JSON string and classifies each scalar value. Returns annotated JSON
 /// where each value is replaced with an object containing:
@@ -402,16 +404,16 @@ impl VScalar for FineTypeUnpack {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// ft_ CONVERGED SURFACE (spec 2026-06-03-duckdb-extension-table-verbs)
+// THE finetype_ SURFACE (spec 2026-06-03-duckdb-extension-table-verbs)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// `ft_infer(value VARCHAR) → VARCHAR` — single-value semantic type probe.
+/// `finetype_infer(value VARCHAR) → VARCHAR` — single-value semantic type probe.
 ///
 /// "Profile with sample size 1": classifies each value on its own, with no
-/// column context. Strictly weaker than `ft_profile` over a column sample — a
+/// column context. Strictly weaker than `finetype_profile` over a column sample — a
 /// bare UUID, phone, or placeholder email only disambiguates when pooled with
-/// its column siblings. Use `ft_profile(col)` for an accurate answer;
-/// reach for `ft_infer` only to probe a single literal.
+/// its column siblings. Use `finetype_profile(col)` for an accurate answer;
+/// reach for `finetype_infer` only to probe a single literal.
 struct FineTypeInfer;
 
 impl VScalar for FineTypeInfer {
@@ -456,7 +458,7 @@ impl VScalar for FineTypeInfer {
     }
 }
 
-/// `ft_validate_text(value VARCHAR, schema VARCHAR) → STRUCT{valid, constraint, message, grade, note}`
+/// `finetype_validate_text(value VARCHAR, schema VARCHAR) → STRUCT{valid, constraint, message, grade, note}`
 ///
 /// Validates a value (or a whole column, one row at a time) against a JSON
 /// Schema fragment, returning a STRUCT mirroring the CLI `reject_errors` shape
@@ -469,7 +471,7 @@ impl VScalar for FineTypeInfer {
 ///
 /// Null semantics match `finetype validate`: an empty / `"null"` value is
 /// skipped (valid), and a NULL / empty / non-object schema means the column
-/// carries no constraint (valid). This is the per-cell engine the `ft_validate`
+/// carries no constraint (valid). This is the per-cell engine the `finetype_validate`
 /// table macro calls under the hood.
 struct FineTypeValidateText;
 
@@ -533,7 +535,7 @@ impl VScalar for FineTypeValidateText {
     }
 }
 
-/// `ft_validate(table, schema) → TABLE` — registered as a SQL table macro at
+/// `finetype_validate(table, schema) → TABLE` — registered as a SQL table macro at
 /// LOAD (not a Rust table function: the BindInfo catalog wall stands, choice
 /// 0064). The macro expands into catalog-aware SQL that DuckDB executes with
 /// full table access via `query_table(table)`.
@@ -551,7 +553,7 @@ impl VScalar for FineTypeValidateText {
 /// STRUCT / LIST / MAP / UNION / ARRAY columns, which are surfaced as an explicit
 /// skip row ("unnest / to_json / extract before validating") instead of being
 /// silently FALSE-rejected on their flattened display text.
-const FT_VALIDATE_MACRO: &str = r#"CREATE OR REPLACE MACRO ft_validate(tbl, schema) AS TABLE
+const VALIDATE_MACRO: &str = r#"CREATE OR REPLACE MACRO @NAME@(tbl, schema) AS TABLE
 WITH
   resolved(s) AS (
     SELECT CASE WHEN trim(schema) LIKE '{%' THEN schema
@@ -571,11 +573,11 @@ WITH
   scalar_report AS (
     SELECT m.column_name,
            count(*)::BIGINT AS total,
-           count(*) FILTER (WHERE NOT ft_validate_text(m.val,
+           count(*) FILTER (WHERE NOT finetype_validate_text(m.val,
              json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).valid)::BIGINT AS rejects,
-           any_value(ft_validate_text(m.val,
+           any_value(finetype_validate_text(m.val,
              json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).message)
-             FILTER (WHERE NOT ft_validate_text(m.val,
+             FILTER (WHERE NOT finetype_validate_text(m.val,
              json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).valid) AS sample_message
     FROM melted m JOIN types tp USING (column_name)
     WHERE NOT tp.nested
@@ -592,16 +594,16 @@ WITH
   ORDER BY column_name;
 "#;
 
-/// `ft_profile(tbl) → TABLE{column_name, type, confidence, duckdb_type}` — the
-/// table-in form of profile, symmetric with `ft_validate(tbl, schema)`. Mirrors
+/// `finetype_profile(tbl) → TABLE{column_name, type, confidence, duckdb_type}` — the
+/// table-in form of profile, symmetric with `finetype_validate(tbl, schema)`. Mirrors
 /// the CLI `profile`: one row per column with its semantic type.
 ///
 /// Registered at `LOAD` as a SQL table macro, so it reaches the catalog via
 /// `query_table(tbl)` past the BindInfo wall (choice 0064). It melts every
 /// column to VARCHAR (`COLUMNS(*)::VARCHAR` + `UNPIVOT`) and groups by column
 /// name, feeding each group's values — plus the column name as the header hint
-/// — to the two-argument `ft_profile` *aggregate*. DuckDB routes by call
-/// position: `FROM ft_profile('t')` binds this macro; `ft_profile(c)` in a
+/// — to the two-argument `finetype_profile` *aggregate*. DuckDB routes by call
+/// position: `FROM finetype_profile('t')` binds this macro; `finetype_profile(c)` in a
 /// projection binds the aggregate. The two coexist under one name.
 ///
 /// The header argument is a grouping key, so it is constant within each group
@@ -614,11 +616,11 @@ WITH
 /// than the whole table. Profiling is a sample-based heuristic, so the random
 /// sample is acceptable.
 ///
-/// Nested columns are guarded exactly as in `ft_validate`: `typeof(COLUMNS(*))`
+/// Nested columns are guarded exactly as in `finetype_validate`: `typeof(COLUMNS(*))`
 /// flags STRUCT / LIST / MAP / UNION / ARRAY columns, surfaced as an explicit
 /// row instructing the analyst to unnest / to_json / extract first rather than
 /// profiling their flattened display text.
-const FT_PROFILE_MACRO: &str = r#"CREATE OR REPLACE MACRO ft_profile(tbl) AS TABLE
+const PROFILE_MACRO: &str = r#"CREATE OR REPLACE MACRO @NAME@(tbl) AS TABLE
 WITH
   types AS (
     SELECT col AS column_name, ty AS column_type,
@@ -632,7 +634,7 @@ WITH
     UNPIVOT (val FOR col IN (COLUMNS(*)))
   ),
   profiled AS (
-    SELECT m.column_name, ft_profile(m.val, m.column_name) AS p
+    SELECT m.column_name, finetype_profile(m.val, m.column_name) AS p
     FROM melted m JOIN types tp USING (column_name)
     WHERE NOT tp.nested
     GROUP BY m.column_name
@@ -697,7 +699,7 @@ pub unsafe fn init_extension(
     let mut raw: duckdb::ffi::duckdb_connection = std::ptr::null_mut();
     if duckdb::ffi::duckdb_connect(db, &mut raw) != 0 || raw.is_null() {
         return Err(
-            "could not open a connection to register the ft_profile and ft_detail aggregates"
+            "could not open a connection to register the finetype_profile and finetype_detail aggregates"
                 .into(),
         );
     }
@@ -733,6 +735,28 @@ pub unsafe extern "C" fn finetype_init_c_api(
     }
 }
 
+/// The release that stops registering the deprecated `ft_` aliases. The
+/// `finetype_` names became the surface in the release after 0.6.68, and each
+/// `ft_` name is kept for that one release so a query written against the
+/// DuckDB 1.x line keeps running.
+pub const ALIASES_REMOVED_IN: &str = "0.6.70";
+
+/// Register one scalar under its `finetype_` name and its deprecated `ft_` alias.
+fn register_scalar<S: VScalar>(
+    con: &duckdb::Connection,
+    name: &str,
+    alias: &str,
+) -> Result<(), Box<dyn Error>>
+where
+    S::State: Default,
+{
+    for registered in [name, alias] {
+        con.register_scalar_function::<S>(registered)
+            .map_err(|e| format!("could not register {registered}: {e}"))?;
+    }
+    Ok(())
+}
+
 /// Registers one SQL table macro, and skips it when DuckDB refuses the CREATE.
 ///
 /// A macro is a catalog entry of the database being opened, so the CREATE fails
@@ -765,35 +789,37 @@ pub unsafe fn extension_entrypoint(con: duckdb::Connection) -> Result<(), Box<dy
     con.register_table_function::<spike::FineTypeSpike>("finetype_spike")
         .expect("Failed to register the spike table function — not production surface");
 
-    // ── ft_ converged surface (spec 2026-06-03-duckdb-extension-table-verbs) ──
-    // The whole registered surface: the un-prefixed `finetype*` scalars this
-    // list used to sit under are removed, and CHANGELOG.md carries the
-    // migration. ft_infer is the single-value probe; ft_validate_text returns a
-    // STRUCT. ft_profile and ft_detail are not here: they are aggregates
-    // (ft_profile also a table macro), and an aggregate cannot take a name a
-    // scalar already holds.
-    con.register_scalar_function::<FineTypeVersion>("ft_version")
-        .expect("Failed to register ft_version");
-    con.register_scalar_function::<FineTypeInfer>("ft_infer")
-        .expect("Failed to register ft_infer");
-    con.register_scalar_function::<FineTypeValidateText>("ft_validate_text")
-        .expect("Failed to register ft_validate_text");
-    con.register_scalar_function::<FineTypeCast>("ft_cast")
-        .expect("Failed to register ft_cast");
-    con.register_scalar_function::<FineTypeUnpack>("ft_unpack")
-        .expect("Failed to register ft_unpack");
+    // ── the finetype_ surface (spec 2026-06-03-duckdb-extension-table-verbs) ──
+    // finetype_infer is the single-value probe; finetype_validate_text returns a
+    // STRUCT. finetype_profile and finetype_detail are not here: they are
+    // aggregates (finetype_profile also a table macro), and an aggregate cannot
+    // take a name a scalar already holds. Each name is registered twice: under
+    // finetype_, and under the deprecated ft_ alias until ALIASES_REMOVED_IN.
+    register_scalar::<FineTypeVersion>(&con, "finetype_version", "ft_version")?;
+    register_scalar::<FineTypeInfer>(&con, "finetype_infer", "ft_infer")?;
+    register_scalar::<FineTypeValidateText>(&con, "finetype_validate_text", "ft_validate_text")?;
+    register_scalar::<FineTypeCast>(&con, "finetype_cast", "ft_cast")?;
+    register_scalar::<FineTypeUnpack>(&con, "finetype_unpack", "ft_unpack")?;
 
-    // ft_validate(table, schema) ships as a SQL table macro, not a Rust table
+    // finetype_validate(table, schema) ships as a SQL table macro, not a Rust table
     // function: the macro expands into catalog-aware SQL DuckDB runs with full
     // table access (query_table), reaching past the BindInfo catalog wall that
     // blocks Rust table functions on this pin (choice 0064).
-    register_table_macro(&con, FT_VALIDATE_MACRO);
-
-    // ft_profile(tbl) table macro — the table-in form, symmetric with
-    // ft_validate. Shares the ft_profile name with the aggregate registered
-    // after this function returns; DuckDB routes by call position (FROM →
-    // macro, projection → aggregate).
-    register_table_macro(&con, FT_PROFILE_MACRO);
+    //
+    // finetype_profile(tbl) table macro — the table-in form, symmetric with
+    // finetype_validate. Shares the finetype_profile name with the aggregate
+    // registered after this function returns; DuckDB routes by call position
+    // (FROM → macro, projection → aggregate).
+    //
+    // The ft_ alias of each is the same body under the other name, so it calls
+    // the finetype_ scalar and aggregate inside.
+    for (template, name, alias) in [
+        (VALIDATE_MACRO, "finetype_validate", "ft_validate"),
+        (PROFILE_MACRO, "finetype_profile", "ft_profile"),
+    ] {
+        register_table_macro(&con, &template.replace("@NAME@", name));
+        register_table_macro(&con, &template.replace("@NAME@", alias));
+    }
 
     Ok(())
 }

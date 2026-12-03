@@ -179,7 +179,7 @@ FROM sampled_values;
 .print ''
 .print '--- Running FineType classification ---'
 
--- One row per column. ft_detail is an aggregate over the column's sampled
+-- One row per column. finetype_detail is an aggregate over the column's sampled
 -- values, so its label, confidence and vote come from one classification.
 CREATE OR REPLACE TABLE classified AS
 WITH detailed AS (
@@ -189,11 +189,11 @@ WITH detailed AS (
         gt_label,
         ontology,
         count(*) AS sampled,
-        ft_detail(col_value) AS ft_detail
+        finetype_detail(col_value) AS finetype_detail
     FROM sampled_values
     GROUP BY table_file, col_idx, gt_label, ontology
 )
-SELECT *, json_extract_string(ft_detail, '$.type') AS ft_label
+SELECT *, json_extract_string(finetype_detail, '$.type') AS ft_label
 FROM detailed;
 
 SELECT 'Classification complete' AS step,
@@ -208,8 +208,8 @@ FROM classified;
 .print ''
 .print '--- Per-column prediction ---'
 
--- The column's label is ft_detail's, so there is no vote to take here.
--- vote_pct keeps its name for the report below and is ft_detail's confidence
+-- The column's label is finetype_detail's, so there is no vote to take here.
+-- vote_pct keeps its name for the report below and is finetype_detail's confidence
 -- for the column, as a percentage.
 CREATE OR REPLACE TABLE column_predictions AS
 SELECT
@@ -218,7 +218,7 @@ SELECT
     gt_label,
     ontology,
     ft_label AS predicted_label,
-    ROUND(100.0 * CAST(json_extract_string(ft_detail, '$.confidence') AS DOUBLE), 1) AS vote_pct
+    ROUND(100.0 * CAST(json_extract_string(finetype_detail, '$.confidence') AS DOUBLE), 1) AS vote_pct
 FROM classified;
 
 SELECT count(*) AS columns_with_predictions FROM column_predictions;
@@ -375,9 +375,9 @@ SELECT
     gt_label,
     count(*) AS columns,
     sum(sampled) AS values,
-    ROUND(avg(CAST(json_extract_string(ft_detail, '$.confidence') AS DOUBLE)), 4) AS avg_confidence,
-    ROUND(min(CAST(json_extract_string(ft_detail, '$.confidence') AS DOUBLE)), 4) AS min_confidence,
-    ROUND(max(CAST(json_extract_string(ft_detail, '$.confidence') AS DOUBLE)), 4) AS max_confidence
+    ROUND(avg(CAST(json_extract_string(finetype_detail, '$.confidence') AS DOUBLE)), 4) AS avg_confidence,
+    ROUND(min(CAST(json_extract_string(finetype_detail, '$.confidence') AS DOUBLE)), 4) AS min_confidence,
+    ROUND(max(CAST(json_extract_string(finetype_detail, '$.confidence') AS DOUBLE)), 4) AS max_confidence
 FROM classified
 GROUP BY gt_label
 HAVING sum(sampled) >= 20

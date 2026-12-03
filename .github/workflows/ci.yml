@@ -447,7 +447,7 @@ jobs:
         run: make build-extension
 
       - name: The extension's run-time version and its own trailer are one version
-        # ONE artefact, ONE load, two independent readings: `ft_version()` is
+        # ONE artefact, ONE load, two independent readings: `finetype_version()` is
         # compiled in from Cargo.toml, and `duckdb_extensions().extension_version`
         # is DuckDB's own reading of the metadata trailer the build stamped.
         # Asserting each against a literal instead would pass while the artefact
@@ -460,7 +460,7 @@ jobs:
         run: scripts/check_extension_stamp.py --artifact target/release/finetype.duckdb_extension --load
 
       - name: The extension loads on a database opened read-only
-        # LOAD registers the ft_validate and ft_profile table macros on the
+        # LOAD registers the finetype_validate and finetype_profile table macros on the
         # database being opened. On a read-only database that CREATE fails, and
         # it used to panic in a function that cannot unwind, aborting the
         # process. The entry point now skips a macro DuckDB refuses; this opens
@@ -672,7 +672,7 @@ jobs:
         if: steps.route.outputs.sql_examples == 'true'
         run: scripts/check_sql_examples.py --self-test
 
-      - name: The datetime page's eight examples read alike through ft_infer and the CLI
+      - name: The datetime page's eight examples read alike through finetype_infer and the CLI
         # The datetime domain page prints a loop over eight example values, one
         # per category of the domain. This runs the extension built above and the
         # CLI built from the same commit over them, and requires both to read each

@@ -52,7 +52,7 @@ which is why each has its own exit code rather than a shared 1:
 
     --artifact FILE --load          (exit 7)
         The version the extension reports AT RUN TIME and the version in its
-        trailer, read off ONE artefact in ONE DuckDB session. `ft_version()`
+        trailer, read off ONE artefact in ONE DuckDB session. `finetype_version()`
         comes from CARGO_PKG_VERSION compiled into the cdylib;
         `duckdb_extensions().extension_version` is DuckDB's own reading of the
         trailer. Two independent sources, one file, one LOAD.
@@ -62,7 +62,7 @@ which is why each has its own exit code rather than a shared 1:
         append_extension_metadata script passes a trailer read. Most of the
         refusing is DuckDB's own -- it dlsyms an init symbol derived from the
         FILE NAME, so a re-stamped stranger renamed finetype.duckdb_extension
-        does not load at all. The `ft_version()` name check in this file is the
+        does not load at all. The `finetype_version()` name check in this file is the
         backstop for what DuckDB would accept, a library that does export that
         symbol, and the self-test reaches it by substituting the session's
         reading because no file on disk produces it. This mode also requires
@@ -443,7 +443,7 @@ def require_native(path: Path, fields: dict[str, str]) -> str:
 
 LOAD_SQL = """
 
-SELECT ft_version() AS runtime,
+SELECT finetype_version() AS runtime,
        (SELECT extension_version FROM duckdb_extensions()
          WHERE extension_name = 'finetype') AS trailer,
        (SELECT loaded FROM duckdb_extensions()
@@ -552,7 +552,7 @@ def check_loaded(
         )
 
     runtime_raw = str(row["runtime"])
-    # `ft_version()` returns `finetype <version>`; the name half is what proves
+    # `finetype_version()` returns `finetype <version>`; the name half is what proves
     # the loaded artefact is THIS extension rather than any stamped library.
     # DuckDB's dlsym of the filename-derived init symbol refuses most strangers
     # before this, which is why the self-test drives this rung with a
@@ -561,7 +561,7 @@ def check_loaded(
     if not runtime_raw.startswith("finetype "):
         raise Refused(
             EXIT_RUNTIME_DISAGREES,
-            f"ft_version() returned {runtime_raw!r}, which does not name finetype -- "
+            f"finetype_version() returned {runtime_raw!r}, which does not name finetype -- "
             "the loaded artefact is not this extension",
         )
     runtime = runtime_raw[len("finetype ") :].strip()
@@ -581,7 +581,7 @@ def check_loaded(
     if core(runtime) != core(duckdbs_reading):
         raise Refused(
             EXIT_RUNTIME_DISAGREES,
-            f"{extension} reports {runtime!r} through ft_version() at run time and "
+            f"{extension} reports {runtime!r} through finetype_version() at run time and "
             f"carries {duckdbs_reading!r} in its trailer. One artefact cannot be two "
             "releases: the trailer comes from the build contract and the run-time "
             "string is compiled in from Cargo.toml, so these disagree when the tag "
@@ -592,12 +592,12 @@ def check_loaded(
         raise Refused(
             EXIT_STAMP_DISAGREES,
             f"{extension} reports {runtime!r} at run time and was built from tag "
-            f"{tag!r}. Cargo.toml's version is what ft_version() returns, so the tag "
+            f"{tag!r}. Cargo.toml's version is what finetype_version() returns, so the tag "
             "was cut against a tree whose version says something else.",
         )
 
     return [
-        f"   {extension.name}: ft_version() says {runtime}, the trailer says "
+        f"   {extension.name}: finetype_version() says {runtime}, the trailer says "
         f"{duckdbs_reading}, read off one artefact in one LOAD"
     ]
 

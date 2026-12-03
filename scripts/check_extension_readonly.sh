@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # The extension loads on a database opened read-only.
 #
-# LOAD runs the extension's entry point, which registers the ft_validate and
-# ft_profile table macros with CREATE OR REPLACE MACRO on the database being
+# LOAD runs the extension's entry point, which registers the finetype_validate and
+# finetype_profile table macros with CREATE OR REPLACE MACRO on the database being
 # opened. On a read-only database that CREATE fails. It used to panic inside
 # a function that cannot unwind, and the process aborted (exit 134). The entry
 # point now skips a macro DuckDB refuses, so this checks three things:
 #
-#   1. a read-only open loads the extension and a scalar runs (ft_version);
+#   1. a read-only open loads the extension and a scalar runs (finetype_version);
 #   2. on that open the two table macros are absent, as expected;
 #   3. a read-write open still registers both macros.
 #
@@ -32,13 +32,13 @@ duck() { duckdb -no-agent -init /dev/null -noheader -csv "$@"; }
 
 duck "$db" -c "CREATE TABLE t AS SELECT 'a@b.com' AS email;" >/dev/null
 
-macros="SELECT count(*) FROM duckdb_functions() WHERE function_type = 'table_macro' AND function_name IN ('ft_validate', 'ft_profile');"
+macros="SELECT count(*) FROM duckdb_functions() WHERE function_type = 'table_macro' AND function_name IN ('finetype_validate', 'finetype_profile');"
 
 fail=0
 
 # 1 + 2: read-only open.
 set +e
-ro_out="$(duck -unsigned -readonly "$db" -c "LOAD '$ext'; SELECT ft_version() IS NOT NULL; $macros" 2>&1)"
+ro_out="$(duck -unsigned -readonly "$db" -c "LOAD '$ext'; SELECT finetype_version() IS NOT NULL; $macros" 2>&1)"
 ro_status=$?
 set -e
 if [[ $ro_status -ne 0 ]]; then
@@ -50,10 +50,10 @@ else
   if [[ "$ro_out" != "$expected" ]]; then
     echo "FAIL: read-only open printed:" >&2
     echo "$ro_out" >&2
-    echo "expected ft_version() to run (true) and no table macros (0)" >&2
+    echo "expected finetype_version() to run (true) and no table macros (0)" >&2
     fail=1
   else
-    echo "ok: read-only open loads; ft_version runs; table macros skipped"
+    echo "ok: read-only open loads; finetype_version runs; table macros skipped"
   fi
 fi
 
@@ -68,7 +68,7 @@ if [[ $rw_status -ne 0 || "$rw_out" != "2" ]]; then
   echo "expected both table macros registered (2)" >&2
   fail=1
 else
-  echo "ok: read-write open registers ft_validate and ft_profile"
+  echo "ok: read-write open registers finetype_validate and finetype_profile"
 fi
 
 exit $fail

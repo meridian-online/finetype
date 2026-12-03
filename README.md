@@ -31,7 +31,7 @@ identity.person.email
 - **Transformation contracts** — each type maps to a DuckDB SQL expression that guarantees successful parsing. 99.9% actionability across 120 tested types.
 - **Locale-aware** — validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names
 - **For AI agents** — through arcform: `arc mcp` serves finetype's commands over the [Model Context Protocol](https://modelcontextprotocol.io/), and `arc skills install` adds the agent skills (see [AI agents](#ai-agents))
-- **DuckDB extension** — 5 scalar functions, 2 aggregates and 2 table macros, a `profile → schema → validate` surface in SQL: `ft_profile()` types a column or every column of a table, `ft_detail()` explains why a column typed as it did, `ft_validate()` checks a table against a JSON Schema, plus `ft_infer()` / `ft_cast()` / `ft_unpack()` scalars. The full table, gated against the loaded extension's catalog, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#duckdb-extension)
+- **DuckDB extension** — 5 scalar functions, 2 aggregates and 2 table macros, a `profile → schema → validate` surface in SQL: `finetype_profile()` types a column or every column of a table, `finetype_detail()` explains why a column typed as it did, `finetype_validate()` checks a table against a JSON Schema, plus `finetype_infer()` / `finetype_cast()` / `finetype_unpack()` scalars. The full table, gated against the loaded extension's catalog, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#duckdb-extension)
 - **Schema-driven validation** — `finetype validate data.csv schema.json --db out.db --table orders` materialises typed DuckDB tables (per-column transforms applied) plus a `finetype_reject_errors` sidecar in a single pass
 - **Pure Rust** — no Python runtime or dependencies
 
@@ -130,7 +130,9 @@ LOAD finetype;
 > | 1.4.0 | no build published — `INSTALL` fails with HTTP 404 |
 >
 > Always check what you actually got with `SELECT ft_version();` (or `SELECT finetype_version();`
-> on a build that predates the `ft_` names) rather than assuming.
+> on a build that predates the `ft_` names) rather than assuming. The table names `ft_version()`
+> because every build in it was published before the `finetype_` names; a build from 0.6.69
+> onwards answers `SELECT finetype_version()`.
 > To run the latest, build from source with `make build-release` and load it unsigned — see
 > [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-build).
 
@@ -148,7 +150,7 @@ INSERT INTO my_table VALUES
   ('04/30/2024', '{"host":"192.168.1.9","seen":"2024-04-30"}');
 
 -- Profile a whole table — one row per column. This is the everyday form.
-SELECT * FROM ft_profile('my_table');
+SELECT * FROM finetype_profile('my_table');
 -- ┌─────────────┬─────────────────────────┬────────────────────┬─────────────┐
 -- │ column_name │          type           │     confidence     │ duckdb_type │
 -- │   varchar   │         varchar         │       double       │   varchar   │
@@ -157,8 +159,8 @@ SELECT * FROM ft_profile('my_table');
 -- │ value       │ datetime.date.mdy_slash │ 0.6156769394874573 │ DATE        │
 -- └─────────────┴─────────────────────────┴────────────────────┴─────────────┘
 -- Box captured verbatim from a real run, type row and all, over the four rows
--- created above. `confidence` is a raw DOUBLE — ft_profile does not round
--- it, so expect the full value rather than the tidy 3dp that ft_detail's JSON
+-- created above. `confidence` is a raw DOUBLE — finetype_profile does not round
+-- it, so expect the full value rather than the tidy 3dp that finetype_detail's JSON
 -- prints.
 --
 -- Do not expect the confidence DIGITS to reproduce, and note the box GEOMETRY
@@ -167,67 +169,59 @@ SELECT * FROM ft_profile('my_table');
 -- low-order digits between runs of a single build. The column names, the
 -- duckdb_type values and the type labels are the stable part.
 
--- Profile ONE column. ft_profile is an aggregate, so this is the plain SQL
+-- Profile ONE column. finetype_profile is an aggregate, so this is the plain SQL
 -- shape: DuckDB pools the column into one sample and hands it over once.
-SELECT ft_profile(value) FROM my_table;
+SELECT finetype_profile(value) FROM my_table;
 -- {'type': datetime.date.mdy_slash, 'confidence': 0.833, 'duckdb_type': DATE}
 -- A second argument is a header hint, fed to the model's header branch:
--- ft_profile(value, 'value'). GROUP BY, FILTER and DISTINCT all work. An
+-- finetype_profile(value, 'value'). GROUP BY, FILTER and DISTINCT all work. An
 -- aggregate-level ORDER BY inside the call works on DuckDB 2.0 and crashes
 -- DuckDB 1.5 — see docs/DEVELOPMENT.md.
 
--- Ask WHY it typed the column that way. ft_detail is the same aggregate with the
+-- Ask WHY it typed the column that way. finetype_detail is the same aggregate with the
 -- full answer, drawn from the same sample, so over the same rows it explains the
--- verdict ft_profile gave: `samples` is how many values reached the model,
+-- verdict finetype_profile gave: `samples` is how many values reached the model,
 -- `votes` what they looked like, and `disambiguation` names the rule, when one
 -- fired, that settled the type. One row per column, or per group under GROUP BY.
-SELECT ft_detail(value) FROM my_table;
+SELECT finetype_detail(value) FROM my_table;
 -- → {"type": "datetime.date.mdy_slash", "confidence": 0.833, "duckdb_type": "DATE", "samples": 4, "disambiguation": "date_slash_disambiguation", "votes": {"datetime.date.mdy_slash": 0.833}}
--- ft_detail(value, 'value') takes the same header hint, and ft_detail shares
--- ft_profile's ORDER BY caveat. LIMIT on the statement does not change
+-- finetype_detail(value, 'value') takes the same header hint, and finetype_detail shares
+-- finetype_profile's ORDER BY caveat. LIMIT on the statement does not change
 -- `samples`: the aggregate has read the column before the limit applies.
 
 -- Validate a table against a JSON Schema (inline literal, variable, or file path)
-SELECT * FROM ft_validate('my_table', 'schema.json');
+SELECT * FROM finetype_validate('my_table', 'schema.json');
 
 -- Probe a single literal. No column context, so this is deliberately weaker
--- than ft_profile — reach for it to check one value, not to type a column.
-SELECT ft_infer('192.168.1.1');
+-- than finetype_profile — reach for it to check one value, not to type a column.
+SELECT finetype_infer('192.168.1.1');
 -- → 'technology.internet.ip_v4'
 
 -- Normalize values for safe TRY_CAST (dates → ISO, booleans → true/false)
-SELECT ft_cast(value) FROM my_table;
+SELECT finetype_cast(value) FROM my_table;
 
 -- Recursively classify JSON fields
-SELECT ft_unpack(json_col) FROM my_table;
+SELECT finetype_unpack(json_col) FROM my_table;
 ```
 
-> **The model is column-oriented**, so `ft_profile` over a column is the accurate
-> path and `ft_infer` over one literal is "profile with a sample size of one".
+> **The model is column-oriented**, so `finetype_profile` over a column is the accurate
+> path and `finetype_infer` over one literal is "profile with a sample size of one".
 > Full surface, including the two table macros and the `profile → schema → validate`
-> flow, in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-sql-surface-ft_-verbs).
+> flow, in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-sql-surface-finetype_-functions).
 
-> **Removed:** the un-prefixed scalars — `finetype`, `finetype_detail`,
-> `finetype_cast`, `finetype_unpack`, `finetype_validate` and `finetype_version` — are
-> no longer registered. They were deprecated in 0.6.23 in favour of the `ft_` verbs;
-> a call to one now raises `Catalog Error`.
+> **Renamed: the functions are `finetype_*`, and each `ft_*` name is a deprecated alias.**
+> `ft_infer`, `ft_detail`, `ft_cast`, `ft_unpack`, `ft_validate_text`, `ft_version` and the
+> table macros `ft_validate` and `ft_profile` keep working, with the same implementation,
+> until **0.6.70**, which stops registering them. Each is a rename: put `finetype_` where
+> `ft_` was. The pairs are in [CHANGELOG.md](CHANGELOG.md).
 >
-> **Two of the six do not map by renaming.** `finetype` sampled the DuckDB chunk, so it
-> answered at *column* level: if you were typing a column with it, the replacement is
-> **`ft_profile`**, and `ft_infer` — a single value at a sample size of one — only if you
-> really were probing one literal. And `finetype_validate` is **not** `ft_validate`, which
-> is a table macro; its counterpart is **`ft_validate_text`**, which returns
-> `STRUCT("valid" BOOLEAN, "constraint" VARCHAR, message VARCHAR)` where the old scalar
-> returned a `VARCHAR`. `finetype_cast`, `finetype_unpack` and `finetype_version` are
-> the safe find-and-replace in the set. `finetype_detail` renames to `ft_detail`, which
-> has since become an aggregate, as the next note says.
->
-> The migration table, with the call shapes on both sides, is in
-> [CHANGELOG.md](CHANGELOG.md).
-
-> **Breaking: `ft_detail` is an aggregate, and its scalar is retired.** The scalar `ft_detail(value)` and the `ft_detail(list(col))` and `ft_detail(list(col), header)` forms are no longer registered. The scalar pooled the DuckDB chunk, so it returned one row per input row and sampled differently from `ft_profile`, which meant it could explain a verdict `ft_profile` never gave. `ft_detail(col)` and `ft_detail(col, header)` now return one row per column, or per group, from `ft_profile`'s own sample, with the same JSON keys as before.
->
-> `ft_detail(list(col))` becomes `ft_detail(col)`, and `ft_detail(list(col), h)` becomes `ft_detail(col, h)`; left as it was, the call fails with `Binder Error: aggregate function calls cannot be nested`. A query that used the scalar row by row, in a `WHERE` or beside columns it does not group, computes `ft_detail` per group in a CTE and filters on that result, or uses `ft_infer` where it meant to test each value.
+> Two of the names were used once before, by scalars removed in 0.6.57, with other shapes.
+> `finetype_validate` is now the table macro `ft_validate` was, not the old scalar that
+> returned `'valid'` or a message; to check one value, call **`finetype_validate_text`**.
+> `finetype_detail` is now an aggregate over a column, not the old scalar that answered per
+> row: `finetype_detail(list(col))` fails with `Binder Error: aggregate function calls cannot be nested`,
+> and `SELECT finetype_detail(col) FROM t` returns one row for the column where the old
+> scalar returned one per input row.
 
 On first use, the extension downloads model weights from HuggingFace and caches them locally. Set `FINETYPE_MODEL_DIR` to use a local model path instead.
 
