@@ -479,6 +479,12 @@ pub(crate) fn value_sharpen(
         // cannot: the >50% bar demotes to the vocabulary residual (`word` for the
         // small enum) and never touches a real query-string column.
         || result_label == "container.key_value.query_string"
+        // epoch_nanoseconds joined 2026-12-05: its validator is exactly nineteen
+        // digits, so a genuine column passes ~100%, but it is absent from
+        // veto_safe.txt (rare-type starvation) and the veto only flags it. A
+        // column of `16797357&page=1` query fragments kept the label at pass
+        // rate 0.0 once ceded-leaf recovery stopped claiming it.
+        || result_label == "datetime.timestamp.epoch_nanoseconds"
     {
         if let Some(taxonomy) = taxonomy {
             if let Some((label, rule)) = schema_fail_demotion(values, result_label, taxonomy) {

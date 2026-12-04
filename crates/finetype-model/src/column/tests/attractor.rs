@@ -1374,3 +1374,46 @@ fn npi_detector_keeps_attractor_demotion() {
     assert!(veto.vetoed, "not vetoed: {veto:?}");
     assert!(schema_fail_demotion(&values, NPI, &tax).is_some());
 }
+
+#[test]
+fn test_schema_fail_demotion_query_fragments_off_epoch_nanoseconds() {
+    // `16797357&page=1` fragments the Sense stage reads as a nanosecond epoch.
+    // epoch_nanoseconds is off the veto allowlist, so without the demotion the
+    // label shipped at pass rate 0.0.
+    let taxonomy = super::shipped_taxonomy();
+    let values: Vec<String> = (1..=5).map(|p| format!("16797357&page={p}")).collect();
+    let result = value_sharpen(
+        &values,
+        "datetime.timestamp.epoch_nanoseconds",
+        0.9,
+        Some(&taxonomy),
+    );
+    let (label, rule) = result.expect("query fragments should demote off epoch_nanoseconds");
+    assert_ne!(label, "datetime.timestamp.epoch_nanoseconds");
+    assert!(rule.starts_with("schema_fail_demotion:"));
+}
+
+#[test]
+fn test_schema_fail_demotion_keeps_real_epoch_nanoseconds() {
+    let taxonomy = super::shipped_taxonomy();
+    let values: Vec<String> = vec![
+        "1700000000123456789",
+        "1700000001987654321",
+        "1700000002000000000",
+        "1700000003555555555",
+        "1700000004111111111",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let result = value_sharpen(
+        &values,
+        "datetime.timestamp.epoch_nanoseconds",
+        0.9,
+        Some(&taxonomy),
+    );
+    assert!(
+        result.is_none(),
+        "real nanosecond epochs must not be demoted: {result:?}"
+    );
+}
