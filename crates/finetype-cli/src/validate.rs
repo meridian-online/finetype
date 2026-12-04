@@ -462,7 +462,8 @@ pub(crate) fn cmd_validate_table(
         | OutputFormat::Csv
         | OutputFormat::Markdown
         | OutputFormat::JsonSchema
-        | OutputFormat::Datapackage => {
+        | OutputFormat::Datapackage
+        | OutputFormat::Ossie => {
             println!("Validation Report");
             println!("{}", "═".repeat(60));
             println!("  Input:        {}", file.display());

@@ -400,6 +400,14 @@ pub(crate) fn cmd_profile(
     use finetype_model::{ColumnClassifier, ColumnConfig};
     use std::io::Write as _;
 
+    // An Ossie ontology describes the taxonomy, not a file: `profile` has no
+    // Ossie output (dovetail writes the Ossie model across a set of sources).
+    if matches!(output, OutputFormat::Ossie) {
+        return Err(anyhow::anyhow!(
+            "`-o ossie` describes the taxonomy; run `finetype taxonomy -o ossie` instead"
+        ));
+    }
+
     // Batch mode (--files) currently writes one output per input to
     // <out_dir>/<stem>.<ext>. Stems are taken from the input file stem;
     // ext is chosen per output format (json for json/json-schema, csv
@@ -454,6 +462,7 @@ pub(crate) fn cmd_profile(
         OutputFormat::Plain => "txt",
         OutputFormat::Markdown => "md",
         OutputFormat::Arrow => "arrow",
+        OutputFormat::Ossie => unreachable!("rejected at the top of cmd_profile"),
     };
     if batch_mode {
         // Batch mode routes the json-schema and datapackage outputs through
@@ -1099,6 +1108,7 @@ pub(crate) fn cmd_profile(
                     datapackage::emit_datapackage(&cols, &resource, taxonomy, enum_threshold);
                 writeln!(writer, "{}", serde_json::to_string_pretty(&descriptor)?)?;
             }
+            OutputFormat::Ossie => unreachable!("rejected at the top of cmd_profile"),
         }
 
         writer.flush()?;

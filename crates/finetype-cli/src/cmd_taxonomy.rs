@@ -207,6 +207,12 @@ pub(crate) fn cmd_taxonomy(
                 .collect();
             println!("{}", serde_json::to_string_pretty(&schemas)?);
         }
+        OutputFormat::Ossie => {
+            // An Apache Ossie ontology document. JSON is a subset of YAML,
+            // so Ossie tools that read `.ontology.yaml` read it as written.
+            let ontology = finetype_core::ossie::emit_ontology(&defs, env!("CARGO_PKG_VERSION"));
+            println!("{}", serde_json::to_string_pretty(&ontology)?);
+        }
     }
 
     Ok(())
@@ -359,7 +365,8 @@ pub(crate) fn cmd_check(
         | OutputFormat::Markdown
         | OutputFormat::Arrow
         | OutputFormat::JsonSchema
-        | OutputFormat::Datapackage => {
+        | OutputFormat::Datapackage
+        | OutputFormat::Ossie => {
             print!("{}", format_report(&report, verbose));
         }
         OutputFormat::Json => {

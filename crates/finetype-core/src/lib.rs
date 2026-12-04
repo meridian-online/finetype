@@ -25,6 +25,7 @@ pub mod json_reader;
 pub mod json_schema;
 pub mod locale_data;
 pub mod membership;
+pub mod ossie;
 pub mod quality;
 pub mod structure;
 pub mod table_validator;
