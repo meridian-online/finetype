@@ -530,7 +530,15 @@ representation.text.emoji:
   references: null
   notes: >
     v1 migration: Was text.emoji. Single emoji or emoji sequence.
-    Pattern matches Unicode symbol categories. Emoji width variable.
+    Pattern matches Unicode symbol categories with \p{So}, \p{Sk},
+    \p{Mn} and \p{Cf}, so it must be compiled with Unicode semantics:
+    in ECMA-262 that is the u flag. Without it ECMA-262 reads \p{So} as
+    the literal characters p, {, S, o and }, so the pattern rejects every
+    emoji but a keycap sequence and accepts strings such as pSo. Most
+    emoji are above U+FFFF, and a range of them cannot be written to match
+    both as code points (as FineType does) and as UTF-16 surrogate pairs
+    (ECMA-262 without u).
+    Emoji width variable.
     Keycap sequences (UTS #51: a digit, # or * then an optional U+FE0F and
     U+20E3) are accepted in both the fully-qualified form and the unqualified
     form without U+FE0F. A bare digit, # or * is not an emoji.
