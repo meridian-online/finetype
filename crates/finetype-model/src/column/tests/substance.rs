@@ -717,7 +717,7 @@ identity.medical.dea_number:
   checksum: dea
   validation:
     type: string
-    pattern: "^[ABFMPRabfmpr][A-Za-z]\\d{7}$"
+    pattern: "^[ABFMPRabfmpr][A-Za-z9]\\d{7}$"
   samples: ["AB1234563"]
 identity.medical.cpt:
   title: CPT
@@ -853,6 +853,17 @@ fn dea_checksum_recovery_promotes_valid_dea_numbers() {
     let l = recovered_label(
         "id",
         &["AB1234563", "BS4567890", "FH1357905"],
+        "representation.identifier.alphanumeric_id",
+    );
+    assert_eq!(l, "identity.medical.dea_number");
+}
+
+#[test]
+fn dea_checksum_recovery_promotes_numbers_with_9_second() {
+    // DEA issues `9` as the second character when the name does not start with a letter.
+    let l = recovered_label(
+        "id",
+        &["F91234563", "A91388568", "M91357905"],
         "representation.identifier.alphanumeric_id",
     );
     assert_eq!(l, "identity.medical.dea_number");

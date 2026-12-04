@@ -1509,7 +1509,7 @@ impl ColumnClassifier {
     /// `identity.medical.dea_number`; a real DEA column lands on the `alphanumeric_id`
     /// attractor (2 letters + 7 digits reads as a generic letter+digit id). Promote to
     /// dea_number when the sample matches the DEA shape
-    /// (`^[ABFMPRabfmpr][A-Za-z]\d{7}$`, which pins the first char to a registrant-type
+    /// (`^[ABFMPRabfmpr][A-Za-z9]\d{7}$`, which pins the first char to a registrant-type
     /// letter the checksum fn does NOT check) AND >=90% pass the DEA check digit
     /// (`finetype_core::checksum::dea`). The mod-10 formula is DEA-specific — no
     /// non-target id scheme (credit cards use Luhn) is built to satisfy it, so a

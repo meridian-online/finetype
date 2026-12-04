@@ -1086,10 +1086,12 @@ identity.medical.dea_number:
   title: "DEA Number"
   description: >
     Drug Enforcement Administration registration number for US
-    prescribers. Format: 2 letters followed by 7 digits. First letter
-    indicates registrant type (A/B/F/M for practitioners, P/R for
-    distributors). Check digit is last digit, computed via weighted
-    sum of odd and even position digits.
+    prescribers. Format: a registrant-type letter, a second character,
+    then 7 digits. The first letter indicates registrant type
+    (A/B/F/M for practitioners, P/R for distributors). The second
+    character is normally the initial of the registrant's name, or 9
+    when the name does not start with a letter. Check digit is last
+    digit, computed via weighted sum of odd and even position digits.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1101,7 +1103,7 @@ identity.medical.dea_number:
   decompose: null
   validation:
     type: string
-    pattern: "^[ABFMPRabfmpr][A-Za-z]\\d{7}$"
+    pattern: "^[ABFMPRabfmpr][A-Za-z9]\\d{7}$"
     minLength: 9
     maxLength: 9
   checksum: dea
