@@ -29,16 +29,20 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
 }
 /// Closed-vocabulary state/province codes for the three `state_code` locales the
 /// taxonomy defines (EN_US, EN_CA, EN_AU; `geography.location.state_code`
-/// `validation_by_locale`). Duplicated here as the value discriminator for the
-/// Sharpen promotion — the taxonomy enum remains the validation source of truth;
-/// this set is stable (subdivision codes change on the order of decades). US 50 +
-/// DC, Canadian provinces/territories, Australian states/territories (2–3 letters).
+/// `validation_by_locale`). A copy, because the library cannot read `labels/`
+/// when built from the crates.io package; the test
+/// `state_codes_match_the_taxonomy` keeps it equal to the union of the three
+/// locale enums. US 50 + DC, territories, freely associated states and military
+/// codes (USPS Publication 28 Appendix B), Canadian provinces/territories,
+/// Australian states/territories (2-3 letters).
 pub(crate) const STATE_CODES: &[&str] = &[
     // US 50 + DC
     "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
     "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY",
     "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
-    "WI", "WY", "DC", // Canadian provinces/territories
+    "WI", "WY", "DC", // US territories, freely associated states, military codes
+    "AS", "GU", "MP", "PR", "VI", "FM", "MH", "PW", "AA", "AE", "AP",
+    // Canadian provinces/territories
     "AB", "BC", "MB", "NB", "NL", "NS", "ON", "PE", "QC", "SK", "NT", "NU", "YT",
     // Australian states/territories
     "NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT",
@@ -376,6 +380,11 @@ pub(crate) fn header_corroborates_region(header: &str) -> bool {
 /// enum membership plus the header guard cleanly separates state_code from its
 /// value-identical neighbours (state, region, country_code).
 pub(crate) fn values_look_like_state_codes(sample: &[String]) -> bool {
+    values_mostly_match(sample, |up| STATE_CODES.contains(&up))
+}
+/// True if at least 3 of the first 16 non-empty values are present and at least
+/// 80% of them, uppercased, satisfy `is_code`.
+pub(crate) fn values_mostly_match(sample: &[String], is_code: impl Fn(&str) -> bool) -> bool {
     let (mut hit, mut total) = (0usize, 0usize);
     for v in sample.iter().take(16) {
         let t = v.trim();
@@ -384,7 +393,7 @@ pub(crate) fn values_look_like_state_codes(sample: &[String]) -> bool {
         }
         total += 1;
         let up = t.to_ascii_uppercase();
-        if STATE_CODES.contains(&up.as_str()) {
+        if is_code(&up) {
             hit += 1;
         }
     }
@@ -974,4 +983,29 @@ pub(crate) fn header_hint(header: &str) -> Option<&'static str> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod state_codes_copy {
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn state_codes_match_the_taxonomy() {
+        let taxonomy = finetype_core::taxonomy::Taxonomy::from_yamls(&[include_str!(
+            "../../../../labels/definitions_geography.yaml"
+        )])
+        .expect("parse geography definitions");
+        let by_locale = taxonomy
+            .get("geography.location.state_code")
+            .and_then(|d| d.validation_by_locale.as_ref())
+            .expect("state_code has locale rules");
+        let published: BTreeSet<&str> = by_locale
+            .values()
+            .flat_map(|v| v.enum_values.as_deref().unwrap_or_default())
+            .map(String::as_str)
+            .collect();
+        assert!(!published.is_empty(), "state_code locale enums are empty");
+        let copy: BTreeSet<&str> = super::STATE_CODES.iter().copied().collect();
+        assert_eq!(copy, published);
+    }
 }

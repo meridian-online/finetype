@@ -56,7 +56,9 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among
-/// many non-geo codes) still falls below the veto's 50% column bar.
+/// many non-geo codes) still falls below the veto's 50% column bar. The military
+/// codes AA, AE and AP are state codes but not places (they route military mail),
+/// so they do not count: `aa` is also a dialogue-act tag.
 fn value_is_place(v: &str) -> bool {
     let t = v.trim();
     if t.is_empty() {
@@ -64,13 +66,19 @@ fn value_is_place(v: &str) -> bool {
     }
     if finetype_core::membership::place_names(t)
         || finetype_core::membership::iso_3166_2(t)
-        || STATE_CODES.contains(&t.to_ascii_uppercase().as_str())
+        || is_place_state_code(&t.to_ascii_uppercase())
     {
         return true;
     }
     // Composite `City, State` / `City (State)` — any delimited part is a place name.
     t.split([',', '/', '(', ')'])
         .any(|part| finetype_core::membership::place_names(part.trim()))
+}
+
+/// True for a state code that names a place: any of [`STATE_CODES`] except the
+/// US military mail codes.
+fn is_place_state_code(upper: &str) -> bool {
+    STATE_CODES.contains(&upper) && !matches!(upper, "AA" | "AE" | "AP")
 }
 
 impl ColumnClassifier {
@@ -483,10 +491,11 @@ impl ColumnClassifier {
         }
         // A bare-CODE subdivision column (state=`AB`/`NV`, which a sibling guard
         // normalises state_code->region) is geographic but scores 0% on the
-        // names+hyphenated-codes gazetteer. `values_look_like_state_codes` (>=80%
-        // STATE_CODES) keeps it — and does NOT rescue the false columns: usgs `net`
-        // is `us`-dominated (a country code, not a state code), so it stays <80%.
-        if values_look_like_state_codes(sample) {
+        // names+hyphenated-codes gazetteer. >=80% place state codes (STATE_CODES
+        // less the military mail codes) keeps it — and does NOT rescue the false
+        // columns: usgs `net` is `us`-dominated (a country code, not a state code),
+        // so it stays <80%.
+        if values_mostly_match(sample, is_place_state_code) {
             return;
         }
         let mut distinct: std::collections::HashSet<&str> = std::collections::HashSet::new();
