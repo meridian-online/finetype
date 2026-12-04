@@ -1031,8 +1031,6 @@ datetime.date.abbreviated_month:
     - "Jan 15, 2024"
     - "15 Jan 2024"
     - "Dec 31, 2019"
-    - "4 paź 2023"
-    - "15 čvn 2024"
   icon: calendar
   references: null
   notes: >
