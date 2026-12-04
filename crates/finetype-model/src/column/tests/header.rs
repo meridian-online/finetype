@@ -57,7 +57,7 @@ fn test_header_hint_tech() {
     assert_eq!(header_hint("URL"), Some("technology.internet.url"));
     assert_eq!(header_hint("website"), Some("technology.internet.url"));
     assert_eq!(header_hint("ip_address"), Some("technology.internet.ip_v4"));
-    assert_eq!(header_hint("uuid"), Some("technology.identifier.uuid"));
+    assert_eq!(header_hint("uuid"), Some("representation.identifier.uuid"));
     // "port" header hint removed
 }
 

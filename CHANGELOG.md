@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **An Indian lakh amount takes one currency sign, `₹` or `Rs.`, not both.** The `finance.currency.amount_lakh` pattern accepted `₹Rs. 5,00,000` and `₹ Rs. 5,00,000`, but its transform strips only one sign, so the cast to DECIMAL failed on values the type had validated. Such values now fail validation instead.
+- **Header hints name only types the taxonomy defines.** Four header hints named types that do not exist, and the name could reach `profile` output: `currency` and `currency code` hinted `identity.financial.currency_code` (now `finance.currency.currency_code`), `uuid` and `guid` hinted `technology.identifier.uuid` (now `representation.identifier.uuid`), `street` and `street address` hinted `geography.address.street_address` (now `geography.address.full_address`, which lists `street_address` as an alias), and `os`, `operating system` and `platform` hinted `technology.development.os`, a type removed earlier; those headers now give no hint. A test reads every label the header hints can return and checks each against the taxonomy.
 
 ## [0.6.68] - 2026-11-18
 
