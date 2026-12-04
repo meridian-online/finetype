@@ -1,4 +1,4 @@
-measured: 2026-12-04T23:42:57Z
+measured: 2026-12-04T23:44:48Z
 finetype: finetype 0.6.68
 binary_sha256: 34fa9f82673d89eb8fc7d158d78043a29d7fc0e9fb336c0a2f494c5982907bb9
 taxonomy: Loaded taxonomy for attractor demotion (251 types, 251 validators cached, 6 with locale validators)
