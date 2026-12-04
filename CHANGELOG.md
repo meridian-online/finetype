@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **The US ticker set is refreshed to 3 Dec 2026** (16,528 symbols, up from 16,348 on 17 Jul): 1,221 listings added and 1,041 delisted symbols dropped. Typing results on the documented examples and golden cases are unchanged.
 - **The monthly ticker check now prepares the refresh itself.** When the set has drifted it pushes the refreshed set to the `ticker-set-refresh` branch and comments a link on the tracking issue that opens the refresh pull request, already set to close that issue on merge. Nobody needs to run the fetch script locally any more.
 
+### Fixed
+
+- **An Indian lakh amount takes one currency sign, `₹` or `Rs.`, not both.** The `finance.currency.amount_lakh` pattern accepted `₹Rs. 5,00,000` and `₹ Rs. 5,00,000`, but its transform strips only one sign, so the cast to DECIMAL failed on values the type had validated. Such values now fail validation instead.
+
 ## [0.6.68] - 2026-11-18
 
 ### Fixed
