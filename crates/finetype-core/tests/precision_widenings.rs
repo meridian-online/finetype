@@ -875,7 +875,27 @@ fn json_accepts_source_forms() {
 
 #[test]
 fn json_rejects_undefined_forms() {
-    assert_pattern_boundary(JSON_LABEL, &[], &["[1, 2]", "{\"a\": 1", "a {}"]);
+    assert_pattern_boundary(
+        JSON_LABEL,
+        &[],
+        &[
+            "[1, 2]",
+            "{\"a\": 1",
+            "a {}",
+            "\u{a0}{\"a\": 1}\u{a0}",
+            "{\"a\": 1}\u{2028}",
+        ],
+    );
+}
+
+/// Only RFC 8259 whitespace is trimmed: an object padded with NBSP or U+2028
+/// is not counted, since no JSON parser accepts it.
+#[test]
+fn json_detector_ignores_non_rfc_whitespace_padding() {
+    let detect = finetype_core::discrimination::detector_for(JSON_LABEL).expect("json detector");
+    assert!(detect(" \t{\"a\": 1}\r\n"));
+    assert!(!detect("\u{a0}{\"a\": 1}\u{a0}"));
+    assert!(!detect("{\"a\": 1}\u{2028}"));
 }
 
 /// The detector keeps the single-line `{...}` shape the type had first and
