@@ -1081,11 +1081,11 @@ finance.currency.amount_code_prefix:
     number: ",.2f"
     money: true
   format_string: null
-  transform: "CAST(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '^[A-Z]{3}\\s?', ''), CASE WHEN {col} LIKE '%,%' AND {col} LIKE '%.%' THEN '[.,]([0-9]+)()$' WHEN REGEXP_MATCHES({col}, '^(KWD|BHD|OMR|JOD|TND|IQD|LYD)') THEN '(?:\\.([0-9]{1,3})|,([0-9]{1,2}))$' ELSE '[.,]([0-9]{1,2})()$' END, 'D\\1\\2'), '[.,]', '', 'g'), 'D', '.') AS DECIMAL(18,3))"
+  transform: "CAST(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '^[A-Z]{3}\\s?', ''), CASE WHEN {col} LIKE '%,%' AND {col} LIKE '%.%' THEN '[.,]([0-9]+)()$' WHEN REGEXP_MATCHES({col}, '^(KWD|BHD|OMR|JOD|TND|IQD|LYD)') AND {col} NOT LIKE '%.%.%' THEN '(?:\\.([0-9]{1,3})|,([0-9]{1,2}))$' ELSE '[.,]([0-9]{1,2})()$' END, 'D\\1\\2'), '[.,]', '', 'g'), 'D', '.') AS DECIMAL(18,3))"
   transform_ext: null
   decompose:
     currency_code: "REGEXP_EXTRACT({col}, '^([A-Z]{3})', 1)"
-    numeric_value: "CAST(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '^[A-Z]{3}\\s?', ''), CASE WHEN {col} LIKE '%,%' AND {col} LIKE '%.%' THEN '[.,]([0-9]+)()$' WHEN REGEXP_MATCHES({col}, '^(KWD|BHD|OMR|JOD|TND|IQD|LYD)') THEN '(?:\\.([0-9]{1,3})|,([0-9]{1,2}))$' ELSE '[.,]([0-9]{1,2})()$' END, 'D\\1\\2'), '[.,]', '', 'g'), 'D', '.') AS DECIMAL(18,3))"
+    numeric_value: "CAST(REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '^[A-Z]{3}\\s?', ''), CASE WHEN {col} LIKE '%,%' AND {col} LIKE '%.%' THEN '[.,]([0-9]+)()$' WHEN REGEXP_MATCHES({col}, '^(KWD|BHD|OMR|JOD|TND|IQD|LYD)') AND {col} NOT LIKE '%.%.%' THEN '(?:\\.([0-9]{1,3})|,([0-9]{1,2}))$' ELSE '[.,]([0-9]{1,2})()$' END, 'D\\1\\2'), '[.,]', '', 'g'), 'D', '.') AS DECIMAL(18,3))"
   validation:
     type: string
     pattern: "^[A-Z]{3}\\s?-?[0-9]{1,3}([,.]?[0-9]{3})*(\\.[0-9]{1,2})?$"
@@ -1099,7 +1099,7 @@ finance.currency.amount_code_prefix:
   icon: cash
   references: null
   notes: >
-    New in format coverage expansion. SWIFT, FX, banking standard. When an amount carries both a comma and a period, the last is the decimal point (EUR 1.234,56, KWD 1,234.567). With one kind only, a separator before one or two trailing digits is the decimal point and any other groups thousands, so EUR 12.500 reads 12500. The three-decimal currencies (KWD, BHD, OMR, JOD, TND, IQD, LYD) also take a period before one to three trailing digits as the decimal point, so KWD 125.750 reads 125.75 and KWD 1.234 reads 1.234; a comma before three digits stays grouping for them (KWD 1,234 reads 1234). The cast keeps three places.
+    New in format coverage expansion. SWIFT, FX, banking standard. When an amount carries both a comma and a period, the last is the decimal point (EUR 1.234,56, KWD 1,234.567). With one kind only, a separator before one or two trailing digits is the decimal point and any other groups thousands, so EUR 12.500 reads 12500. The three-decimal currencies (KWD, BHD, OMR, JOD, TND, IQD, LYD) also take a lone period before one to three trailing digits as the decimal point (several periods are grouping, so IQD 1.500.000 reads 1500000), so KWD 125.750 reads 125.75 and KWD 1.234 reads 1.234; a comma before three digits stays grouping for them (KWD 1,234 reads 1234). The cast keeps three places.
 
 finance.currency.amount_crypto:
   title: "Currency Amount (Cryptocurrency)"
