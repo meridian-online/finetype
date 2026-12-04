@@ -1507,7 +1507,7 @@ impl ColumnClassifier {
 
     /// `dea_checksum_recovery` (default ON). The 244-dim model cannot predict
     /// `identity.medical.dea_number`; a real DEA column lands on the `alphanumeric_id`
-    /// attractor (2 letters + 7 digits reads as a generic letter+digit id). Promote to
+    /// attractor (a letter, a letter or `9`, then 7 digits reads as a generic letter+digit id). Promote to
     /// dea_number when the sample matches the DEA shape
     /// (`^[ABFMPRabfmpr][A-Za-z9]\d{7}$`, which pins the first char to a registrant-type
     /// letter the checksum fn does NOT check) AND >=90% pass the DEA check digit
@@ -1547,7 +1547,7 @@ impl ColumnClassifier {
             }
         }
         // >=3 DISTINCT passing values: same constant-column guard as cusip/sedol. The
-        // DEA shape needs two leading letters (an all-numeric column can never match),
+        // DEA shape needs a leading registrant-type letter (an all-numeric column can never match),
         // so the risk is lower, but the cardinality bar keeps the three uniform.
         if checked < 3 || distinct_pass.len() < 3 || (passed as f64) / (checked as f64) < 0.9 {
             return;
