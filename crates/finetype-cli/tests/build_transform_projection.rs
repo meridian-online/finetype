@@ -1300,17 +1300,20 @@ fn amount_nodecimal_holds_amounts_past_two_billion() {
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
 fn amount_code_prefix_reads_either_separator_as_the_decimal_point() {
-    // A trailing separator followed by one or two digits is the decimal point;
-    // every other comma or period groups thousands.
+    // With both a comma and a period, the last is the decimal point. With one
+    // kind, a separator before one or two trailing digits is the decimal
+    // point and every other groups thousands.
     assert_transform_gives(
         "finance.currency.amount_code_prefix",
         &[
-            ("USD 1,234.56", "1234.56"),
-            ("EUR 1.234,56", "1234.56"),
-            ("EUR 12.500", "12500.00"),
-            ("EUR 1.234.567", "1234567.00"),
-            ("JPY 10,000", "10000.00"),
-            ("GBP -999.9", "-999.90"),
+            ("USD 1,234.56", "1234.560"),
+            ("EUR 1.234,56", "1234.560"),
+            ("EUR 12.500", "12500.000"),
+            ("EUR 1.234.567", "1234567.000"),
+            ("JPY 10,000", "10000.000"),
+            ("GBP -999.9", "-999.900"),
+            ("KWD 1,234.567", "1234.567"),
+            ("BHD 12.500,250", "12500.250"),
         ],
     );
 }
