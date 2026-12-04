@@ -1254,27 +1254,76 @@ fn a_transform_that_returns_a_number_declares_a_number_type() {
     }
 }
 
+/// Runs `label`'s transform on each value through the external `duckdb` CLI and
+/// checks the printed result.
+fn assert_transform_gives(label: &str, cases: &[(&str, &str)]) {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let transform = tax
+        .ddl_info(label)
+        .unwrap_or_else(|| panic!("{label} is a known label"))
+        .transform
+        .clone()
+        .unwrap_or_else(|| panic!("{label} has a transform"));
+    for (value, expected) in cases {
+        let sql = format!(
+            "SELECT TRY({})",
+            transform.replace("{col}", &format!("'{}'", value))
+        );
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            *expected,
+            "{label} {value:?}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
 fn amount_nodecimal_holds_amounts_past_two_billion() {
     // Yen and won amounts pass 2^31 routinely; the cast must not overflow.
-    use std::process::Command;
-    let tax = test_taxonomy();
-    let transform = tax
-        .ddl_info("finance.currency.amount_nodecimal")
-        .expect("amount_nodecimal is a known label")
-        .transform
-        .clone()
-        .expect("amount_nodecimal has a transform");
-    let sql = format!("SELECT {}", transform.replace("{col}", "'₩12,500,000,000'"));
-    let out = Command::new("duckdb")
-        .args(["-no-init", "-noheader", "-list", "-c", &sql])
-        .output()
-        .expect("run the duckdb CLI");
-    assert!(
-        out.status.success(),
-        "duckdb failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+    assert_transform_gives(
+        "finance.currency.amount_nodecimal",
+        &[("¥1,234", "1234"), ("₩12,500,000,000", "12500000000")],
     );
-    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "12500000000");
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn amount_code_prefix_reads_either_separator_as_the_decimal_point() {
+    // A trailing separator followed by one or two digits is the decimal point;
+    // every other comma or period groups thousands.
+    assert_transform_gives(
+        "finance.currency.amount_code_prefix",
+        &[
+            ("USD 1,234.56", "1234.56"),
+            ("EUR 1.234,56", "1234.56"),
+            ("EUR 12.500", "12500.00"),
+            ("EUR 1.234.567", "1234567.00"),
+            ("JPY 10,000", "10000.00"),
+            ("GBP -999.9", "-999.90"),
+        ],
+    );
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn amount_crypto_holds_large_token_counts_and_eighteen_places() {
+    assert_transform_gives(
+        "finance.currency.amount_crypto",
+        &[
+            ("50000000000 SHIB", "50000000000.000000000000000000"),
+            ("0.000000000000000001 ETH", "0.000000000000000001"),
+            ("0.00123456 BTC", "0.001234560000000000"),
+        ],
+    );
 }
