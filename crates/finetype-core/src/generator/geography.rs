@@ -25,6 +25,13 @@ impl Generator {
                 ];
                 Ok(codes[self.rng.gen_range(0..codes.len())].to_string())
             }
+            ("location", "country_code_alpha3") => {
+                let codes = [
+                    "USA", "GBR", "CAN", "AUS", "DEU", "FRA", "JPN", "CHN", "IND", "BRA", "MEX",
+                    "ITA", "ESP", "KOR", "RUS", "NLD", "CHE", "SWE", "NOR", "DNK",
+                ];
+                Ok(codes[self.rng.gen_range(0..codes.len())].to_string())
+            }
             ("location", "state_code") => {
                 // 2-letter state/province abbreviation
                 let locale = self.current_locale();

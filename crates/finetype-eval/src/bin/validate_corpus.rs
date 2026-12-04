@@ -337,6 +337,7 @@ mod attribute {
     pub const CODE_TYPED_LABELS: &[&str] = &[
         // geography
         "geography.location.country_code",
+        "geography.location.country_code_alpha3",
         "geography.location.state_code",
         "geography.transportation.iata_code",
         "geography.transportation.icao_code",

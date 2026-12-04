@@ -2988,3 +2988,92 @@ fn cusip_checksum_recovery_declines_reserved_characters_without_a_check_digit() 
         assert_ne!(l, "finance.securities.cusip", "{from}");
     }
 }
+
+// ── country_code_alpha3_recovery (three-letter ISO 3166-1 codes) ──
+
+#[test]
+fn alpha3_recovery_promotes_world_bank_country_codes() {
+    // The model files three-letter codes under the two-letter country_code, whose
+    // enum rejects every value; the alpha-3 enum recovers them, with no header.
+    for (header, sense) in [
+        ("Country Code", "geography.location.country_code"),
+        ("iso3", "geography.transportation.iata_code"),
+        ("flag", "representation.text.word"),
+    ] {
+        let l = recovered_label_shipped(
+            header,
+            &["DEU", "BRA", "USA", "FRA", "GBR", "IND", "CHN", "JPN"],
+            sense,
+        );
+        assert_eq!(
+            l, "geography.location.country_code_alpha3",
+            "{header}/{sense}"
+        );
+    }
+}
+
+#[test]
+fn alpha3_recovery_declines_airport_and_currency_columns() {
+    // Other three-letter codes: airport codes and currency codes mostly sit
+    // outside the 249-code set, so the 90% bar holds.
+    let airports = recovered_label_shipped(
+        "origin",
+        &["JFK", "LAX", "CDG", "LHR", "NRT", "SFO", "ORD", "ATL"],
+        "geography.transportation.iata_code",
+    );
+    assert_ne!(airports, "geography.location.country_code_alpha3");
+    let currencies = recovered_label_shipped(
+        "currency",
+        &["USD", "EUR", "GBP", "JPY", "AUD", "CHF", "CAD", "ESP"],
+        "finance.currency.currency_code",
+    );
+    assert_ne!(currencies, "geography.location.country_code_alpha3");
+}
+
+#[test]
+fn alpha3_recovery_declines_constant_and_lowercase_columns() {
+    // One repeated code is no distributional evidence (CAN may be a word);
+    // lowercase codes fail the uppercase validator, as with the two-letter leaf.
+    let constant = recovered_label_shipped(
+        "status",
+        &["CAN", "CAN", "CAN", "CAN", "CAN"],
+        "representation.text.word",
+    );
+    assert_ne!(constant, "geography.location.country_code_alpha3");
+    let lower = recovered_label_shipped(
+        "country",
+        &["deu", "bra", "usa", "fra"],
+        "representation.text.word",
+    );
+    assert_ne!(lower, "geography.location.country_code_alpha3");
+}
+
+#[test]
+fn alpha3_recovery_leaves_two_letter_codes_alone() {
+    let l = recovered_label_shipped(
+        "country",
+        &["DE", "BR", "US", "FR", "GB"],
+        "geography.location.country_code",
+    );
+    assert_eq!(l, "geography.location.country_code");
+}
+
+#[test]
+fn alpha3_recovery_admits_world_bank_aggregates_only_with_many_countries() {
+    // World Bank files mix aggregate codes (WLD, HIC) into the country column.
+    // 24 countries + 8 aggregates = 75% members, 24 distinct: promoted.
+    let mut wb: Vec<&str> = vec![
+        "AFG", "ALB", "DZA", "AGO", "ARG", "ARM", "AUS", "AUT", "AZE", "BHS", "BHR", "BGD", "BRB",
+        "BLR", "BEL", "BLZ", "BEN", "BTN", "BOL", "BIH", "BWA", "BRA", "BRN", "BGR",
+    ];
+    wb.extend(["WLD", "HIC", "LMC", "EUU", "ARB", "SSF", "LCN", "XKX"]);
+    let l = recovered_label_shipped("Country Code", &wb, "geography.location.country_code");
+    assert_eq!(l, "geography.location.country_code_alpha3");
+    // The same 75% rate with only 6 distinct countries stays below both tiers.
+    let few = recovered_label_shipped(
+        "code",
+        &["DEU", "BRA", "USA", "FRA", "GBR", "IND", "WLD", "HIC"],
+        "geography.location.country_code",
+    );
+    assert_ne!(few, "geography.location.country_code_alpha3");
+}
