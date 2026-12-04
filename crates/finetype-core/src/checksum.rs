@@ -464,7 +464,7 @@ pub fn figi(value: &str) -> bool {
     figi_check_digit(&chars[..11]) == Some(check as u8)
 }
 
-/// Validate an 8-digit ISSN by its ISO 7064 Mod 11-2 check digit.
+/// Validate an 8-digit ISSN by its weighted modulus-11 check digit (ISO 3297).
 ///
 /// The first seven digits carry weights 8,7,6,5,4,3,2; the eighth is a check
 /// digit `(11 − weighted sum mod 11) mod 11`, printed as `X` when 10. ISSNs
