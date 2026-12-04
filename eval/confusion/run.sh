@@ -44,6 +44,15 @@ if [ ! -f "$MANIFEST" ]; then
 fi
 
 FINETYPE="${FINETYPE:-$REPO_ROOT/target/release/finetype}"
+# Profiling runs from a temporary directory, so a relative path must be
+# resolved here, where it was given.
+if [[ "$FINETYPE" != /* ]]; then
+    if [ ! -x "$FINETYPE" ]; then
+        echo "ERROR: FINETYPE=$FINETYPE is not an executable relative to $(pwd)"
+        exit 1
+    fi
+    FINETYPE="$(cd "$(dirname "$FINETYPE")" && pwd)/$(basename "$FINETYPE")"
+fi
 export FINETYPE
 
 WORK="$(mktemp -d)"
