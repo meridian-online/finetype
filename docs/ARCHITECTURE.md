@@ -232,9 +232,9 @@ Each type becomes one concept:
 | `iri` | `finetype:<label>`, prefix `https://meridian.online/schemas/` | The same identifier as the `$id` of the type's JSON Schema (`-o json-schema`). |
 | `description` | Title, then description | |
 | `requires` | Left out | Ossie writes constraints as ANSI SQL. FineType's rules are JSON Schema patterns, enums, check digits and code lists, and a partial translation would state a constraint FineType does not enforce. |
-| `annotations` | `finetype:label`, `finetype:broad_type`, `finetype:designation`, `finetype:validation` (the JSON Schema), `finetype:validation_by_locale`, `finetype:checksum`, `finetype:membership`, `finetype:transform` | What Ossie has no field for. The checksum and membership names say that a value must also pass a check digit or a code list the pattern alone does not express. |
+| `annotations` | `finetype:label`, `finetype:broad_type`, `finetype:designation`, `finetype:validation` (the rule as the taxonomy states it, numeric `minimum`/`maximum` included), `finetype:validation_by_locale`, `finetype:checksum`, `finetype:membership`, `finetype:transform` | What Ossie has no field for. The checksum and membership names say that a value must also pass a check digit or a code list the pattern alone does not express. |
 
-The document's root carries `version: 0.3.0.dev0` (the schema pins it), `prefixes`, and `annotations.finetype:version`. Output is JSON, which Ossie tools that read YAML read as written. Ossie is a draft: when it publishes a new version, re-vendor `vendor/ossie/ontology.json`, re-check this mapping and bump `OSSIE_ONTOLOGY_VERSION`.
+`taxonomy -o ossie` with a filter that matches no type is an error, since Ossie requires at least one concept. The document's root carries `version: 0.3.0.dev0` (the schema pins it), `prefixes`, and `annotations.finetype:version`. Output is JSON, which Ossie tools that read YAML read as written. Ossie is a draft: when it publishes a new version, re-vendor `vendor/ossie/ontology.json`, re-check this mapping and bump `OSSIE_ONTOLOGY_VERSION`.
 
 ## Decision Register
 

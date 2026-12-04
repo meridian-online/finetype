@@ -26,12 +26,27 @@
 //!   travel whole in `annotations` instead.
 //! - **`annotations`** carries what Ossie has no field for, keyed
 //!   `finetype:*`: the dotted label, the DuckDB target type, the designation,
-//!   the JSON Schema validation (and per-locale validations), the DuckDB
+//!   the validation rule as the taxonomy states it, numeric range included
+//!   (and per-locale rules), the DuckDB
 //!   transform, and the names of any check-digit scheme or code list a value
 //!   must also pass.
 
-use crate::taxonomy::Definition;
+use crate::taxonomy::{Definition, Validation};
 use serde_json::{json, Map, Value};
+
+/// A validation rule as the taxonomy states it, unset keywords left out.
+/// Unlike [`Validation::to_json_schema`], which keeps only the keywords a
+/// string-typed JSON Schema validator can apply, this keeps `type`,
+/// `minimum` and `maximum`, the numeric range FineType checks on the value
+/// a string parses to.
+fn validation_as_stated(v: &Validation) -> Value {
+    match serde_json::to_value(v) {
+        Ok(Value::Object(m)) => {
+            Value::Object(m.into_iter().filter(|(_, x)| !x.is_null()).collect())
+        }
+        _ => Value::Null,
+    }
+}
 
 /// The Ossie ontology specification version this emitter writes. The
 /// schema pins `version` to a single value, so a new Ossie release means
@@ -103,14 +118,14 @@ fn concept(label: &str, def: &Definition) -> Value {
         a.insert("finetype:designation".into(), d);
     }
     if let Some(v) = &def.validation {
-        a.insert("finetype:validation".into(), v.to_json_schema());
+        a.insert("finetype:validation".into(), validation_as_stated(v));
     }
     if let Some(by_locale) = &def.validation_by_locale {
         let mut locales: Vec<_> = by_locale.iter().collect();
         locales.sort_by(|x, y| x.0.cmp(y.0));
         let m: Map<String, Value> = locales
             .into_iter()
-            .map(|(loc, v)| (loc.clone(), v.to_json_schema()))
+            .map(|(loc, v)| (loc.clone(), validation_as_stated(v)))
             .collect();
         a.insert("finetype:validation_by_locale".into(), Value::Object(m));
     }
@@ -130,9 +145,17 @@ fn concept(label: &str, def: &Definition) -> Value {
 
 /// Emit an Ossie ontology document with one `ValueType` per definition, in
 /// the order given. `finetype_version` is recorded in the root annotations.
-pub fn emit_ontology(defs: &[(&String, &Definition)], finetype_version: &str) -> Value {
+///
+/// Ossie requires at least one concept, so an empty `defs` is an error.
+pub fn emit_ontology(
+    defs: &[(&String, &Definition)],
+    finetype_version: &str,
+) -> Result<Value, &'static str> {
+    if defs.is_empty() {
+        return Err("an Ossie ontology needs at least one type, and the selection matched none");
+    }
     let concepts: Vec<Value> = defs.iter().map(|(k, d)| concept(k, d)).collect();
-    json!({
+    Ok(json!({
         "version": OSSIE_ONTOLOGY_VERSION,
         "name": "FineType",
         "description": "FineType's taxonomy of value types: each concept is one FineType type, \
@@ -140,7 +163,7 @@ pub fn emit_ontology(defs: &[(&String, &Definition)], finetype_version: &str) ->
         "prefixes": { "finetype": FINETYPE_IRI_BASE },
         "annotations": { "finetype:version": finetype_version },
         "ontology": concepts,
-    })
+    }))
 }
 
 #[cfg(test)]

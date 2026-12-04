@@ -46,7 +46,7 @@ fn whole_taxonomy_ontology_conforms_to_the_ossie_schema() {
     let taxonomy = Taxonomy::embedded().expect("embedded taxonomy");
     let mut defs: Vec<_> = taxonomy.definitions().collect();
     defs.sort_by_key(|(k, _)| (*k).clone());
-    let doc = emit_ontology(&defs, "test");
+    let doc = emit_ontology(&defs, "test").expect("non-empty");
 
     let validator = jsonschema::validator_for(&vendored_schema()).expect("compile schema");
     let errors: Vec<String> = validator
@@ -96,7 +96,7 @@ fn email_concept_carries_its_validation() {
     let taxonomy = Taxonomy::embedded().expect("embedded taxonomy");
     let key = "identity.person.email".to_string();
     let def = taxonomy.get(&key).expect("email type");
-    let doc = emit_ontology(&[(&key, def)], "test");
+    let doc = emit_ontology(&[(&key, def)], "test").expect("non-empty");
     let c = &doc["ontology"][0];
     assert_eq!(c["concept"], "IdentityPersonEmail");
     assert_eq!(c["extends"], serde_json::json!(["String"]));
@@ -105,4 +105,21 @@ fn email_concept_carries_its_validation() {
         "validation travels in annotations: {c}"
     );
     assert!(c.get("requires").is_none());
+}
+
+#[test]
+fn numeric_range_travels_with_the_validation() {
+    let taxonomy = Taxonomy::embedded().expect("embedded taxonomy");
+    let key = "geography.coordinate.latitude".to_string();
+    let def = taxonomy.get(&key).expect("latitude type");
+    let doc = emit_ontology(&[(&key, def)], "test").expect("non-empty");
+    let v = &doc["ontology"][0]["annotations"]["finetype:validation"];
+    assert_eq!(v["minimum"], serde_json::json!(-90.0), "{v}");
+    assert_eq!(v["maximum"], serde_json::json!(90.0), "{v}");
+    assert!(v.as_object().unwrap().values().all(|x| !x.is_null()));
+}
+
+#[test]
+fn an_empty_selection_is_refused() {
+    assert!(emit_ontology(&[], "test").is_err());
 }
