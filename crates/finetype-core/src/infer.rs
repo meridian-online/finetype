@@ -350,6 +350,10 @@ const CODE_CANONICAL_PAIRS: &[(&str, &str)] = &[
         "geography.location.country",
         "geography.location.country_code",
     ),
+    (
+        "geography.location.country",
+        "geography.location.country_code_alpha3",
+    ),
 ];
 
 fn is_code_canonical_pair(a: &str, b: &str) -> bool {

@@ -109,6 +109,9 @@ impl ColumnClassifier {
         self.country_code_corroboration(result, header, sample);
         self.geo_code_membership_vote(result, header, sample);
         self.geo_code_nonmembership_demotion(result, header, sample);
+        // Alpha-3 sits beside the two-letter guards above: they act only on the
+        // two-letter shape, so a three-letter column reaches here untouched.
+        self.country_code_alpha3_recovery(result, sample);
         self.geo_subdivision_membership_promote(result, header, sample);
         // AFTER geo_subdivision_membership_promote (which claims the ≥90% pure
         // hyphenated case unconditionally): this promote catches the sub-90%
@@ -2218,6 +2221,50 @@ impl ColumnClassifier {
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some(format!("geo_code_membership_vote:{from}"));
         result.detected_locale = detect_locale_from_validation(sample, &result.label, taxonomy);
+    }
+
+    /// `country_code_alpha3_recovery` (default ON). Recovers the
+    /// `geography.location.country_code_alpha3` leaf: three-letter ISO 3166-1
+    /// codes (`DEU`, `BRA`), the key World Bank, UN and Gapminder files use. The
+    /// 244-dim model cannot predict this leaf; it files these columns under the
+    /// two-letter `country_code`, whose enum then rejects every value. Promote
+    /// any label when >=90% of non-empty values are in the leaf's 249-code enum
+    /// AND >=3 distinct values pass. No header gate: the set covers 1.4% of the
+    /// three-letter space, so another code column clears 90% only by accident
+    /// (measured overlap: 7 of 243 ISO 4217 currency codes, 2.2% of IATA airport
+    /// codes). The distinct gate stops a constant column (`CAN`, `ESP`) matching
+    /// one code by coincidence. Uppercase only, like the two-letter leaf's
+    /// validator. Value-based (0048), RHH-disableable, no retrain (0096).
+    fn country_code_alpha3_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+        if rhh::is_disabled("country_code_alpha3_recovery") {
+            return;
+        }
+        const LEAF: &str = "geography.location.country_code_alpha3";
+        if result.label == LEAF {
+            return;
+        }
+        let Some(validator) = self.taxonomy.as_ref().and_then(|t| t.get_validator(LEAF)) else {
+            return;
+        };
+        let non_empty = non_empty_trimmed(sample);
+        let mut passed = 0usize;
+        let mut distinct_pass: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        for v in &non_empty {
+            if validator.is_valid(v) {
+                passed += 1;
+                distinct_pass.insert(v);
+            }
+        }
+        // >=90% in the enum (passed*10 >= len*9) AND >=3 distinct passing codes.
+        if distinct_pass.len() < 3 || passed * 10 < non_empty.len() * 9 {
+            return;
+        }
+        let from = result.label.clone();
+        result.label = LEAF.to_string();
+        result.confidence = result.confidence.max(0.90);
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some(format!("country_code_alpha3_recovery:{from}"));
+        result.detected_locale = None;
     }
 
     /// `geo_code_nonmembership_demotion` (default ON). The set-vs-set companion to
