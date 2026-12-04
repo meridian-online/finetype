@@ -2229,11 +2229,15 @@ impl ColumnClassifier {
     /// 244-dim model cannot predict this leaf; it files these columns under the
     /// two-letter `country_code`, whose enum then rejects every value. Promote
     /// any label when >=90% of non-empty values are in the leaf's 249-code enum
-    /// AND >=3 distinct values pass. No header gate: the set covers 1.4% of the
-    /// three-letter space, so another code column clears 90% only by accident
-    /// (measured overlap: 7 of 243 ISO 4217 currency codes, 2.2% of IATA airport
-    /// codes). The distinct gate stops a constant column (`CAN`, `ESP`) matching
-    /// one code by coincidence. Uppercase only, like the two-letter leaf's
+    /// AND >=3 distinct values pass, or when >=70% are in it AND >=20 distinct
+    /// values pass. The second tier is for World Bank files, which mix in their
+    /// own aggregate codes (`WLD`, `HIC`, `EUU`) and `XKX` for Kosovo: the gold
+    /// `mobilesmeta.parquet` `Country Code` column is 215 of 263 codes (82%).
+    /// No header gate: the set covers 1.4% of the three-letter space, so another
+    /// code column clears either tier only by accident (measured overlap: 7 of
+    /// 243 ISO 4217 currency codes, 2.2% of IATA airport codes; twenty distinct
+    /// country codes cannot come from either). The distinct gate stops a
+    /// constant column (`CAN`, `ESP`) matching one code by coincidence. Uppercase only, like the two-letter leaf's
     /// validator. Value-based (0048), RHH-disableable, no retrain (0096).
     fn country_code_alpha3_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
         if rhh::is_disabled("country_code_alpha3_recovery") {
@@ -2255,8 +2259,11 @@ impl ColumnClassifier {
                 distinct_pass.insert(v);
             }
         }
-        // >=90% in the enum (passed*10 >= len*9) AND >=3 distinct passing codes.
-        if distinct_pass.len() < 3 || passed * 10 < non_empty.len() * 9 {
+        let n = non_empty.len();
+        // >=90% in the enum with >=3 distinct passing codes, or >=70% with >=20.
+        let strict = distinct_pass.len() >= 3 && passed * 10 >= n * 9;
+        let broad = distinct_pass.len() >= 20 && passed * 10 >= n * 7;
+        if !(strict || broad) {
             return;
         }
         let from = result.label.clone();

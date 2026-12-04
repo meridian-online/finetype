@@ -3057,3 +3057,23 @@ fn alpha3_recovery_leaves_two_letter_codes_alone() {
     );
     assert_eq!(l, "geography.location.country_code");
 }
+
+#[test]
+fn alpha3_recovery_admits_world_bank_aggregates_only_with_many_countries() {
+    // World Bank files mix aggregate codes (WLD, HIC) into the country column.
+    // 24 countries + 8 aggregates = 75% members, 24 distinct: promoted.
+    let mut wb: Vec<&str> = vec![
+        "AFG", "ALB", "DZA", "AGO", "ARG", "ARM", "AUS", "AUT", "AZE", "BHS", "BHR", "BGD", "BRB",
+        "BLR", "BEL", "BLZ", "BEN", "BTN", "BOL", "BIH", "BWA", "BRA", "BRN", "BGR",
+    ];
+    wb.extend(["WLD", "HIC", "LMC", "EUU", "ARB", "SSF", "LCN", "XKX"]);
+    let l = recovered_label_shipped("Country Code", &wb, "geography.location.country_code");
+    assert_eq!(l, "geography.location.country_code_alpha3");
+    // The same 75% rate with only 6 distinct countries stays below both tiers.
+    let few = recovered_label_shipped(
+        "code",
+        &["DEU", "BRA", "USA", "FRA", "GBR", "IND", "WLD", "HIC"],
+        "geography.location.country_code",
+    );
+    assert_ne!(few, "geography.location.country_code_alpha3");
+}
