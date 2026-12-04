@@ -2720,7 +2720,9 @@ fn amount_lakh_accepts_source_forms() {
     );
 }
 
-/// Lakh grouping is two digits, then a final group of three.
+/// Lakh grouping is two digits, then a final group of three. One currency
+/// sign at most: the transform strips a single `₹` or `Rs.`, so a doubled
+/// `₹ Rs.` would pass validation and then fail the cast.
 #[test]
 fn amount_lakh_rejects_undefined_forms() {
     assert_pattern_boundary(
@@ -2732,6 +2734,9 @@ fn amount_lakh_rejects_undefined_forms() {
             "\u{20b9}  5,00,000",
             "\u{20b9} ",
             "\u{20b9} 5,00,000 ",
+            "\u{20b9}Rs. 5,00,000",
+            "\u{20b9} Rs. 5,00,000",
+            "\u{20b9}Rs 5,00,000",
         ],
     );
 }
