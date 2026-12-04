@@ -491,10 +491,11 @@ impl ColumnClassifier {
         }
         // A bare-CODE subdivision column (state=`AB`/`NV`, which a sibling guard
         // normalises state_code->region) is geographic but scores 0% on the
-        // names+hyphenated-codes gazetteer. `values_look_like_state_codes` (>=80%
-        // STATE_CODES) keeps it — and does NOT rescue the false columns: usgs `net`
-        // is `us`-dominated (a country code, not a state code), so it stays <80%.
-        if values_look_like_state_codes(sample) {
+        // names+hyphenated-codes gazetteer. >=80% place state codes (STATE_CODES
+        // less the military mail codes) keeps it — and does NOT rescue the false
+        // columns: usgs `net` is `us`-dominated (a country code, not a state code),
+        // so it stays <80%.
+        if values_mostly_match(sample, is_place_state_code) {
             return;
         }
         let mut distinct: std::collections::HashSet<&str> = std::collections::HashSet::new();

@@ -1291,6 +1291,22 @@ fn region_nonmembership_veto_does_not_count_military_mail_codes() {
 }
 
 #[test]
+fn region_nonmembership_veto_military_codes_do_not_make_a_state_code_column() {
+    // At 80% or more state codes the veto keeps a column as a bare-code state
+    // column before the place test. `aa` must not count towards that bar either:
+    // here 5 of 8 values are `sd`, under 80% without the two `aa`.
+    let l = recovered_label(
+        "act_tag",
+        &["sd", "aa", "sd", "sd", "aa", "sd", "sd", "b"],
+        "geography.location.region",
+    );
+    assert_eq!(
+        l, "representation.text.word",
+        "dialogue-act tags must not be region"
+    );
+}
+
+#[test]
 fn region_nonmembership_veto_demotes_enum_words() {
     // gleif `category` / usgs `type` / seattle `checkouttype`: short enum words the
     // model reaches region for. None are places.

@@ -380,6 +380,11 @@ pub(crate) fn header_corroborates_region(header: &str) -> bool {
 /// enum membership plus the header guard cleanly separates state_code from its
 /// value-identical neighbours (state, region, country_code).
 pub(crate) fn values_look_like_state_codes(sample: &[String]) -> bool {
+    values_mostly_match(sample, |up| STATE_CODES.contains(&up))
+}
+/// True if at least 3 of the first 16 non-empty values are present and at least
+/// 80% of them, uppercased, satisfy `is_code`.
+pub(crate) fn values_mostly_match(sample: &[String], is_code: impl Fn(&str) -> bool) -> bool {
     let (mut hit, mut total) = (0usize, 0usize);
     for v in sample.iter().take(16) {
         let t = v.trim();
@@ -388,7 +393,7 @@ pub(crate) fn values_look_like_state_codes(sample: &[String]) -> bool {
         }
         total += 1;
         let up = t.to_ascii_uppercase();
-        if STATE_CODES.contains(&up.as_str()) {
+        if is_code(&up) {
             hit += 1;
         }
     }
