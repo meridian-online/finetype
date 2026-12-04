@@ -480,7 +480,9 @@ pub(crate) fn value_sharpen(
         // small enum) and never touches a real query-string column.
         || result_label == "container.key_value.query_string"
         // epoch_nanoseconds joined 2026-12-05: its validator is exactly nineteen
-        // digits, so a genuine column passes ~100%, but it is absent from
+        // digits, so a genuine column of post-2001 timestamps passes ~100%
+        // (earlier nanosecond epochs have eighteen digits and already fail the
+        // published rule; widening it is a taxonomy change), but it is absent from
         // veto_safe.txt (rare-type starvation) and the veto only flags it. A
         // column of `16797357&page=1` query fragments kept the label at pass
         // rate 0.0 once ceded-leaf recovery stopped claiming it.
