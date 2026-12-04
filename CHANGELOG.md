@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Three-letter country codes have their own type, `geography.location.country_code_alpha3`.** A column keyed by ISO 3166-1 alpha-3 codes (`DEU`, `BRA`, `USA`), as World Bank, UN and Gapminder files are, used to be labelled `country_code`, the two-letter type, whose list then rejected every value. The new type sits beside `country_code` and holds the 249 assigned three-letter codes. `profile` assigns it when at least 90% of a column's values are in that list with at least three distinct codes, or at least 70% with at least twenty distinct codes. The second rule is for World Bank files, which mix their own aggregate codes (`WLD`, `HIC`, `EUU`) and `XKX` for Kosovo into the country column; one such file in the test corpus is 215 of 263 codes. A column holding one repeated code, or lowercase codes (`deu`), keeps its previous label.
+
 ### Changed
 
 - **The DuckDB extension's functions are named `finetype_*`. Each `ft_*` name is a deprecated alias that 0.6.70 removes.** The `ft_` names were the surface from 0.6.23 to 0.6.68. Each one is still registered beside its new name, with the same implementation, kinds, overloads and return type, so a query written against the DuckDB 1.x line runs unchanged for this release. Each is a rename:
