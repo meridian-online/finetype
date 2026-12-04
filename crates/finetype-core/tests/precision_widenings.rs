@@ -563,6 +563,11 @@ const ABBREVIATED_MONTH_ACCEPT: &[&str] = &[
     "4 f\u{e9}vr. 2023",
     "4 ao\u{fb}t 2023",
     "4 \u{d6}kt 2023",
+    "4 pa\u{17a} 2023",
+    "15 \u{10d}vn 2024",
+    "4 \u{159}\u{ed}j 2023",
+    "4 \u{10c}VC 2023",
+    "Z\u{e1}\u{159} 4, 2023",
 ];
 // `Febr 4 2023` is not rejected: the month token stays letter-based so other
 // languages work, and a four-letter token (German `Juni`) cannot be told apart.
@@ -576,7 +581,8 @@ const ABBREVIATED_MONTH_REJECT: &[&str] = &[
     "4 F\u{f7}b 2023",
 ];
 /// Unicode CLDR en (Jan..Dec), en-GB (Sept), and the dotted AP-style form with a
-/// full stop after the month; a two-digit year in the day-first form.
+/// full stop after the month; a two-digit year in the day-first form; the Polish
+/// and Czech abbreviations whose letters are Latin Extended-A (paź, čvn, říj).
 #[test]
 fn abbreviated_month_accepts_source_forms() {
     assert_pattern_boundary(ABBREVIATED_MONTH_LABEL, ABBREVIATED_MONTH_ACCEPT, &[]);
@@ -3068,6 +3074,12 @@ fn abbreviated_month_detector_keeps_full_names_and_words_out() {
         "4 okt 2023",
         "4 mrt 2023",
         "4 Feb 23",
+        "4 pa\u{17a} 2023",
+        "15 \u{10d}vn 2024",
+        "4 \u{159}\u{ed}j 2023",
+        "4 b\u{159}e 2023",
+        "4 kv\u{11b} 2023",
+        "4 \u{10c}VC 2023",
     ] {
         assert!(passes_detector_or_rule(detector, &rule, ok), "{ok:?}");
     }
