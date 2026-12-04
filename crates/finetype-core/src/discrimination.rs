@@ -198,7 +198,9 @@ fn xml_root_name(value: &str) -> Option<&str> {
 /// dict, a CSS block); the type is a ceded leaf, so without this such a column
 /// could be relabelled json and then cast to NULL.
 fn is_json_discrimination_shape(value: &str) -> bool {
-    let value = value.trim();
+    // RFC 8259 whitespace only: `str::trim` would also strip NBSP and U+2028,
+    // which no JSON parser accepts around a value.
+    let value = value.trim_matches([' ', '\t', '\n', '\r']);
     if !(value.starts_with('{') && value.ends_with('}')) {
         return false;
     }
