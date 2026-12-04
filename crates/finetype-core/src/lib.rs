@@ -7,11 +7,13 @@
 //! - `checker` — taxonomy ↔ generator alignment validation
 //! - `tokenizer` — text tokenization for model training
 //! - `json_schema`, `datapackage` — JSON Schema and Frictionless Data Package emitters
+//! - `datapackage_labels` — reads the labels and nominations a Data Package records
 
 pub mod checker;
 pub mod checksum;
 pub mod constraint_fit;
 pub mod datapackage;
+pub mod datapackage_labels;
 pub mod datetime_format;
 pub mod discrimination;
 pub mod display;

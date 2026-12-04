@@ -1,0 +1,16 @@
+{
+  "name": "people",
+  "resources": [
+    {
+      "name": "people",
+      "path": "people.csv",
+      "schema": {
+        "fields": [
+          {"name": "email", "type": "string", "x-finetype-label": "identity.person.email", "x-finetype-confidence": 0.93},
+          {"name": "joined", "type": "date", "x-finetype-label": "datetime.date.iso", "x-finetype-nominated": true},
+          {"name": "notes", "type": "string"}
+        ]
+      }
+    }
+  ]
+}

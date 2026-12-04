@@ -308,3 +308,24 @@ statement error
 SELECT finetype_validate('192.168.1.1', '{"type":"string"}');
 ----
 Binder Error: Function "finetype_validate" is a table function but it was used as a scalar function
+
+# finetype_package_labels reads the labels a datapackage.json records, one row
+# per field in descriptor order. The fixture is a static file, so nothing here
+# depends on the model.
+query TTTT
+SELECT resource, field, label, nominated FROM finetype_package_labels('test/data/datapackage.json');
+----
+people	email	identity.person.email	false
+people	joined	datetime.date.iso	true
+people	notes	NULL	false
+
+query T
+SELECT field FROM finetype_package_labels('test/data/datapackage.json') WHERE nominated;
+----
+joined
+
+# A missing file is an error naming the path, not an empty result.
+statement error
+SELECT * FROM finetype_package_labels('test/data/no_such_datapackage.json');
+----
+no_such_datapackage.json

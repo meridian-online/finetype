@@ -29,6 +29,9 @@
 //! - `finetype_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
 //! - `finetype_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
 //! - `finetype_version()` — Returns the extension version
+//! - `finetype_package_labels(path)` — table function: one row per field of a
+//!   Frictionless `datapackage.json`, with its `x-finetype-label` and whether it
+//!   was nominated, so a query can skip `finetype_profile` for accepted columns
 //!
 //! The `finetype_spike` table function is registered only under the non-default
 //! `spike` cargo feature; see the comment on its registration in the entrypoint.
@@ -50,6 +53,7 @@ include!(concat!(env!("OUT_DIR"), "/embedded_taxonomy.rs"));
 
 mod column_fn;
 mod normalize;
+mod package_labels;
 mod profile_agg;
 #[cfg(feature = "spike")]
 mod spike;
@@ -820,6 +824,12 @@ pub unsafe fn extension_entrypoint(con: duckdb::Connection) -> Result<(), Box<dy
         register_table_macro(&con, &template.replace("@NAME@", name));
         register_table_macro(&con, &template.replace("@NAME@", alias));
     }
+
+    // finetype_package_labels(path) reads a file, not a table, so the BindInfo
+    // catalog wall does not apply and it is a Rust table function. It is new
+    // after the ft_ surface, so it takes the finetype_ name only.
+    con.register_table_function::<package_labels::FineTypePackageLabels>("finetype_package_labels")
+        .map_err(|e| format!("could not register finetype_package_labels: {e}"))?;
 
     Ok(())
 }
