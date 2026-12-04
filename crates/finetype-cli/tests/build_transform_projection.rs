@@ -1302,7 +1302,8 @@ fn amount_nodecimal_holds_amounts_past_two_billion() {
 fn amount_code_prefix_reads_either_separator_as_the_decimal_point() {
     // With both a comma and a period, the last is the decimal point. With one
     // kind, a separator before one or two trailing digits is the decimal
-    // point and every other groups thousands.
+    // point and every other groups thousands. A three-decimal currency also
+    // takes a period before one to three digits as the decimal point.
     assert_transform_gives(
         "finance.currency.amount_code_prefix",
         &[
@@ -1314,6 +1315,11 @@ fn amount_code_prefix_reads_either_separator_as_the_decimal_point() {
             ("GBP -999.9", "-999.900"),
             ("KWD 1,234.567", "1234.567"),
             ("BHD 12.500,250", "12500.250"),
+            ("KWD 125.750", "125.750"),
+            ("KWD 0.500", "0.500"),
+            ("OMR 1234.567", "1234.567"),
+            ("KWD 1,234", "1234.000"),
+            ("KWD 1,234,567.890", "1234567.890"),
         ],
     );
 }
