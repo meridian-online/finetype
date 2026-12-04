@@ -336,3 +336,38 @@ statement error
 SELECT * FROM finetype_package_labels('test/data/not_a_datapackage.json');
 ----
 has no "resources" array
+
+# false and null both read as not nominated.
+query TT
+SELECT field, nominated FROM finetype_package_labels('test/data/datapackage_unmarked.json');
+----
+a	false
+b	false
+
+# A malformed marker is an error, not read as absent, and whichever columns the
+# query reads: selecting only `field` still checks every label and nomination.
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_bad_nomination.json');
+----
+field a has an "x-finetype-nominated" that is not true or false
+
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_bad_label.json');
+----
+field a has an "x-finetype-label" that is not a string
+
+statement error
+SELECT count(*) FROM finetype_package_labels('test/data/datapackage_no_field_name.json');
+----
+field 0 has no string "name"
+
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_bad_resource_name.json');
+----
+has a "name" that is not a string
+
+# A schema kept in a separate file is not followed.
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_schema_path.json');
+----
+gives its schema as a path (t.schema.json)

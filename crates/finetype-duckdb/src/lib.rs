@@ -675,9 +675,15 @@ WITH
 /// malformed `x-finetype-label` or `x-finetype-nominated` is an error, not
 /// absent. A resource whose `schema` is a path to a separate file is an error
 /// too: a macro cannot open a second file named inside the first.
+///
+/// The checks run over the whole document before any row is produced, and the
+/// rows are read from the checked document. An `error()` placed in an output
+/// column's own expression would be dropped by DuckDB whenever a query does not
+/// read that column, so `SELECT field ... WHERE nominated` would pass a
+/// malformed label unreported.
 const PACKAGE_LABELS_MACRO: &str = r#"CREATE OR REPLACE MACRO finetype_package_labels(path) AS TABLE
 WITH
-  doc AS (
+  raw AS (
     SELECT CASE WHEN n = 0 THEN error('finetype_package_labels: no file matches ' || path)
                 WHEN n > 1 THEN error('finetype_package_labels: ' || path || ' matches '
                                       || n || ' files; give the path of one datapackage.json')
@@ -686,46 +692,69 @@ WITH
                            || ' has no "resources" array, so it is not a Data Package') END AS j
     FROM (SELECT count(*) AS n, any_value(content)::JSON AS j FROM read_text(path))
   ),
+  -- Every resource and field of the document, each with what is wrong with it.
+  raw_resources AS (
+    SELECT ri, r, 'resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR) AS place
+    FROM (SELECT ri, json_extract(j, '$.resources[' || ri || ']') AS r
+          FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM raw))
+  ),
+  raw_fields AS (
+    SELECT ri, fi, place, json_extract(r, '$.schema.fields[' || fi || ']') AS f
+    FROM (SELECT ri, r, place,
+                 unnest(range(CASE WHEN json_type(r, '$.schema.fields') = 'ARRAY'
+                                   THEN json_array_length(r, '$.schema.fields')::BIGINT
+                                   ELSE 0 END)) AS fi
+          FROM raw_resources)
+  ),
+  problems AS (
+    SELECT ri, -1 AS fi, place || CASE
+        WHEN coalesce(json_type(r, '$.name'), 'NULL') NOT IN ('NULL', 'VARCHAR')
+          THEN ' has a "name" that is not a string'
+        WHEN json_type(r, '$.schema') = 'VARCHAR'
+          THEN ' gives its schema as a path (' || json_extract_string(r, '$.schema')
+               || '), which is not followed; inline the schema in the package'
+        WHEN coalesce(json_type(r, '$.schema'), 'NULL') NOT IN ('NULL', 'OBJECT')
+          THEN ' has a schema that is not an object'
+        WHEN json_type(r, '$.schema') = 'OBJECT'
+             AND coalesce(json_type(r, '$.schema.fields'), 'NULL') <> 'ARRAY'
+          THEN ' has a schema with no "fields" array'
+      END AS problem
+    FROM raw_resources
+    UNION ALL
+    SELECT ri, fi, place || CASE
+        WHEN coalesce(json_type(f, '$.name'), 'NULL') <> 'VARCHAR'
+          THEN ': field ' || fi || ' has no string "name"'
+        WHEN coalesce(json_type(f, '$."x-finetype-label"'), 'NULL') NOT IN ('NULL', 'VARCHAR')
+          THEN ': field ' || json_extract_string(f, '$.name')
+               || ' has an "x-finetype-label" that is not a string'
+        WHEN coalesce(json_type(f, '$."x-finetype-nominated"'), 'NULL') NOT IN ('NULL', 'BOOLEAN')
+          THEN ': field ' || json_extract_string(f, '$.name')
+               || ' has an "x-finetype-nominated" that is not true or false'
+      END
+    FROM raw_fields
+  ),
+  -- The rows below are read from this document, not from raw, so no query can
+  -- return a row without the whole document having been checked.
+  checked AS (
+    SELECT CASE WHEN p IS NULL THEN j ELSE error('finetype_package_labels: ' || p) END AS j
+    FROM raw,
+         (SELECT (list(problem ORDER BY ri, fi) FILTER (WHERE problem IS NOT NULL))[1] AS p
+          FROM problems)
+  ),
   resources AS (
     SELECT ri, json_extract(j, '$.resources[' || ri || ']') AS r
-    FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM doc)
-  ),
-  schemas AS (
-    SELECT ri, r,
-           CASE coalesce(json_type(r, '$.schema'), 'NULL')
-             WHEN 'NULL' THEN NULL
-             WHEN 'OBJECT' THEN
-               CASE WHEN json_type(r, '$.schema.fields') = 'ARRAY' THEN json_extract(r, '$.schema.fields')
-                    ELSE error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
-                               || ' has a schema with no "fields" array') END
-             WHEN 'VARCHAR' THEN error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
-                               || ' gives its schema as a path (' || json_extract_string(r, '$.schema')
-                               || '), which is not followed; inline the schema in the package')
-             ELSE error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
-                        || ' has a schema that is not an object')
-           END AS fields
-    FROM resources
+    FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM checked)
   ),
   fields AS (
     SELECT ri, fi, json_extract_string(r, '$.name') AS resource,
-           json_extract(fields, '$[' || fi || ']') AS f
-    FROM (SELECT ri, r, fields, unnest(range(coalesce(json_array_length(fields), 0)::BIGINT)) AS fi FROM schemas)
+           json_extract(r, '$.schema.fields[' || fi || ']') AS f
+    FROM (SELECT ri, r, unnest(range(coalesce(json_array_length(r, '$.schema.fields'), 0)::BIGINT)) AS fi
+          FROM resources)
   )
-SELECT
-  resource,
-  CASE WHEN json_type(f, '$.name') = 'VARCHAR' THEN json_extract_string(f, '$.name')
-       ELSE error('finetype_package_labels: resource ' || coalesce(resource, ri::VARCHAR)
-                  || ' has a field with no string "name"') END AS field,
-  CASE coalesce(json_type(f, '$."x-finetype-label"'), 'NULL')
-       WHEN 'NULL' THEN NULL::VARCHAR
-       WHEN 'VARCHAR' THEN json_extract_string(f, '$."x-finetype-label"')
-       ELSE error('finetype_package_labels: field ' || json_extract_string(f, '$.name')
-                  || ' has an "x-finetype-label" that is not a string') END AS label,
-  CASE coalesce(json_type(f, '$."x-finetype-nominated"'), 'NULL')
-       WHEN 'NULL' THEN false
-       WHEN 'BOOLEAN' THEN json_extract_string(f, '$."x-finetype-nominated"')::BOOLEAN
-       ELSE error('finetype_package_labels: field ' || json_extract_string(f, '$.name')
-                  || ' has an "x-finetype-nominated" that is not true or false') END AS nominated
+SELECT resource,
+       json_extract_string(f, '$.name') AS field,
+       json_extract_string(f, '$."x-finetype-label"') AS label,
+       coalesce(json_extract_string(f, '$."x-finetype-nominated"')::BOOLEAN, false) AS nominated
 FROM fields
 ORDER BY ri, fi;
 "#;
