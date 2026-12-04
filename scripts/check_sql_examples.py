@@ -130,7 +130,35 @@ FILE_ASSETS: dict[str, dict[str, str]] = {
                 }
             },
             indent=2,
-        )
+        ),
+        "datapackage.json": json.dumps(
+            {
+                "resources": [
+                    {
+                        "name": "people",
+                        "path": "people.csv",
+                        "schema": {
+                            "fields": [
+                                {
+                                    "name": "email",
+                                    "type": "string",
+                                    "x-finetype-label": "identity.person.email",
+                                    "x-finetype-confidence": 0.93,
+                                },
+                                {
+                                    "name": "phone",
+                                    "type": "string",
+                                    "x-finetype-label": "identity.person.phone_number",
+                                    "x-finetype-nominated": True,
+                                },
+                                {"name": "age", "type": "integer"},
+                            ]
+                        },
+                    }
+                ]
+            },
+            indent=2,
+        ),
     },
 }
 
@@ -154,6 +182,15 @@ MACRO_SHAPES: dict[str, tuple[str, list[tuple[str, str]]]] = {
             ("total", "BIGINT"),
             ("rejects", "BIGINT"),
             ("sample_message", "VARCHAR"),
+        ],
+    ),
+    "finetype_package_labels('datapackage.json')": (
+        "docs/DEVELOPMENT.md",
+        [
+            ("resource", "VARCHAR"),
+            ("field", "VARCHAR"),
+            ("label", "VARCHAR"),
+            ("nominated", "BOOLEAN"),
         ],
     ),
 }

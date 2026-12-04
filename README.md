@@ -31,7 +31,7 @@ identity.person.email
 - **Transformation contracts** — each type maps to a DuckDB SQL expression that guarantees successful parsing. 99.9% actionability across 120 tested types.
 - **Locale-aware** — validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names
 - **For AI agents** — through arcform: `arc mcp` serves finetype's commands over the [Model Context Protocol](https://modelcontextprotocol.io/), and `arc skills install` adds the agent skills (see [AI agents](#ai-agents))
-- **DuckDB extension** — 5 scalar functions, 2 aggregates and 2 table macros, a `profile → schema → validate` surface in SQL: `finetype_profile()` types a column or every column of a table, `finetype_detail()` explains why a column typed as it did, `finetype_validate()` checks a table against a JSON Schema, plus `finetype_infer()` / `finetype_cast()` / `finetype_unpack()` scalars. The full table, gated against the loaded extension's catalog, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#duckdb-extension)
+- **DuckDB extension** — 5 scalar functions, 2 aggregates and 3 table macros, a `profile → schema → validate` surface in SQL: `finetype_profile()` types a column or every column of a table, `finetype_detail()` explains why a column typed as it did, `finetype_validate()` checks a table against a JSON Schema, plus `finetype_infer()` / `finetype_cast()` / `finetype_unpack()` scalars, and `finetype_package_labels()` reads back the labels a `datapackage.json` records. The full table, gated against the loaded extension's catalog, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#duckdb-extension)
 - **Schema-driven validation** — `finetype validate data.csv schema.json --db out.db --table orders` materialises typed DuckDB tables (per-column transforms applied) plus a `finetype_reject_errors` sidecar in a single pass
 - **Pure Rust** — no Python runtime or dependencies
 
@@ -210,7 +210,7 @@ SELECT finetype_unpack(json_col) FROM my_table;
 
 > **The model is column-oriented**, so `finetype_profile` over a column is the accurate
 > path and `finetype_infer` over one literal is "profile with a sample size of one".
-> Full surface, including the two table macros and the `profile → schema → validate`
+> Full surface, including the table macros and the `profile → schema → validate`
 > flow, in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-sql-surface-finetype_-functions).
 
 > **Renamed: the functions are `finetype_*`, and each `ft_*` name is a deprecated alias.**

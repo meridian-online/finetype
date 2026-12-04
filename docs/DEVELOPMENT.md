@@ -168,6 +168,7 @@ The extension exposes a `profile → schema → validate` flow that mirrors the 
 | `finetype_validate_text(value, schema)` | one value / column | scalar → STRUCT | per-cell |
 | `finetype_validate(table, schema)` | a table | SQL table macro | `validate` |
 | `finetype_cast` / `finetype_unpack` / `finetype_version` | one value | scalar | utilities |
+| `finetype_package_labels(path)` | a `datapackage.json` | SQL table macro | reads back `profile -o datapackage` |
 
 The two table verbs are symmetric — both take a table name: `finetype_profile('t')` and `finetype_validate('t', schema)`. Each is a SQL table macro registered at `LOAD`, so it reaches the catalog via `query_table(name)` past the `BindInfo` wall that blocks Rust table functions on this pin (choice 0064).
 
@@ -286,6 +287,38 @@ SELECT finetype_validate_text('not-an-email',
 ```
 
 > **Note the JSON escaping.** A regex `\.` must be written `\\.` in the schema string — `\.` is invalid JSON. DuckDB single-quoted strings pass backslashes through literally, so `'…\\.[^@]…'` reaches the validator as valid JSON.
+
+### Reusing accepted labels from a Data Package
+
+`finetype_package_labels(path)` reads a Frictionless `datapackage.json` and returns one row per field of every resource: `resource`, `field`, `label` (the field's `x-finetype-label`, NULL when it has none) and `nominated` (`true` when the field carries `x-finetype-nominated: true`, the marker `profile --nominations` writes and other tools write when an analyst accepts a label). A query uses it to take an accepted label as given and run `finetype_profile` only on the columns nobody has decided yet.
+
+```sql
+LOAD './target/release/finetype.duckdb_extension';
+
+CREATE TABLE people (age INTEGER, email VARCHAR, phone VARCHAR);
+INSERT INTO people VALUES
+  (34, 'jane.doe@company.co.uk', '+44 20 7946 0958'),
+  (41, 'sam.patel@example.com',  '+1 202 555 0100');
+
+-- Which columns already have an accepted label?
+SELECT field, label FROM finetype_package_labels('datapackage.json') WHERE nominated;
+
+-- Classify only the rest: the WHERE runs before the aggregate, so an
+-- accepted column's values never reach the classifier. A package can hold
+-- several tables, so match the resource as well as the field.
+SELECT column_name, finetype_profile(val, column_name) AS p
+FROM (UNPIVOT (SELECT COLUMNS(*)::VARCHAR FROM people)
+      ON COLUMNS(*) INTO NAME column_name VALUE val)
+WHERE column_name NOT IN (
+  SELECT field FROM finetype_package_labels('datapackage.json')
+  WHERE nominated AND resource = 'people'
+)
+GROUP BY column_name;
+```
+
+It is a table macro rather than an argument on the `finetype_profile` aggregate because an aggregate runs once per column: a path argument there would open the file once per column and still run the classifier on a column whose answer is already known.
+
+It reads the file through `read_text`, as `finetype_validate` reads a schema file, so DuckDB's own file access rules apply: `SET enable_external_access = false` and `allowed_directories` stop it, and an `http://` or `s3://` path works once `httpfs` is loaded. The path must match exactly one file: `read_text` treats a path as a glob and returns nothing for a path that matches no file, and an empty result would read as "nothing accepted" and send every column back to the classifier, so that is an error. A file that is not a Data Package (no `resources` array), a field with no string `name`, an `x-finetype-label` that is not a string and an `x-finetype-nominated` that is not `true` or `false` are errors too, rather than being read as absent, and the whole file is checked whichever columns a query reads. A resource whose `schema` is a path to a separate Table Schema file is an error that asks for the schema inline: the macro cannot open a second file named inside the first. `profile -o datapackage` always writes the schema inline.
 
 ### Nested-column guard (Precision Principle)
 
