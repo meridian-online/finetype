@@ -535,8 +535,9 @@ fn is_ticker_discrimination_shape(value: &str) -> bool {
 /// set is refused: C0 controls, DEL, space, `"`, `#`, `<` and `>`. A URL's query
 /// never carries them unencoded, and they are what code, markup, LaTeX and log
 /// lines bring, which otherwise pass as long as they hold an `=` and no `&`.
-/// Non-ASCII stays counted (the set covers it too), since a decoded or IRI query
-/// such as `q=café` shows it raw.
+/// A decoded query with a raw space (`q=red shoes&page=2`) is refused too: it
+/// is no longer the query a URL carries. Non-ASCII stays counted (the set covers
+/// it too), since an IRI (RFC 3987) carries it unencoded in a query (`q=café`).
 fn is_query_string_discrimination_shape(value: &str) -> bool {
     !value
         .bytes()

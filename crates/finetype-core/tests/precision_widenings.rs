@@ -1097,6 +1097,7 @@ fn query_string_detector_refuses_query_percent_encode_set() {
     let detector = detector_for(QUERY_STRING_LABEL);
     for raw in [
         "my key=1",
+        "q=red shoes&page=2",
         "q=\"rust\"",
         "page=2#top",
         "<xs:enumeration value=\"A\"/>",

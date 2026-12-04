@@ -477,7 +477,10 @@ pub(crate) fn value_sharpen(
         // query_string is absent from veto_safe.txt (rare-type starvation), so
         // the veto only flags it. Admitting it here gives the hard-NO the veto
         // cannot: the >50% bar demotes to the vocabulary residual (`word` for the
-        // small enum) and never touches a real query-string column.
+        // small enum). A real query-string column passes as long as it is
+        // percent-encoded; since the detector refuses raw spaces, quotes, `#`
+        // and angle brackets (2026-12-05), a column of decoded queries with
+        // spaces in most values is demoted too.
         || result_label == "container.key_value.query_string"
         // epoch_nanoseconds joined 2026-12-05: its validator is exactly nineteen
         // digits, so a genuine column of post-2001 timestamps passes ~100%
