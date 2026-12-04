@@ -560,7 +560,7 @@ pub(crate) fn header_hint(header: &str) -> Option<&'static str> {
                 return Some("technology.internet.ip_v4");
             }
             "uuid" | "guid" => {
-                return Some("technology.identifier.uuid");
+                return Some("representation.identifier.uuid");
             }
             "gender" | "sex" => {
                 return Some("identity.person.gender");
@@ -645,7 +645,7 @@ pub(crate) fn header_hint(header: &str) -> Option<&'static str> {
             // to state was wrong for datasets where subcountry values are regions
             // (v15, Option C keyword audit).
             "currency" | "currency code" => {
-                return Some("identity.financial.currency_code");
+                return Some("finance.currency.currency_code");
             }
             // "id" | "identifier" intentionally unhinted — ID columns are genuinely
             // ambiguous (numeric, UUID, alphanumeric). Let the model decide from values.
@@ -708,10 +708,8 @@ pub(crate) fn header_hint(header: &str) -> Option<&'static str> {
             "upc" => {
                 return Some("identity.commerce.upc");
             }
-            // Operating system
-            "os" | "operating system" | "platform" => {
-                return Some("technology.development.os");
-            }
+            // "os" / "operating system" / "platform" — unhinted: the taxonomy has no
+            // operating-system type (retired under the Precision Principle).
             // Occupation / job title — collapsed to categorical
             "occupation" | "job title" | "jobtitle" | "job" | "profession" | "role"
             | "position" => {
@@ -841,26 +839,22 @@ pub(crate) fn header_hint(header: &str) -> Option<&'static str> {
         && !h.contains("crypto")
         && !h.contains("wallet")
     {
-        // "street address" or "street_address" → street_address
-        // "full address" → full_address
-        // Bare "address" → full_address (more commonly means full address)
-        if h.contains("street") {
-            return Some("geography.address.street_address");
-        }
+        // "street address", "full address" and bare "address" → full_address
+        // (the taxonomy lists street_address as an alias of full_address).
         return Some("geography.address.full_address");
     }
     if !disable_geography && h.contains("street") {
         // "street name" → the street's name; "street suffix" → the St/Ave/Blvd
         // token; bare "street" (and "street address", handled above) → the full
         // address line. Without this split the bare arm swallowed a "street_name"
-        // header into street_address.
+        // header into the full address.
         if h.contains("suffix") {
             return Some("geography.address.street_suffix");
         }
         if h.contains("name") {
             return Some("geography.address.street_name");
         }
-        return Some("geography.address.street_address");
+        return Some("geography.address.full_address");
     }
     if !disable_datetime && (h.contains("born") || h.contains("birth") || h.contains("dob")) {
         return Some("datetime.date.iso");
@@ -1007,5 +1001,67 @@ mod state_codes_copy {
         assert!(!published.is_empty(), "state_code locale enums are empty");
         let copy: BTreeSet<&str> = super::STATE_CODES.iter().copied().collect();
         assert_eq!(copy, published);
+    }
+}
+
+#[cfg(test)]
+mod header_hint_labels {
+    use std::collections::BTreeSet;
+
+    /// Every label `header_hint` returns is a string literal in its body, so
+    /// reading those literals covers every label it can return.
+    fn header_hint_labels() -> BTreeSet<&'static str> {
+        let src = include_str!("header_sharpen.rs");
+        let start = src
+            .find("pub(crate) fn header_hint(")
+            .expect("header_hint is defined");
+        let body = &src[start..];
+        let end = body.find("\n}\n").expect("header_hint ends");
+        let body = &body[..end];
+        body.match_indices("Some(\"")
+            .map(|(i, m)| {
+                let rest = &body[i + m.len()..];
+                &rest[..rest.find('"').expect("closing quote")]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_header_hint_label_is_in_the_taxonomy() {
+        let taxonomy = finetype_core::taxonomy::Taxonomy::from_yamls(&[
+            include_str!("../../../../labels/definitions_container.yaml"),
+            include_str!("../../../../labels/definitions_datetime.yaml"),
+            include_str!("../../../../labels/definitions_finance.yaml"),
+            include_str!("../../../../labels/definitions_geography.yaml"),
+            include_str!("../../../../labels/definitions_identity.yaml"),
+            include_str!("../../../../labels/definitions_representation.yaml"),
+            include_str!("../../../../labels/definitions_technology.yaml"),
+        ])
+        .expect("parse taxonomy definitions");
+        let labels = header_hint_labels();
+        assert!(labels.len() > 20, "found only {} labels", labels.len());
+        let missing: Vec<&str> = labels
+            .into_iter()
+            .filter(|l| taxonomy.get(l).is_none())
+            .collect();
+        assert!(missing.is_empty(), "not taxonomy labels: {missing:?}");
+    }
+
+    #[test]
+    fn currency_header_hints_the_taxonomy_currency_code() {
+        for h in ["currency", "currency_code", "Currency Code"] {
+            assert_eq!(
+                super::header_hint(h),
+                Some("finance.currency.currency_code"),
+                "{h}"
+            );
+        }
+    }
+
+    #[test]
+    fn operating_system_headers_are_unhinted() {
+        for h in ["os", "operating_system", "platform"] {
+            assert_eq!(super::header_hint(h), None, "{h}");
+        }
     }
 }
