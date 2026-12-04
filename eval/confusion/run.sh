@@ -63,7 +63,8 @@ mkdir "$WORK/out" "$WORK/cwd"
 cd "$WORK/cwd"
 EVAL_OUTPUT_DIR="$WORK/out" EVAL_SQL="$SCRIPT_DIR/confusion.sql" \
     "$REPO_ROOT/eval/profile_eval.sh" "$MANIFEST"
-cd "$WORK/cwd"
+# Still in the empty directory, so the provenance probe below also reports
+# the binary's built-in taxonomy and model.
 
 # A profile failure drops its column; confusion.sql reports it as
 # "(not profiled)", but a run with any failure is not fit to publish.
