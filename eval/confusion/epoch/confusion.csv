@@ -1,0 +1,12 @@
+true_type,predicted_type,columns,share_of_true_type
+datetime.epoch.unix_microseconds,datetime.epoch.unix_microseconds,21,0.7
+datetime.epoch.unix_microseconds,representation.numeric.integer_number,9,0.3
+datetime.epoch.unix_milliseconds,datetime.epoch.unix_milliseconds,25,0.8333
+datetime.epoch.unix_milliseconds,representation.numeric.integer_number,5,0.1667
+datetime.epoch.unix_seconds,datetime.epoch.unix_seconds,23,0.7667
+datetime.epoch.unix_seconds,representation.numeric.integer_number,7,0.2333
+datetime.timestamp.epoch_nanoseconds,datetime.timestamp.epoch_nanoseconds,22,0.7333
+datetime.timestamp.epoch_nanoseconds,representation.numeric.integer_number,6,0.2
+datetime.timestamp.epoch_nanoseconds,technology.identifier.snowflake_id,2,0.0667
+representation.numeric.integer_number,representation.numeric.integer_number,25,0.8333
+representation.numeric.integer_number,technology.identifier.snowflake_id,5,0.1667

@@ -1,0 +1,5 @@
+measured: 2026-12-04T23:37:36Z
+finetype: finetype 0.6.68
+binary_sha256: 34fa9f82673d89eb8fc7d158d78043a29d7fc0e9fb336c0a2f494c5982907bb9
+manifest_sha256: 348b379a200553cf2bfb1dc8efe1cf821fd7f39fdfd2d88b103bc83aa9544b7d
+columns: 150

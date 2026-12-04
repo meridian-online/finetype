@@ -370,6 +370,13 @@ eval-profile: eval-mapping
 	@echo "═══ Running profile evaluation ═══"
 	./eval/profile_eval.sh $(MANIFEST)
 
+# Confusion breakdown for one group of look-alike types (eval/confusion/README.md).
+#   make eval-confusion CONFUSION_GROUP=epoch FINETYPE=/path/to/release/finetype
+CONFUSION_GROUP ?= epoch
+.PHONY: eval-confusion
+eval-confusion:
+	./eval/confusion/run.sh $(CONFUSION_GROUP)
+
 # ─── Training (Pure Rust / Candle) ────────────
 # All training uses the finetype-train crate (no Python required).
 # Prerequisites: SOTAB data at $(SOTAB_DATA), Model2Vec at models/model2vec/

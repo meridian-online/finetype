@@ -117,3 +117,5 @@ To run the **B07 consumer-graph audit** before a load-bearing edit, use the **co
 **Before promoting a model or cutting a release:** Read `docs/RELEASE.md`.
 
 **For shipped feature history and release notes:** See `CHANGELOG.md`.
+
+**Before publishing or changing a per-type confusion figure (types that look alike, such as epoch units):** Read `eval/confusion/README.md`.
