@@ -529,11 +529,21 @@ fn is_ticker_discrimination_shape(value: &str) -> bool {
 /// such value also passes the published rule, which additionally takes bare
 /// names and empty sequences; those conform but are not counted for
 /// discrimination.
+///
+/// A value holding, raw, a character of the URL Standard's query percent-encode
+/// set is refused: C0 controls, DEL, space, `"`, `#`, `<` and `>`. A URL's query
+/// never carries them unencoded, and they are what code, markup, LaTeX and log
+/// lines bring, which otherwise pass as long as they hold an `=` and no `&`.
+/// Non-ASCII stays counted (the set covers it too), since a decoded or IRI query
+/// such as `q=café` shows it raw.
 fn is_query_string_discrimination_shape(value: &str) -> bool {
-    value.split('&').all(|seq| {
-        seq.split_once('=')
-            .is_some_and(|(name, _)| !name.is_empty())
-    })
+    !value
+        .bytes()
+        .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'"' | b'#' | b'<' | b'>'))
+        && value.split('&').all(|seq| {
+            seq.split_once('=')
+                .is_some_and(|(name, _)| !name.is_empty())
+        })
 }
 
 /// The published `plus_code` rule, copied because the library cannot read

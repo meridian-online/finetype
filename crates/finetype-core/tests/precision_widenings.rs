@@ -1063,7 +1063,13 @@ fn query_string_detector_keeps_old_shape() {
     let rule = resolve_label_validator(QUERY_STRING_LABEL, &tax).expect("query_string rule");
     let detector = detector_for(QUERY_STRING_LABEL);
     assert!(detector.is_some());
-    for old_form in ["name=John&age=30", "q=", "my key=1"] {
+    for old_form in [
+        "name=John&age=30",
+        "q=",
+        "my_key=1",
+        "q=caf%C3%A9+au+lait&page=2",
+        "q=café",
+    ] {
         assert!(
             passes_detector_or_rule(detector, &rule, old_form),
             "{old_form:?}"
@@ -1074,6 +1080,36 @@ fn query_string_detector_keeps_old_shape() {
         assert!(
             !passes_detector_or_rule(detector, &rule, new_form),
             "{new_form:?}"
+        );
+    }
+}
+
+/// The URL Standard percent-encodes C0 controls, space, `"`, `#`, `<` and `>`
+/// in a query (its query percent-encode set), so a value holding one raw is not
+/// a query string, whatever the published rule takes. These are the forms that
+/// carried code, markup, LaTeX and log lines into the type.
+#[test]
+fn query_string_detector_refuses_query_percent_encode_set() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(QUERY_STRING_LABEL, &tax).expect("query_string rule");
+    let detector = detector_for(QUERY_STRING_LABEL);
+    for raw in [
+        "my key=1",
+        "q=\"rust\"",
+        "page=2#top",
+        "<xs:enumeration value=\"A\"/>",
+        "<row xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+        "$\\alpha = 0.05$",
+        "a=1\tb=2",
+        "a=1\nb=2",
+        "a=1\u{7f}",
+        "x>=1",
+    ] {
+        assert!(
+            !passes_detector_or_rule(detector, &rule, raw),
+            "{raw:?} is refused"
         );
     }
 }
