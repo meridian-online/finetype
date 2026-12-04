@@ -973,7 +973,7 @@ finance.currency.amount_lakh:
     numeric_value: "CAST(REGEXP_REPLACE(REGEXP_REPLACE({col}, '^(₹|Rs\\.?)\\s*', ''), ',', '', 'g') AS DECIMAL(18,2))"
   validation:
     type: string
-    pattern: "^(?:\u20B9\\s?)?(?:Rs\\.?\\s?)?[0-9]{1,2}(,[0-9]{2})*(,[0-9]{3})(\\.[0-9]{1,2})?$"
+    pattern: "^(?:\u20B9\\s?|Rs\\.?\\s?)?[0-9]{1,2}(,[0-9]{2})*(,[0-9]{3})(\\.[0-9]{1,2})?$"
   tier: [VARCHAR, currency]
   aliases: [amount_indian, lakh_crore, inr_amount]
   samples:
@@ -989,7 +989,8 @@ finance.currency.amount_lakh:
     New in format coverage expansion. Indian numbering (2,2,3 grouping).
     Key distinguishing signal is irregular comma placement. Source: DICGC
     (deposit insurance, writes the sign then a space). The transform and both
-    decompose parts strip a space after the symbol.
+    decompose parts strip a space after the symbol. One sign at most: ₹ or
+    Rs., never both, since the transform strips only one.
 
 finance.currency.amount_apostrophe:
   title: "Currency Amount (Swiss Apostrophe)"
