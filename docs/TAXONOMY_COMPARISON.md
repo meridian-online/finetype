@@ -1,6 +1,6 @@
 # Taxonomy Comparison: FineType vs External Type Systems
 
-FineType's taxonomy of 251 types classifies data by **format** — the character-level structure of values. This document compares it to three external type systems that classify data by **semantics** — what the data represents.
+FineType's taxonomy of 252 types classifies data by **format** — the character-level structure of values. This document compares it to three external type systems that classify data by **semantics** — what the data represents.
 
 Understanding these differences helps users know what FineType can and can't detect, and where it fits in the broader data ecosystem.
 
@@ -11,7 +11,7 @@ Understanding these differences helps users know what FineType can and can't det
 | **Classifies by** | Format (character patterns) | Semantic meaning | Entity relationships | Semantic column role |
 | **Question answered** | "How is this value structured?" | "What does this value represent in web content?" | "What property of an entity is this?" | "What semantic type best describes this column?" |
 | **Scope** | Individual values or columns | Structured web data (JSON-LD, Microdata) | Knowledge graph triples | CSV table columns |
-| **Granularity** | 251 leaf types in 7 domains | ~800 types + ~1,400 properties | ~10,000+ properties | 59 schema.org + 122 DBpedia labels |
+| **Granularity** | 252 leaf types in 7 domains | ~800 types + ~1,400 properties | ~10,000+ properties | 59 schema.org + 122 DBpedia labels |
 | **Overlap with FineType** | N/A | ~15 direct format matches | ~10 direct format matches | ~12 format-detectable types |
 
 ### The Key Distinction
@@ -221,7 +221,7 @@ This layered approach is the direction FineType's column-name heuristic begins t
 
 ## References
 
-- [FineType Taxonomy](../labels/) — Full YAML definitions for all 251 types
+- [FineType Taxonomy](../labels/) — Full YAML definitions for all 252 types
 - [GitTables Benchmark](https://zenodo.org/record/5706316) — 1M+ tables with schema.org and DBpedia annotations
 - [schema.org Full Hierarchy](https://schema.org/docs/full.html) — Complete schema.org type system
 - [Wikidata Property Constraints](https://www.wikidata.org/wiki/Help:Property_constraints_portal) — Property format expectations
