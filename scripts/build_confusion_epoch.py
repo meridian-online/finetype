@@ -22,8 +22,13 @@ Every column is headed `value`, so the measurement shows what the values
 alone separate. The instants fall between 2001-09-09 and 2033-05-18, where
 seconds since 1970 have exactly ten digits (the unix_seconds validation
 pattern); a column covers a window drawn from a minute up to a decade, and
-about a third of the sub-second columns carry whole-second values (trailing
-zeros), as exports that upscale seconds do.
+each sub-second column carries whole-second values (trailing zeros, as
+exports that upscale seconds do) with probability 1/3.
+
+Alongside the manifest it writes strata.csv, which names each column's
+stratum (whole_seconds or sub_second_digits for the sub-second units,
+seconds, or the integer kind), so eval/confusion/run.sh can break the
+results down by it.
 
 The generator is seeded, so re-running it rewrites identical files.
 
@@ -54,7 +59,7 @@ EPOCH_MEMBERS = [
 ]
 
 
-def epoch_column(rng: random.Random, scale: int) -> list[str]:
+def epoch_column(rng: random.Random, scale: int) -> tuple[list[str], str]:
     window = rng.choice(WINDOWS)
     start = rng.randint(LO, HI - window - 1)
     whole_seconds = scale > 1 and rng.random() < 1 / 3
@@ -66,7 +71,11 @@ def epoch_column(rng: random.Random, scale: int) -> list[str]:
     for s in secs:
         sub = 0 if whole_seconds or scale == 1 else rng.randrange(scale)
         values.append(str(s * scale + sub))
-    return values
+    if scale == 1:
+        stratum = "seconds"
+    else:
+        stratum = "whole_seconds" if whole_seconds else "sub_second_digits"
+    return values, stratum
 
 
 def integer_column(rng: random.Random, kind: str) -> list[str]:
@@ -99,16 +108,18 @@ def main() -> None:
         old.unlink()
 
     rows = []
+    strata = []
 
-    def add(dataset: str, label: str, values: list[str]) -> None:
+    def add(dataset: str, label: str, values: list[str], stratum: str) -> None:
         path = data / f"{dataset}.csv"
         write_column(path, values)
         rel = path.relative_to(REPO).as_posix()
         rows.append([dataset, rel, "value", label, f"repo://{rel}", "internal", "2026-12-05"])
+        strata.append([dataset, stratum])
 
     for short, label, scale in EPOCH_MEMBERS:
         for i in range(COLUMNS_PER_MEMBER):
-            add(f"epoch_{short}_{i:02d}", label, epoch_column(rng, scale))
+            add(f"epoch_{short}_{i:02d}", label, *epoch_column(rng, scale))
 
     assert len(INTEGER_KINDS) == COLUMNS_PER_MEMBER
     for i, kind in enumerate(INTEGER_KINDS):
@@ -116,12 +127,17 @@ def main() -> None:
             f"epoch_integer_{kind}_{i:02d}",
             "representation.numeric.integer_number",
             integer_column(rng, kind),
+            kind,
         )
 
     with (OUT / "manifest.csv").open("w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["dataset", "file_path", "column_name", "gt_label", "source_url", "licence", "fetched_date"])
         w.writerows(rows)
+    with (OUT / "strata.csv").open("w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["dataset", "stratum"])
+        w.writerows(strata)
     print(f"wrote {len(rows)} columns to {OUT.relative_to(REPO)}")
 
 

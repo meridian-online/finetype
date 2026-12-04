@@ -12,10 +12,18 @@
 #
 #   confusion.csv   true type x predicted type, column counts and shares
 #   summary.csv     per true type: columns, correct, recall, 95% Wilson interval
-#   provenance.txt  the binary, model and fixture the figures came from
+#   by_stratum.csv  the confusion per fixture stratum, when the group has a
+#                   strata.csv naming each column's stratum
+#   provenance.txt  the binary, taxonomy and fixture the figures came from
 #
 # FINETYPE defaults to target/release/finetype, as in profile_eval.sh. Point it
 # at a tagged release binary when the figures are meant for publication.
+#
+# finetype reads its taxonomy from ./labels and its model from FINETYPE_MODEL
+# or ./models/default when they exist, and from the copies built into the
+# binary otherwise. So profiling runs in an empty temporary directory with
+# FINETYPE_MODEL unset: a release binary then measures its own taxonomy and
+# model, not whatever this checkout holds.
 
 set -euo pipefail
 
@@ -41,31 +49,52 @@ export FINETYPE
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-cd "$REPO_ROOT"
-EVAL_OUTPUT_DIR="$WORK" EVAL_SQL="$SCRIPT_DIR/confusion.sql" \
+unset FINETYPE_MODEL
+mkdir "$WORK/out" "$WORK/cwd"
+cd "$WORK/cwd"
+EVAL_OUTPUT_DIR="$WORK/out" EVAL_SQL="$SCRIPT_DIR/confusion.sql" \
     "$REPO_ROOT/eval/profile_eval.sh" "$MANIFEST"
+cd "$WORK/cwd"
 
 # A profile failure drops its column; confusion.sql reports it as
 # "(not profiled)", but a run with any failure is not fit to publish.
 EXPECTED=$(($(wc -l < "$MANIFEST") - 1))
-GOT=$(($(wc -l < "$WORK/profile_results.csv") - 1))
+GOT=$(($(wc -l < "$WORK/out/profile_results.csv") - 1))
 if [ "$GOT" -ne "$EXPECTED" ]; then
     echo "ERROR: $GOT of $EXPECTED columns profiled; not writing results"
     exit 1
 fi
 
 query() {
-    EVAL_OUTPUT_DIR="$WORK" duckdb -no-agent -csv \
-        -c ".read $SCRIPT_DIR/confusion.sql" -c "$1"
+    EVAL_OUTPUT_DIR="$WORK/out" duckdb -no-agent -csv \
+        -c ".read $SCRIPT_DIR/confusion.sql" "$@"
 }
-query "SELECT * FROM confusion" > "$GROUP_DIR/confusion.csv"
-query "SELECT * FROM summary" > "$GROUP_DIR/summary.csv"
+query -c "SELECT * FROM confusion" > "$GROUP_DIR/confusion.csv"
+query -c "SELECT * FROM summary" > "$GROUP_DIR/summary.csv"
+if [ -f "$GROUP_DIR/strata.csv" ]; then
+    CONFUSION_STRATA="$GROUP_DIR/strata.csv" query \
+        -c ".read $SCRIPT_DIR/by_stratum.sql" -c "SELECT * FROM by_stratum" \
+        > "$GROUP_DIR/by_stratum.csv"
+fi
+
+# finetype names on stderr how many classes its model has and how many types
+# its taxonomy holds, which tells the binary's built-in copies from a
+# checkout's. (Its "Loading model from" line names models/default even when
+# that directory is absent and the built-in model is used, so it is not kept.)
+FIRST_FILE=$(awk -F, 'NR == 2 { print $2 }' "$MANIFEST")
+case "$FIRST_FILE" in /*) ;; *) FIRST_FILE="$REPO_ROOT/$FIRST_FILE" ;; esac
+PROBE=$("$FINETYPE" profile -f "$FIRST_FILE" -o json 2>&1 >/dev/null || true)
+MODEL=$(echo "$PROBE" | grep -m1 'Loaded multi-branch' || echo "no model line printed")
+TAXONOMY=$(echo "$PROBE" | grep -m1 'Loaded taxonomy' || echo "no taxonomy line printed")
 
 sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
 {
     echo "measured: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "finetype: $("$FINETYPE" --version)"
     echo "binary_sha256: $(sha256 "$FINETYPE")"
+    echo "taxonomy: $TAXONOMY"
+    echo "model: $MODEL"
+    echo "working_directory: empty temporary directory, FINETYPE_MODEL unset"
     echo "manifest_sha256: $(sha256 "$MANIFEST")"
     echo "columns: $EXPECTED"
 } > "$GROUP_DIR/provenance.txt"

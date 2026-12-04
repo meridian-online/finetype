@@ -9,6 +9,9 @@
 --   summary    one row per true type: columns, columns labelled exactly
 --              right, and that share with its 95% Wilson interval.
 --
+-- by_stratum.sql adds a third, for groups whose fixture names a stratum per
+-- column (strata.csv).
+--
 -- Scoring is exact: a column counts as right only when the predicted label is
 -- its true label. eval_profile.sql's leniency rules (for example, any
 -- datetime.timestamp.* satisfies any other) are left out on purpose, since
@@ -31,6 +34,7 @@ SELECT * FROM read_csv(getenv('EVAL_OUTPUT_DIR') || '/ground_truth.csv',
 -- lost would otherwise shrink the denominator without anyone noticing.
 CREATE OR REPLACE TABLE scored AS
 SELECT
+    t.dataset,
     t.gt_label,
     coalesce(p.predicted_type, '(not profiled)') AS predicted_type
 FROM truth t

@@ -62,6 +62,12 @@ fi
 # EVAL_OUTPUT_DIR and EVAL_SQL let another measurement (eval/confusion/run.sh)
 # reuse phases 1 and 2 with its own output directory and scoring query. The
 # scoring query can read the directory back with getenv('EVAL_OUTPUT_DIR').
+if [ -n "${EVAL_OUTPUT_DIR:-}" ] && [ -z "${EVAL_SQL:-}" ]; then
+    # eval_profile.sql reads eval/eval_output itself, so it would score stale
+    # files rather than the ones this run writes elsewhere.
+    echo "ERROR: EVAL_OUTPUT_DIR needs an EVAL_SQL that reads it"
+    exit 1
+fi
 OUTPUT_DIR="${EVAL_OUTPUT_DIR:-$REPO_ROOT/eval/eval_output}"
 EVAL_SQL="${EVAL_SQL:-eval/eval_profile.sql}"
 export EVAL_OUTPUT_DIR="$OUTPUT_DIR"
