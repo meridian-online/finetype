@@ -9,8 +9,10 @@ which classifies a single value with no distribution and is deliberately weak; t
 is why `finetype infer -i "#FF0000"` returns `integer_number` while a *column* of
 hex values round-trips to `color_hex`).
 
-**Headline.** 241/249 round-trip (96.8%) on v0.6.47 with each column headed by its
-own leaf name (was 229/249 at first audit). The 8 that remain are the by-design
+**Headline.** 233/252 round-trip (92.5%) on v0.6.68 with each column headed by its
+own leaf name, 19 acknowledged gaps (see the 2026-12-04 update). The July reading below,
+241/249 on v0.6.47 (was 229/249 at first audit), counted seven types that only passed
+with a layer no release build loads. In July the 8 that remained were the by-design
 residuals + the deferred `excel_format` guard. Bucket D — the model-blind certainty
 guards — is now 8-of-9 shipped (see the 2026-07-12 batch update below).
 
@@ -42,6 +44,9 @@ acknowledged gaps rather than fixes:
   `hello, world, hello-world, test_123` is typed `datetime.date.short_dmy` while 0% of
   its values parse as that date (shown as an advisory low pass, not demoted).
   `short_ymd -> short_dmy` is the same class: half its values fail the day-first format.
+- **One existing gap changed target:** `representation.discrete.ordinal` now lands on
+  `representation.text.word` instead of `entity_name`. It still fails; only the wrong
+  label moved.
 
 `make test-examples` is not part of CI, which is how the baseline drifted for five months
 unnoticed.
