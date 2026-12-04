@@ -17,6 +17,35 @@ guards — is now 8-of-9 shipped (see the 2026-07-12 batch update below).
 Adjudicated per-type against the taxonomy + guard code (workflow `wf_62d19fcb-004`,
 21 agents). `profiled_as` = what a column of the type's own examples classifies as.
 
+**Update (2026-12-04): the baseline is re-locked at 233/252 on v0.6.68, 19 acknowledged gaps.**
+The July baseline (241/249) reported ten regressions and one unacknowledged fail against
+the shipped binary. None of the ten is a change in what a user runs, so all eleven are now
+acknowledged gaps rather than fixes:
+
+- **Seven measured a layer no released binary had.** `semicolon_separated`,
+  `compact_dmy`, `compact_mdy`, `datetime.date.ordinal`, `short_ymd`, `calling_code` and
+  `representation.text.word` passed in July because `profile`, run from the repository
+  root, loaded the cross-column attention layer from `models/sibling-context` whenever it
+  was on disk. The release build never embedded it. The change that stopped inference
+  loading it (#80) is where these seven flip. Checked both ways: the binary just before
+  that change passes them with the layer on disk and fails all seven with it moved aside.
+- **Four never passed with today's model files.** `container.object.csv`, `calver`,
+  `tsid` and `filename` already fail when the commit that locked the July baseline is
+  rebuilt and run with the current `models/m2v8m-s43` files. The recorded pass could not
+  be reproduced.
+- **No example is wrong.** Each failing example matches its type's definition (a calling
+  code "may include +, may not"; `2024.02.09` is a valid calver and a valid dotted date),
+  so changing examples would hide the gap, not close it. `filename -> hostname` is by
+  design: `filename_recovery` excludes `hostname` as a source because `gov.md` and
+  `readme.md` share a shape.
+- **One gap is a real precision defect, recorded for follow-up:** a column of
+  `hello, world, hello-world, test_123` is typed `datetime.date.short_dmy` while 0% of
+  its values parse as that date (shown as an advisory low pass, not demoted).
+  `short_ymd -> short_dmy` is the same class: half its values fail the day-first format.
+
+`make test-examples` is not part of CI, which is how the baseline drifted for five months
+unnoticed.
+
 **Update (2026-07-12).** Two lines of follow-up landed:
 - **`infer` fast-path extended** — 24 value-self-sufficient certainty leaves (emoji,
   uuid, jwt, wkt, aws_arn, iban, …) added to `deterministic_fast_path`, so single-value
