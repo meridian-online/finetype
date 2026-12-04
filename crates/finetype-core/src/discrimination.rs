@@ -525,7 +525,8 @@ fn is_ticker_discrimination_shape(value: &str) -> bool {
 }
 
 /// `query_string`: only `name=value` pairs joined by `&`, every name non-empty
-/// and every sequence present, the shape the type was first defined by. Every
+/// and every sequence present (the shape the type was first defined by), with
+/// no character a query percent-encodes (below). Every
 /// such value also passes the published rule, which additionally takes bare
 /// names and empty sequences; those conform but are not counted for
 /// discrimination.
