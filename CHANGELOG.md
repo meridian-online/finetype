@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **The US ticker set is refreshed to 3 Dec 2026** (16,528 symbols, up from 16,348 on 17 Jul): 1,221 listings added and 1,041 delisted symbols dropped. Typing results on the documented examples and golden cases are unchanged.
 - **The monthly ticker check now prepares the refresh itself.** When the set has drifted it pushes the refreshed set to the `ticker-set-refresh` branch and comments a link on the tracking issue that opens the refresh pull request, already set to close that issue on merge. Nobody needs to run the fetch script locally any more.
 
+### Fixed
+
+- **Markup, code and log lines are no longer labelled query strings.** A value holding a raw space, double quote, `#`, `<`, `>` or control character no longer counts as a query string when `profile` chooses a type, since a URL's query percent-encodes all of them. Before, any text with an `=` and no `&` could pass, so TEI sentence markup (`<S sid="88">…</S>`), XML elements, HTML fragments and ASCII art were called `container.key_value.query_string`. In a 33,250-file corpus sample, 661 of 2,438 query-string columns move, mostly to `plain_text`, and 27 HTML columns are now labelled `container.object.html`; none of the 661 has sampled values that look like a query (pairs joined by `&`, without markup). Random printable text now passes as a query string 4.1% of the time, down from 14.1%. The published rule is unchanged, so `validate` accepts the same values as before.
+- **A column that never matches `epoch_nanoseconds`' nineteen-digit rule is no longer labelled with it.** Clinic record numbers, quoted IDs, serial-number lists and `16797357&page=1` fragments now fall back to `word`, as other strict types already do. Fourteen columns of the corpus sample move; the thirteen that match the rule keep the type. Nanosecond timestamps before September 2001 have eighteen digits and already failed the rule; a column of them is now also relabelled.
+
 ## [0.6.68] - 2026-11-18
 
 ### Fixed
