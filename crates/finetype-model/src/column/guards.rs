@@ -56,7 +56,9 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among
-/// many non-geo codes) still falls below the veto's 50% column bar.
+/// many non-geo codes) still falls below the veto's 50% column bar. The military
+/// codes AA, AE and AP are state codes but not places (they route military mail),
+/// so they do not count: `aa` is also a dialogue-act tag.
 fn value_is_place(v: &str) -> bool {
     let t = v.trim();
     if t.is_empty() {
@@ -64,13 +66,19 @@ fn value_is_place(v: &str) -> bool {
     }
     if finetype_core::membership::place_names(t)
         || finetype_core::membership::iso_3166_2(t)
-        || STATE_CODES.contains(&t.to_ascii_uppercase().as_str())
+        || is_place_state_code(&t.to_ascii_uppercase())
     {
         return true;
     }
     // Composite `City, State` / `City (State)` — any delimited part is a place name.
     t.split([',', '/', '(', ')'])
         .any(|part| finetype_core::membership::place_names(part.trim()))
+}
+
+/// True for a state code that names a place: any of [`STATE_CODES`] except the
+/// US military mail codes.
+fn is_place_state_code(upper: &str) -> bool {
+    STATE_CODES.contains(&upper) && !matches!(upper, "AA" | "AE" | "AP")
 }
 
 impl ColumnClassifier {
