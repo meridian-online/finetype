@@ -461,10 +461,12 @@ impl Generator {
                 Ok(format!("{}{}", partial, check))
             }
             ("medical", "dea_number") => {
-                // DEA: 2 letters + 7 digits with check digit
+                // DEA: registrant-type letter + name initial (or `9` when the
+                // name does not start with a letter) + 7 digits with check digit
                 let reg_types = ['A', 'B', 'F', 'M'];
                 let first = reg_types[self.rng.gen_range(0..reg_types.len())];
-                let second = (b'A' + self.rng.gen_range(0..26u8)) as char;
+                let n = self.rng.gen_range(0..27u8);
+                let second = if n == 26 { '9' } else { (b'A' + n) as char };
                 // Generate 6 digits for positions 1-6
                 let d: Vec<u32> = (0..6).map(|_| self.rng.gen_range(0..10u32)).collect();
                 // Check digit: (d1+d3+d5) + 2*(d2+d4+d6), last digit of sum

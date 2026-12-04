@@ -30,6 +30,12 @@
 //!      The check digits stay `[0-9]{2}` and the length stays 20, so the
 //!      widening is confined to one of the three parts.
 //!
+//!   4. `identity.medical.dea_number` — the second character may be `9` as
+//!      well as a letter. DEA issues `9` there when the registrant's name does
+//!      not start with a letter; its NTIS registrant-file layout lists `9`
+//!      beside the letters in the renewal-month table keyed on that character.
+//!      Only `9` is admitted, not any digit.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -171,6 +177,53 @@ fn pvc_widening_naics_accepts_hyphenated_sector_ranges() {
             "3133-44",  // range operands must be bare sectors
             "12345678", // longer than a 6-digit national industry
             "31 - 33",  // spaced form is not the published notation
+        ],
+    );
+}
+
+/// Widening 4 — `identity.medical.dea_number` accepts `9` as the second character.
+///
+/// The ACCEPT-set carries valid DEA check digits, asserted alongside the
+/// pattern so a value that is merely DEA-shaped cannot stand in for one that
+/// is a DEA number. The REJECT-set holds the boundary: only `9` is admitted in
+/// the second position, the first stays a registrant-type letter, and the
+/// length stays 9.
+#[test]
+fn pvc_widening_dea_number_accepts_9_as_second_character() {
+    let accept = [
+        // Pre-widening contract — two letters, must stay green.
+        "AB1234563",
+        "BB1388568",
+        // Post-widening additions — `9` in the second position.
+        "F91234563",
+        "A91388568",
+        "M91357905",
+    ];
+
+    let dea_checksum =
+        finetype_core::checksum::resolve("dea").expect("the `dea` checksum scheme resolves");
+    for value in &accept {
+        assert!(
+            dea_checksum(value),
+            "ACCEPT-set value {value:?} does not carry a valid DEA check digit, so it \
+             cannot stand as evidence that the pattern accepts real DEA numbers"
+        );
+    }
+
+    assert_pattern_boundary(
+        "identity.medical.dea_number",
+        &accept,
+        // REJECT
+        &[
+            "",           // empty
+            "F11234563",  // a digit other than `9` in the second position
+            "F01234563",  // a digit other than `9` in the second position
+            "991234563",  // `9` in the first position
+            "Z91234563",  // first character is not a registrant-type letter
+            "F9123456",   // 8 characters
+            "F912345633", // 10 characters
+            "F9-1234563", // separator
+            "F9123456X",  // non-digit in the numeric part
         ],
     );
 }

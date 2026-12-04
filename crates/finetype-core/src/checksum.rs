@@ -586,13 +586,20 @@ pub fn iso6346(value: &str) -> bool {
 
 /// Validate a DEA registration number by its check digit.
 ///
-/// Two letters (registrant type + a name initial) then seven digits; the seventh
-/// digit is a check equal to `((d1+d3+d5) + 2·(d2+d4+d6)) mod 10`. Only the
-/// digits enter the checksum. Any other length, a non-letter in the first two
-/// positions, or a non-digit in the numeric part, fails.
+/// A registrant-type letter, then a name initial or `9`, then seven digits; the
+/// seventh digit is a check equal to `((d1+d3+d5) + 2·(d2+d4+d6)) mod 10`. DEA
+/// issues `9` as the second character when the registrant's name does not start
+/// with a letter (its NTIS registrant-file layout lists `9` beside the letters in
+/// the renewal-month table keyed on that character). Only the seven digits enter
+/// the checksum. Any other length, a non-letter first character, a second
+/// character that is neither a letter nor `9`, or a non-digit in the numeric
+/// part, fails.
 pub fn dea(value: &str) -> bool {
     let chars: Vec<char> = value.trim().chars().collect();
-    if chars.len() != 9 || !chars[0].is_ascii_alphabetic() || !chars[1].is_ascii_alphabetic() {
+    if chars.len() != 9
+        || !chars[0].is_ascii_alphabetic()
+        || !(chars[1].is_ascii_alphabetic() || chars[1] == '9')
+    {
         return false;
     }
     let Some(d) = chars[2..9]
@@ -1039,6 +1046,13 @@ mod tests {
         assert!(!dea("BB1388569")); // check digit bumped
         assert!(!dea("AB1234564"));
         assert!(!dea("1B1388568")); // first position not a letter
+                                    // `9` in the second position: issued when the name does not start with a letter.
+        for v in ["F91234563", "A91388568"] {
+            assert!(dea(v), "should be a valid DEA number: {v}");
+        }
+        assert!(!dea("F91234564")); // `9` second, check digit bumped
+        assert!(!dea("F11234563")); // a digit other than `9` in the second position
+        assert!(!dea("991234563")); // `9` in the first position
         assert!(!dea("BB138856")); // 8 chars
         assert!(!dea("BB138856X")); // non-digit in numeric part
     }
