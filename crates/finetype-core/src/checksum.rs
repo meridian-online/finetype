@@ -355,15 +355,28 @@ pub fn isin(value: &str) -> bool {
     luhn(&expanded)
 }
 
+/// Whether two characters form a check pair ISO 7064 Mod 97-10 can issue.
+///
+/// The pair is computed as 98 - (payload with 00 in the check position) mod 97,
+/// so it is always 02 to 98. A pair of 00, 01 or 99 leaves the same remainder as
+/// 97, 98 or 02 and would pass the mod-97 test alone, but is never issued.
+fn issuable_check_pair(tens: char, units: char) -> bool {
+    match (tens.to_digit(10), units.to_digit(10)) {
+        (Some(t), Some(u)) => (2..=98).contains(&(t * 10 + u)),
+        _ => false,
+    }
+}
+
 /// Validate a 20-character LEI by its ISO 7064 Mod 97-10 check digits (ISO 17442).
 ///
 /// The full 20 characters (letters A–Z = 10–35, expanded to two digits each)
-/// reduce to 1 mod 97. The taxonomy pattern checks shape
+/// reduce to 1 mod 97, and the final two characters are a check pair from 02 to
+/// 98. The taxonomy pattern checks shape
 /// (`^[A-Z0-9]{4}[A-Z0-9]{14}[0-9]{2}$`) but not the check digits. Spaces are
 /// stripped; any other length, or a non-`[A-Z0-9]` character, fails.
 pub fn lei(value: &str) -> bool {
     let chars: Vec<char> = value.trim().chars().filter(|c| *c != ' ').collect();
-    if chars.len() != 20 {
+    if chars.len() != 20 || !issuable_check_pair(chars[18], chars[19]) {
         return false;
     }
     mod97(&chars) == Some(1)
@@ -374,8 +387,8 @@ pub fn lei(value: &str) -> bool {
 /// Move the first four characters (country code + 2 check digits) to the end,
 /// expand letters (A–Z = 10–35), and confirm the result is 1 mod 97. Spaces are
 /// stripped and letters upper-cased (IBANs print in groups of four). Length must
-/// be 15–34, the first two characters letters and the next two digits; anything
-/// else fails.
+/// be 15–34, the first two characters letters and the next two a check pair from
+/// 02 to 98; anything else fails.
 pub fn iban(value: &str) -> bool {
     let chars: Vec<char> = value
         .trim()
@@ -388,8 +401,7 @@ pub fn iban(value: &str) -> bool {
     }
     if !(chars[0].is_ascii_uppercase()
         && chars[1].is_ascii_uppercase()
-        && chars[2].is_ascii_digit()
-        && chars[3].is_ascii_digit())
+        && issuable_check_pair(chars[2], chars[3]))
     {
         return false;
     }
@@ -837,6 +849,20 @@ mod tests {
     }
 
     #[test]
+    fn iban_check_pair_must_be_02_to_98() {
+        // 98 - r is always 02..=98, so a pair of 00, 01 or 99 is never issued,
+        // even though each leaves the same remainder as 97, 98 or 02.
+        for (issued, never) in [
+            ("GB97NWBK60161300000082", "GB00NWBK60161300000082"),
+            ("GB98NWBK60161300000064", "GB01NWBK60161300000064"),
+            ("GB02NWBK60161300000046", "GB99NWBK60161300000046"),
+        ] {
+            assert!(iban(issued), "issued pair should pass: {issued}");
+            assert!(!iban(never), "unissued pair should fail: {never}");
+        }
+    }
+
+    #[test]
     fn lei_accepts_taxonomy_samples() {
         // The finance.securities.lei `samples:` are curated valid LEIs.
         for v in [
@@ -854,6 +880,21 @@ mod tests {
         assert!(!lei("529900T8BM49AURSDO5")); // 19 chars
         assert!(!lei("529900T8BM49AURSDO555")); // 21 chars
         assert!(!lei("529900T8BM49AURSDO5$")); // non-alnum
+        assert!(!lei("529900T8BM49AURSDOA5")); // check position not digits
+    }
+
+    #[test]
+    fn lei_check_pair_must_be_02_to_98() {
+        // 98 - r is always 02..=98, so a pair of 00, 01 or 99 is never issued,
+        // even though each leaves the same remainder as 97, 98 or 02.
+        for (issued, never) in [
+            ("529900T8BM49AU008697", "529900T8BM49AU008600"),
+            ("529900T8BM49AU002198", "529900T8BM49AU002101"),
+            ("529900T8BM49AU005302", "529900T8BM49AU005399"),
+        ] {
+            assert!(lei(issued), "issued pair should pass: {issued}");
+            assert!(!lei(never), "unissued pair should fail: {never}");
+        }
     }
 
     #[test]

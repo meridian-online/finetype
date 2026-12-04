@@ -251,8 +251,11 @@ fn pvc_widening_lei_accepts_alphanumeric_lou_prefix() {
 ///   - 171 of them have an all-digit LOU prefix, which is the subset the
 ///     pre-widening pattern `^[0-9]{4}[A-Z0-9]{14}[0-9]{2}$` could match;
 ///   - 200 validate against the widened pattern;
-///   - 2 named values fail their own ISO 7064 check digits, which is what
+///   - 4 named values fail their own ISO 7064 check digits, which is what
 ///     keeps pattern (shape) and checksum (substance) distinguishable here.
+///     Two leave the wrong remainder; the other two leave a remainder of 1 but
+///     carry the check pairs 00 and 01, which 98 - r never produces. All four
+///     are annulled records from the same issuer.
 #[test]
 fn pvc_widening_lei_validates_the_committed_registry_slice() {
     let path = workspace_root().join("eval/datasets/gold_external/gleif_entities.csv");
@@ -308,7 +311,12 @@ fn pvc_widening_lei_validates_the_committed_registry_slice() {
     let checksum_failures: Vec<&str> = leis.iter().copied().filter(|v| !lei_checksum(v)).collect();
     assert_eq!(
         checksum_failures,
-        ["0292001629A3Q7XJ0D13", "0292001684F9TE5J9417"],
+        [
+            "0292001629A3Q7XJ0D13",
+            "0292001684F9TE5J9417",
+            "0292002003B5D1F3B500",
+            "0292002147B1QH1B8701",
+        ],
         "the pattern is shape and the checksum is substance: these rows of {} match the \
          widened pattern and still fail ISO 7064",
         path.display()

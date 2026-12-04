@@ -106,7 +106,9 @@ finance.banking.iban:
   notes: >
     New in v0.5.1. IBAN check digit algorithm (ISO 7064 Mod 97-10):
     move first 4 characters to end, convert letters to numbers (A=10..Z=35),
-    compute mod 97 — result must equal 1. Country-specific BBAN lengths and
+    compute mod 97 — result must equal 1. The check digits are issued as
+    98 - remainder, so they always fall in 02 to 98; 00, 01 and 99 are rejected
+    even when the remainder is 1. Country-specific BBAN lengths and
     formats exist but the regex validates the general structure.
 
 # ═════════════════════════════════════════════════════════════════════
@@ -623,7 +625,8 @@ finance.securities.lei:
   notes: >
     New in v2. LEI was introduced after the 2008 financial crisis for entity
     identification in financial transactions. Check digits use ISO 7064 Mod 97-10:
-    convert letters to numbers (A=10..Z=35), compute mod 97, check digits = 98 - remainder.
+    convert letters to numbers (A=10..Z=35), compute mod 97, check digits = 98 - remainder,
+    so they always fall in 02 to 98; 00, 01 and 99 are rejected.
 
 finance.securities.ticker:
   title: "Stock Ticker"
