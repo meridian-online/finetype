@@ -179,7 +179,7 @@ enum Commands {
         #[arg(short, long)]
         category: Option<String>,
 
-        /// Output format (plain, json, csv, json-schema)
+        /// Output format (plain, json, csv, json-schema, ossie)
         #[arg(short, long, default_value = "plain")]
         output: OutputFormat,
 
@@ -491,6 +491,9 @@ enum OutputFormat {
     /// wrapping a Table Schema whose `type`/`format` come from the authoritative
     /// taxonomy map. `profile` only; the interoperable family-standard envelope.
     Datapackage,
+    /// Apache Ossie ontology: each type as an Ossie `ValueType` concept.
+    /// `taxonomy` only.
+    Ossie,
 }
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]

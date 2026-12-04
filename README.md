@@ -87,6 +87,9 @@ finetype taxonomy --domain datetime
 # Export JSON Schema for a type (supports glob patterns)
 finetype taxonomy "datetime.date.*" -o json-schema
 
+# Export the taxonomy as an Apache Ossie ontology: one ValueType per type
+finetype taxonomy -o ossie > finetype.ontology.yaml
+
 # Validate a CSV against a JSON Schema — writes a DuckDB .db file with
 # the user's typed table (valid rows, per-column transforms applied via
 # TRY-wrapped projection) + `finetype_reject_errors` sidecar (engine

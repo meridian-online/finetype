@@ -98,7 +98,7 @@ Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly w
 
 | Crate | Role | Key Dependencies |
 |-------|------|------------------|
-| `finetype-core` | Taxonomy parsing, tokenizer, synthetic data generation, validation, JSON Schema and Data Package emitters | `serde_yaml`, `fake`, `chrono`, `uuid`, `jsonschema`, `sha2` |
+| `finetype-core` | Taxonomy parsing, tokenizer, synthetic data generation, validation, JSON Schema, Data Package and Ossie ontology emitters | `serde_yaml`, `fake`, `chrono`, `uuid`, `jsonschema`, `sha2` |
 | `finetype-model` | Flat CharCNN + Sense→Sharpen inference, feature extraction, column-mode disambiguation, Model2Vec | `candle-core`, `candle-nn` |
 | `finetype-cli` | Binary: CLI commands (infer, profile, validate, check, generate, taxonomy, train) | `clap`, `csv` |
 | `finetype-duckdb` | DuckDB extension: 5 scalar functions + 2 aggregates + 2 table macros with embedded model | `duckdb`, `libduckdb-sys` |
@@ -217,6 +217,24 @@ The fields are `number` (a d3-format specifier for the stored number), `time` (a
 9. `x-finetype-display` goes in datapackage output so any datapackage reader can format a column without the taxonomy, and stays out of JSON Schema, which describes validity.
 10. FineType publishes no displays file. The caller already generates `transforms.json` from the YAML, and a second FineType-maintained artefact would be one more thing to keep in step with the definitions.
 11. The time-specifier round-trip test (format a definition's sample with its specifier, parse it back with the definition's own format) exempts the four literal-`Z` labels, since `%Z` prints an offset, never the letter. The test carries no d3-time-format implementation: it translates each specifier to chrono's dialect (`%L` to `%3f`, `%f` to `%6f`, `%Z` to an offset), formats with chrono, and parses back with the definition's own format, assuming the other directives coincide.
+
+### The taxonomy as an Apache Ossie ontology
+
+`finetype taxonomy -o ossie` writes the taxonomy (or the filtered part of it) as one Apache Ossie ontology document. finetype describes each source as a Data Package; dovetail describes how sources fit together as an Ossie semantic model. Ossie's ontology specification has a concept kind, `ValueType` ("a datatype with additional semantics"), that is what a FineType type is, so an Ossie field can point at its FineType type through a standard ontology mapping rather than a vendor extension.
+
+Each type becomes one concept:
+
+| Ossie field | From | Why |
+|---|---|---|
+| `concept` | The label in PascalCase (`identity.person.email` → `IdentityPersonEmail`) | Ossie expressions follow relationships with a dot, so a dotted name would read as a path. |
+| `type` | Always `ValueType` | A FineType type narrows a built-in data type; none is an entity. |
+| `extends` | The built-in for `broad_type`: BIGINT/SMALLINT → `Integer`, DOUBLE → `Float`, DECIMAL → `Decimal`, DATE → `Date`, TIMESTAMP/TIMESTAMPTZ → `DateTime`, BOOLEAN → `Boolean`, anything else → `String` | Ossie has no built-in for TIME, INTERVAL, UUID, JSON or POINT, and the value is text in the source. |
+| `iri` | `finetype:<label>`, prefix `https://meridian.online/schemas/` | The same identifier as the `$id` of the type's JSON Schema (`-o json-schema`). |
+| `description` | Title, then description | |
+| `requires` | Left out | Ossie writes constraints as ANSI SQL. FineType's rules are JSON Schema patterns, enums, check digits and code lists, and a partial translation would state a constraint FineType does not enforce. |
+| `annotations` | `finetype:label`, `finetype:broad_type`, `finetype:designation`, `finetype:validation` (the rule as the taxonomy states it, numeric `minimum`/`maximum` included), `finetype:validation_by_locale`, `finetype:checksum`, `finetype:membership`, `finetype:transform` | What Ossie has no field for. The checksum and membership names say that a value must also pass a check digit or a code list the pattern alone does not express. |
+
+`taxonomy -o ossie` with a filter that matches no type is an error, since Ossie requires at least one concept. The document's root carries `version: 0.3.0.dev0` (the schema pins it), `prefixes`, and `annotations.finetype:version`. Output is JSON, which Ossie tools that read YAML read as written. Ossie is a draft: when it publishes a new version, re-vendor `vendor/ossie/ontology.json`, re-check this mapping and bump `OSSIE_ONTOLOGY_VERSION`.
 
 ## Decision Register
 
@@ -348,6 +366,7 @@ The CLI uses `FINETYPE_MODEL` env var (default: `models/default`); the eval scri
 | Table validator (core engine) | `crates/finetype-core/src/table_validator.rs` |
 | CLI entry point | `crates/finetype-cli/src/main.rs` |
 | JSON Schema + Data Package emitters | `crates/finetype-core/src/json_schema.rs`, `crates/finetype-core/src/datapackage.rs` |
+| Apache Ossie ontology emitter (`taxonomy -o ossie`) | `crates/finetype-core/src/ossie.rs` |
 | DuckDB extension | `crates/finetype-duckdb/src/` |
 | Training crate | `crates/finetype-train/src/` |
 | Training TUI + renderer trait | `crates/finetype-train/src/tui.rs` |

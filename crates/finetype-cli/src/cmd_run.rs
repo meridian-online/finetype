@@ -263,7 +263,8 @@ pub(crate) fn cmd_infer(
             | OutputFormat::Markdown
             | OutputFormat::Arrow
             | OutputFormat::JsonSchema
-            | OutputFormat::Datapackage => {
+            | OutputFormat::Datapackage
+            | OutputFormat::Ossie => {
                 println!("{}", result.label);
                 if show_confidence {
                     println!(
