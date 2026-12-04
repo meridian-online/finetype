@@ -1159,3 +1159,122 @@ fn amount_lakh_transform_and_parts_read_a_space_after_the_sign() {
     assert_eq!(run("symbol", "\u{20b9} 5,00,000"), "\u{20b9}");
     assert_eq!(run("numeric_value", "\u{20b9} 5,00,000"), "500000.00");
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn a_transform_that_returns_a_number_declares_a_number_type() {
+    // Runs each label's published transform on its first sample through the
+    // external `duckdb` CLI and reads the result's type. A label whose
+    // transform yields a number must declare a numeric broad_type: a VARCHAR
+    // label is passed through uncast by the projection, so a caller following
+    // it would leave a '($1,234.50)' or '+4.5%' column as text.
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let mut selects = Vec::new();
+    for label in tax.labels() {
+        let def = tax.get(label).expect("listed label has a definition");
+        let (Some(transform), Some(sample)) = (def.transform.as_ref(), def.samples.first()) else {
+            continue;
+        };
+        let Some(sample) = sample
+            .as_str()
+            .map(str::to_string)
+            .or_else(|| sample.as_i64().map(|n| n.to_string()))
+            .or_else(|| sample.as_f64().map(|n| n.to_string()))
+        else {
+            continue;
+        };
+        let expr = transform.replace("{col}", &format!("'{}'", sample.replace('\'', "''")));
+        selects.push(format!("SELECT '{label}', typeof({expr})"));
+    }
+    let sql = selects.join(" UNION ALL ");
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(
+        out.status.success(),
+        "duckdb failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    const NUMERIC: &[&str] = &[
+        "TINYINT",
+        "SMALLINT",
+        "INTEGER",
+        "BIGINT",
+        "HUGEINT",
+        "UTINYINT",
+        "USMALLINT",
+        "UINTEGER",
+        "UBIGINT",
+        "UHUGEINT",
+        "DECIMAL",
+        "FLOAT",
+        "DOUBLE",
+    ];
+    let is_numeric = |t: &str| NUMERIC.contains(&t.split('(').next().unwrap_or(t).trim());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let mut numeric_labels = Vec::new();
+    let mut wrong = Vec::new();
+    for line in stdout.lines() {
+        let Some((label, result_type)) = line.split_once('|') else {
+            continue;
+        };
+        if !is_numeric(result_type) {
+            continue;
+        }
+        numeric_labels.push(label.to_string());
+        let declared = tax
+            .ddl_info(label)
+            .map(|i| i.duckdb_type.clone())
+            .unwrap_or_default();
+        if !is_numeric(&declared) {
+            wrong.push(format!(
+                "{label}: transform gives {result_type}, declares {declared}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+
+    // The labels this guards are among those checked, and none passes through uncast.
+    for label in [
+        "finance.currency.amount_accounting",
+        "finance.currency.amount_nodecimal",
+        "finance.rate.basis_points",
+        "finance.rate.yield",
+    ] {
+        assert!(
+            numeric_labels.iter().any(|l| l == label),
+            "{label} not checked"
+        );
+        let ext = ext_with_label("v", Some(label));
+        let proj = build_transform_projection(&["v".to_string()], &ext, &tax, true);
+        assert_ne!(proj, "\"v\"", "{label} passes through uncast");
+    }
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn amount_nodecimal_holds_amounts_past_two_billion() {
+    // Yen and won amounts pass 2^31 routinely; the cast must not overflow.
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let transform = tax
+        .ddl_info("finance.currency.amount_nodecimal")
+        .expect("amount_nodecimal is a known label")
+        .transform
+        .clone()
+        .expect("amount_nodecimal has a transform");
+    let sql = format!("SELECT {}", transform.replace("{col}", "'₩12,500,000,000'"));
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(
+        out.status.success(),
+        "duckdb failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "12500000000");
+}

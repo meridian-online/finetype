@@ -846,7 +846,7 @@ finance.currency.amount_accounting:
     SAP, Smartsheet, and Dataiku exports. Comma thousands, period decimal.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -883,7 +883,7 @@ finance.currency.amount_comma_suffix:
     CLDR default for Germany, France, Spain, Italy, Netherlands.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -920,7 +920,7 @@ finance.currency.amount_space:
     Czech formatting convention. Watch for NBSP (U+00A0).
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -958,7 +958,7 @@ finance.currency.amount_lakh:
     Period decimal separator.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1000,7 +1000,7 @@ finance.currency.amount_apostrophe:
     and right single quotation mark (U+2019).
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1037,18 +1037,18 @@ finance.currency.amount_nodecimal:
     grouping with symbol prefix or suffix. broad_type is INTEGER.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: BIGINT
   frictionless:
     type: string
   display:
     number: ",d"
     money: true
   format_string: null
-  transform: "CAST(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[¥₩\\p{Sc}]', '', 'g'), ',', '', 'g') AS INTEGER)"
+  transform: "CAST(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[¥₩\\p{Sc}]', '', 'g'), ',', '', 'g') AS BIGINT)"
   transform_ext: null
   decompose:
     symbol: "REGEXP_EXTRACT({col}, '([¥₩\\p{Sc}])', 1)"
-    numeric_value: "CAST(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[¥₩\\p{Sc}]', '', 'g'), ',', '', 'g') AS INTEGER)"
+    numeric_value: "CAST(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[¥₩\\p{Sc}]', '', 'g'), ',', '', 'g') AS BIGINT)"
   validation:
     type: string
     pattern: "^[¥₩\\p{Sc}]?-?[0-9]{1,3}(,[0-9]{3})*[¥₩\\p{Sc}]?$"
@@ -1073,7 +1073,7 @@ finance.currency.amount_code_prefix:
     financial data. Separator conventions vary by currency.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1108,7 +1108,7 @@ finance.currency.amount_crypto:
     portfolio tracking data.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1148,7 +1148,7 @@ finance.currency.amount_multisym:
     symbol. Separator conventions follow local standard.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1188,7 +1188,7 @@ finance.currency.amount_neg_trailing:
     formats. The negative indicator follows the amount.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DECIMAL
   frictionless:
     type: string
   display:
@@ -1232,7 +1232,7 @@ finance.rate.basis_points:
     and central bank feeds.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DOUBLE
   frictionless:
     type: string
   display:
@@ -1268,7 +1268,7 @@ finance.rate.yield:
     Distinct from percentage by requiring explicit +/- sign prefix.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: VARCHAR
+  broad_type: DOUBLE
   frictionless:
     type: string
   display:

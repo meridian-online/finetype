@@ -133,16 +133,6 @@ pub enum DisplayKind {
 pub const KIND_OVERRIDES: &[(&str, DisplayKind)] =
     &[("technology.identifier.snowflake_id", DisplayKind::Time)];
 
-fn numeric_transform_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(
-            r"(?i)AS\s+(DECIMAL|DOUBLE|INTEGER|BIGINT|SMALLINT)(\(\s*\d+\s*,\s*\d+\s*\))?\s*\)\s*(/\s*\d+)?$",
-        )
-        .expect("numeric transform regex")
-    })
-}
-
 fn fraction_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -161,12 +151,6 @@ pub fn display_kind_for(key: &str, def: &Definition) -> Option<DisplayKind> {
             Some(DisplayKind::Number)
         }
         "DATE" | "TIME" | "TIMESTAMP" | "TIMESTAMPTZ" => Some(DisplayKind::Time),
-        "VARCHAR" => {
-            let t = def.transform.as_deref()?.trim();
-            numeric_transform_re()
-                .is_match(t)
-                .then_some(DisplayKind::Number)
-        }
         _ => None,
     }
 }
@@ -324,19 +308,10 @@ mod tests {
     }
 
     #[test]
-    fn kind_from_varchar_transform() {
-        assert_eq!(
-            kind(
-                "VARCHAR",
-                Some("CAST(REGEXP_REPLACE({col}, '%$', '') AS DECIMAL(10,4)) / 100")
-            ),
-            Some(DisplayKind::Number)
-        );
-        assert_eq!(
-            kind("VARCHAR", Some("CAST({col} AS INTEGER)")),
-            Some(DisplayKind::Number)
-        );
-        assert_eq!(kind("VARCHAR", Some("CAST({col} AS VARCHAR)")), None);
+    fn varchar_takes_no_display_kind() {
+        // A transform that returns a number declares that numeric broad_type;
+        // VARCHAR means the value stays text, whatever the transform.
+        assert_eq!(kind("VARCHAR", Some("CAST({col} AS INTEGER)")), None);
         assert_eq!(kind("VARCHAR", None), None);
     }
 

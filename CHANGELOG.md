@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Twelve currency and rate types now declare the number type their cast returns, so `validate` casts them.** `finance.currency.amount_accounting`, `_apostrophe`, `_code_prefix`, `_comma_suffix`, `_crypto`, `_lakh`, `_multisym`, `_neg_trailing` and `_space` are `DECIMAL`, `finance.currency.amount_nodecimal` is `BIGINT`, and `finance.rate.basis_points` and `finance.rate.yield` are `DOUBLE`. Each was typed `VARCHAR` although its transform returns a number, so `validate` and any caller following its projection left a `($1,234.50)` amount or a `+4.5%` yield as text. `amount_nodecimal` now casts to `BIGINT` rather than `INTEGER`, since yen and won amounts pass two billion. The rates are `DOUBLE` because DuckDB returns `DOUBLE` when a `DECIMAL` is divided by a constant, as `representation.numeric.percentage` is.
 - **The DuckDB extension's functions are named `finetype_*`. Each `ft_*` name is a deprecated alias that 0.6.70 removes.** The `ft_` names were the surface from 0.6.23 to 0.6.68. Each one is still registered beside its new name, with the same implementation, kinds, overloads and return type, so a query written against the DuckDB 1.x line runs unchanged for this release. Each is a rename:
 
   | Deprecated name (removed in 0.6.70) | New name | Kind |
