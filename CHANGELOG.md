@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - **An Indian lakh amount takes one currency sign, `₹` or `Rs.`, not both.** The `finance.currency.amount_lakh` pattern accepted `₹Rs. 5,00,000` and `₹ Rs. 5,00,000`, but its transform strips only one sign, so the cast to DECIMAL failed on values the type had validated. Such values now fail validation instead.
+- **Czech and Polish abbreviated-month dates validate as `datetime.date.abbreviated_month`.** The type lists both locales, but its month letters stopped at Latin-1, so a date whose abbreviation uses a letter outside it (`4 paź 2023`, `15 čvn 2024`, `4 říj 2023`) failed the rule and was not counted for the type. The month letters now run to the end of Latin Extended-A (U+0100 to U+017F), which stays inside the Basic Multilingual Plane, so the pattern still compiles in ECMA-262 without the `u` flag. Like the other non-English abbreviations, these dates validate but stay text: the transform's `%b` reads English month names.
 
 ## [0.6.68] - 2026-11-18
 
