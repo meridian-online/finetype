@@ -198,7 +198,9 @@ fn xml_root_name(value: &str) -> Option<&str> {
 /// dict, a CSS block); the type is a ceded leaf, so without this such a column
 /// could be relabelled json and then cast to NULL.
 fn is_json_discrimination_shape(value: &str) -> bool {
-    let value = value.trim();
+    // RFC 8259 whitespace only: `str::trim` would also strip NBSP and U+2028,
+    // which no JSON parser accepts around a value.
+    let value = value.trim_matches([' ', '\t', '\n', '\r']);
     if !(value.starts_with('{') && value.ends_with('}')) {
         return false;
     }
@@ -525,15 +527,27 @@ fn is_ticker_discrimination_shape(value: &str) -> bool {
 }
 
 /// `query_string`: only `name=value` pairs joined by `&`, every name non-empty
-/// and every sequence present, the shape the type was first defined by. Every
+/// and every sequence present (the shape the type was first defined by), with
+/// no character a query percent-encodes (below). Every
 /// such value also passes the published rule, which additionally takes bare
 /// names and empty sequences; those conform but are not counted for
 /// discrimination.
+///
+/// A value holding, raw, a character of the URL Standard's query percent-encode
+/// set is refused: C0 controls, DEL, space, `"`, `#`, `<` and `>`. A URL's query
+/// never carries them unencoded, and they are what code, markup, LaTeX and log
+/// lines bring, which otherwise pass as long as they hold an `=` and no `&`.
+/// A decoded query with a raw space (`q=red shoes&page=2`) is refused too: it
+/// is no longer the query a URL carries. Non-ASCII stays counted (the set covers
+/// it too), since an IRI (RFC 3987) carries it unencoded in a query (`q=café`).
 fn is_query_string_discrimination_shape(value: &str) -> bool {
-    value.split('&').all(|seq| {
-        seq.split_once('=')
-            .is_some_and(|(name, _)| !name.is_empty())
-    })
+    !value
+        .bytes()
+        .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'"' | b'#' | b'<' | b'>'))
+        && value.split('&').all(|seq| {
+            seq.split_once('=')
+                .is_some_and(|(name, _)| !name.is_empty())
+        })
 }
 
 /// The published `plus_code` rule, copied because the library cannot read

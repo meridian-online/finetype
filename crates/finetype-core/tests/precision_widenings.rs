@@ -251,8 +251,11 @@ fn pvc_widening_lei_accepts_alphanumeric_lou_prefix() {
 ///   - 171 of them have an all-digit LOU prefix, which is the subset the
 ///     pre-widening pattern `^[0-9]{4}[A-Z0-9]{14}[0-9]{2}$` could match;
 ///   - 200 validate against the widened pattern;
-///   - 2 named values fail their own ISO 7064 check digits, which is what
+///   - 4 named values fail their own ISO 7064 check digits, which is what
 ///     keeps pattern (shape) and checksum (substance) distinguishable here.
+///     Two leave the wrong remainder; the other two leave a remainder of 1 but
+///     carry the check pairs 00 and 01, which 98 - r never produces. All four
+///     are annulled records from the same issuer.
 #[test]
 fn pvc_widening_lei_validates_the_committed_registry_slice() {
     let path = workspace_root().join("eval/datasets/gold_external/gleif_entities.csv");
@@ -308,7 +311,12 @@ fn pvc_widening_lei_validates_the_committed_registry_slice() {
     let checksum_failures: Vec<&str> = leis.iter().copied().filter(|v| !lei_checksum(v)).collect();
     assert_eq!(
         checksum_failures,
-        ["0292001629A3Q7XJ0D13", "0292001684F9TE5J9417"],
+        [
+            "0292001629A3Q7XJ0D13",
+            "0292001684F9TE5J9417",
+            "0292002003B5D1F3B500",
+            "0292002147B1QH1B8701",
+        ],
         "the pattern is shape and the checksum is substance: these rows of {} match the \
          widened pattern and still fail ISO 7064",
         path.display()
@@ -881,7 +889,27 @@ fn json_accepts_source_forms() {
 
 #[test]
 fn json_rejects_undefined_forms() {
-    assert_pattern_boundary(JSON_LABEL, &[], &["[1, 2]", "{\"a\": 1", "a {}"]);
+    assert_pattern_boundary(
+        JSON_LABEL,
+        &[],
+        &[
+            "[1, 2]",
+            "{\"a\": 1",
+            "a {}",
+            "\u{a0}{\"a\": 1}\u{a0}",
+            "{\"a\": 1}\u{2028}",
+        ],
+    );
+}
+
+/// Only RFC 8259 whitespace is trimmed: an object padded with NBSP or U+2028
+/// is not counted, since no JSON parser accepts it.
+#[test]
+fn json_detector_ignores_non_rfc_whitespace_padding() {
+    let detect = finetype_core::discrimination::detector_for(JSON_LABEL).expect("json detector");
+    assert!(detect(" \t{\"a\": 1}\r\n"));
+    assert!(!detect("\u{a0}{\"a\": 1}\u{a0}"));
+    assert!(!detect("{\"a\": 1}\u{2028}"));
 }
 
 /// The detector keeps the single-line `{...}` shape the type had first and
@@ -1069,7 +1097,13 @@ fn query_string_detector_keeps_old_shape() {
     let rule = resolve_label_validator(QUERY_STRING_LABEL, &tax).expect("query_string rule");
     let detector = detector_for(QUERY_STRING_LABEL);
     assert!(detector.is_some());
-    for old_form in ["name=John&age=30", "q=", "my key=1"] {
+    for old_form in [
+        "name=John&age=30",
+        "q=",
+        "my_key=1",
+        "q=caf%C3%A9+au+lait&page=2",
+        "q=café",
+    ] {
         assert!(
             passes_detector_or_rule(detector, &rule, old_form),
             "{old_form:?}"
@@ -1080,6 +1114,37 @@ fn query_string_detector_keeps_old_shape() {
         assert!(
             !passes_detector_or_rule(detector, &rule, new_form),
             "{new_form:?}"
+        );
+    }
+}
+
+/// The URL Standard percent-encodes C0 controls, space, `"`, `#`, `<` and `>`
+/// in a query (its query percent-encode set), so a value holding one raw is not
+/// a query string, whatever the published rule takes. These are the forms that
+/// carried code, markup, LaTeX and log lines into the type.
+#[test]
+fn query_string_detector_refuses_query_percent_encode_set() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(QUERY_STRING_LABEL, &tax).expect("query_string rule");
+    let detector = detector_for(QUERY_STRING_LABEL);
+    for raw in [
+        "my key=1",
+        "q=red shoes&page=2",
+        "q=\"rust\"",
+        "page=2#top",
+        "<xs:enumeration value=\"A\"/>",
+        "<row xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+        "$\\alpha = 0.05$",
+        "a=1\tb=2",
+        "a=1\nb=2",
+        "a=1\u{7f}",
+        "x>=1",
+    ] {
+        assert!(
+            !passes_detector_or_rule(detector, &rule, raw),
+            "{raw:?} is refused"
         );
     }
 }

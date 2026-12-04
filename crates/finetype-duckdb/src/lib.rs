@@ -29,6 +29,9 @@
 //! - `finetype_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
 //! - `finetype_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
 //! - `finetype_version()` — Returns the extension version
+//! - `finetype_package_labels(path)` — table macro: one row per field of a
+//!   Frictionless `datapackage.json`, with its `x-finetype-label` and whether it
+//!   was nominated, so a query can skip `finetype_profile` for accepted columns
 //!
 //! The `finetype_spike` table function is registered only under the non-default
 //! `spike` cargo feature; see the comment on its registration in the entrypoint.
@@ -649,6 +652,113 @@ WITH
   ORDER BY column_name;
 "#;
 
+/// `finetype_package_labels(path) → TABLE{resource, field, label, nominated}` —
+/// the labels a Frictionless `datapackage.json` records, one row per field of
+/// every resource in descriptor order. `label` is the field's
+/// `x-finetype-label` (NULL when it has none); `nominated` is whether it carries
+/// `x-finetype-nominated: true`, the marker `profile --nominations` writes for a
+/// declared label. A query joins it to classify only the columns nobody has
+/// decided yet.
+///
+/// It is a table macro rather than an argument on the `finetype_profile`
+/// aggregate, because an aggregate runs per column: a path argument there would
+/// read the file once per column and still run the classifier on a column whose
+/// answer is already known.
+///
+/// It reads through `read_text`, as `finetype_validate` reads its schema, so
+/// DuckDB's own file access applies: `enable_external_access`,
+/// `allowed_directories`, and remote paths when `httpfs` is loaded. A Rust table
+/// function reading with `std::fs` would bypass all three. `read_text` treats
+/// the path as a glob, so a path that matches no file returns no rows; the macro
+/// makes that an error, since an empty result would read as "nothing accepted"
+/// and send every column back to the classifier. For the same reason a
+/// malformed `x-finetype-label` or `x-finetype-nominated` is an error, not
+/// absent. A resource whose `schema` is a path to a separate file is an error
+/// too: a macro cannot open a second file named inside the first.
+///
+/// The checks run over the whole document before any row is produced, and the
+/// rows are read from the checked document. An `error()` placed in an output
+/// column's own expression would be dropped by DuckDB whenever a query does not
+/// read that column, so `SELECT field ... WHERE nominated` would pass a
+/// malformed label unreported.
+const PACKAGE_LABELS_MACRO: &str = r#"CREATE OR REPLACE MACRO finetype_package_labels(path) AS TABLE
+WITH
+  raw AS (
+    SELECT CASE WHEN n = 0 THEN error('finetype_package_labels: no file matches ' || path)
+                WHEN n > 1 THEN error('finetype_package_labels: ' || path || ' matches '
+                                      || n || ' files; give the path of one datapackage.json')
+                WHEN json_type(j, '$.resources') = 'ARRAY' THEN j
+                ELSE error('finetype_package_labels: ' || path
+                           || ' has no "resources" array, so it is not a Data Package') END AS j
+    FROM (SELECT count(*) AS n, any_value(content)::JSON AS j FROM read_text(path))
+  ),
+  -- Every resource and field of the document, each with what is wrong with it.
+  raw_resources AS (
+    SELECT ri, r, 'resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR) AS place
+    FROM (SELECT ri, json_extract(j, '$.resources[' || ri || ']') AS r
+          FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM raw))
+  ),
+  raw_fields AS (
+    SELECT ri, fi, place, json_extract(r, '$.schema.fields[' || fi || ']') AS f
+    FROM (SELECT ri, r, place,
+                 unnest(range(CASE WHEN json_type(r, '$.schema.fields') = 'ARRAY'
+                                   THEN json_array_length(r, '$.schema.fields')::BIGINT
+                                   ELSE 0 END)) AS fi
+          FROM raw_resources)
+  ),
+  problems AS (
+    SELECT ri, -1 AS fi, place || CASE
+        WHEN coalesce(json_type(r, '$.name'), 'NULL') NOT IN ('NULL', 'VARCHAR')
+          THEN ' has a "name" that is not a string'
+        WHEN json_type(r, '$.schema') = 'VARCHAR'
+          THEN ' gives its schema as a path (' || json_extract_string(r, '$.schema')
+               || '), which is not followed; inline the schema in the package'
+        WHEN coalesce(json_type(r, '$.schema'), 'NULL') NOT IN ('NULL', 'OBJECT')
+          THEN ' has a schema that is not an object'
+        WHEN json_type(r, '$.schema') = 'OBJECT'
+             AND coalesce(json_type(r, '$.schema.fields'), 'NULL') <> 'ARRAY'
+          THEN ' has a schema with no "fields" array'
+      END AS problem
+    FROM raw_resources
+    UNION ALL
+    SELECT ri, fi, place || CASE
+        WHEN coalesce(json_type(f, '$.name'), 'NULL') <> 'VARCHAR'
+          THEN ': field ' || fi || ' has no string "name"'
+        WHEN coalesce(json_type(f, '$."x-finetype-label"'), 'NULL') NOT IN ('NULL', 'VARCHAR')
+          THEN ': field ' || json_extract_string(f, '$.name')
+               || ' has an "x-finetype-label" that is not a string'
+        WHEN coalesce(json_type(f, '$."x-finetype-nominated"'), 'NULL') NOT IN ('NULL', 'BOOLEAN')
+          THEN ': field ' || json_extract_string(f, '$.name')
+               || ' has an "x-finetype-nominated" that is not true or false'
+      END
+    FROM raw_fields
+  ),
+  -- The rows below are read from this document, not from raw, so no query can
+  -- return a row without the whole document having been checked.
+  checked AS (
+    SELECT CASE WHEN p IS NULL THEN j ELSE error('finetype_package_labels: ' || p) END AS j
+    FROM raw,
+         (SELECT (list(problem ORDER BY ri, fi) FILTER (WHERE problem IS NOT NULL))[1] AS p
+          FROM problems)
+  ),
+  resources AS (
+    SELECT ri, json_extract(j, '$.resources[' || ri || ']') AS r
+    FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM checked)
+  ),
+  fields AS (
+    SELECT ri, fi, json_extract_string(r, '$.name') AS resource,
+           json_extract(r, '$.schema.fields[' || fi || ']') AS f
+    FROM (SELECT ri, r, unnest(range(coalesce(json_array_length(r, '$.schema.fields'), 0)::BIGINT)) AS fi
+          FROM resources)
+  )
+SELECT resource,
+       json_extract_string(f, '$.name') AS field,
+       json_extract_string(f, '$."x-finetype-label"') AS label,
+       coalesce(json_extract_string(f, '$."x-finetype-nominated"')::BOOLEAN, false) AS nominated
+FROM fields
+ORDER BY ri, fi;
+"#;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // EXTENSION ENTRYPOINT
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -820,6 +930,10 @@ pub unsafe fn extension_entrypoint(con: duckdb::Connection) -> Result<(), Box<dy
         register_table_macro(&con, &template.replace("@NAME@", name));
         register_table_macro(&con, &template.replace("@NAME@", alias));
     }
+
+    // finetype_package_labels(path) is new after the ft_ surface, so it takes
+    // the finetype_ name only.
+    register_table_macro(&con, PACKAGE_LABELS_MACRO);
 
     Ok(())
 }

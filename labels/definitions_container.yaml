@@ -57,7 +57,7 @@ container.object.json:
   decompose: null
   validation:
     type: string
-    pattern: "^\\s*\\{[\\s\\S]*\\}\\s*$"
+    pattern: "^[ \\t\\n\\r]*\\{[\\s\\S]*\\}[ \\t\\n\\r]*$"
   tier: [JSON, object]
   aliases: [json_object]
   samples:

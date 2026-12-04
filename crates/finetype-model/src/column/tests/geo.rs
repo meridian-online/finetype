@@ -1010,11 +1010,12 @@ fn ac01_bitcoin_address_not_captured_by_address_hint() {
         None,
         "wallet_address must not match the address keyword"
     );
-    // Regression: street_address and full_address still work
+    // Regression: street_address and full_address still work. The taxonomy has
+    // no street_address leaf (it is an alias of full_address).
     assert_eq!(
         header_hint("street_address"),
-        Some("geography.address.street_address"),
-        "street_address should still return street_address"
+        Some("geography.address.full_address"),
+        "street_address should return full_address"
     );
     assert_eq!(
         header_hint("full_address"),
