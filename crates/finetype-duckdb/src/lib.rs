@@ -29,7 +29,7 @@
 //! - `finetype_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
 //! - `finetype_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
 //! - `finetype_version()` — Returns the extension version
-//! - `finetype_package_labels(path)` — table function: one row per field of a
+//! - `finetype_package_labels(path)` — table macro: one row per field of a
 //!   Frictionless `datapackage.json`, with its `x-finetype-label` and whether it
 //!   was nominated, so a query can skip `finetype_profile` for accepted columns
 //!
@@ -53,7 +53,6 @@ include!(concat!(env!("OUT_DIR"), "/embedded_taxonomy.rs"));
 
 mod column_fn;
 mod normalize;
-mod package_labels;
 mod profile_agg;
 #[cfg(feature = "spike")]
 mod spike;
@@ -653,6 +652,84 @@ WITH
   ORDER BY column_name;
 "#;
 
+/// `finetype_package_labels(path) → TABLE{resource, field, label, nominated}` —
+/// the labels a Frictionless `datapackage.json` records, one row per field of
+/// every resource in descriptor order. `label` is the field's
+/// `x-finetype-label` (NULL when it has none); `nominated` is whether it carries
+/// `x-finetype-nominated: true`, the marker `profile --nominations` writes for a
+/// declared label. A query joins it to classify only the columns nobody has
+/// decided yet.
+///
+/// It is a table macro rather than an argument on the `finetype_profile`
+/// aggregate, because an aggregate runs per column: a path argument there would
+/// read the file once per column and still run the classifier on a column whose
+/// answer is already known.
+///
+/// It reads through `read_text`, as `finetype_validate` reads its schema, so
+/// DuckDB's own file access applies: `enable_external_access`,
+/// `allowed_directories`, and remote paths when `httpfs` is loaded. A Rust table
+/// function reading with `std::fs` would bypass all three. `read_text` treats
+/// the path as a glob, so a path that matches no file returns no rows; the macro
+/// makes that an error, since an empty result would read as "nothing accepted"
+/// and send every column back to the classifier. For the same reason a
+/// malformed `x-finetype-label` or `x-finetype-nominated` is an error, not
+/// absent. A resource whose `schema` is a path to a separate file is an error
+/// too: a macro cannot open a second file named inside the first.
+const PACKAGE_LABELS_MACRO: &str = r#"CREATE OR REPLACE MACRO finetype_package_labels(path) AS TABLE
+WITH
+  doc AS (
+    SELECT CASE WHEN n = 0 THEN error('finetype_package_labels: no file matches ' || path)
+                WHEN n > 1 THEN error('finetype_package_labels: ' || path || ' matches '
+                                      || n || ' files; give the path of one datapackage.json')
+                WHEN json_type(j, '$.resources') = 'ARRAY' THEN j
+                ELSE error('finetype_package_labels: ' || path
+                           || ' has no "resources" array, so it is not a Data Package') END AS j
+    FROM (SELECT count(*) AS n, any_value(content)::JSON AS j FROM read_text(path))
+  ),
+  resources AS (
+    SELECT ri, json_extract(j, '$.resources[' || ri || ']') AS r
+    FROM (SELECT j, unnest(range(json_array_length(j, '$.resources')::BIGINT)) AS ri FROM doc)
+  ),
+  schemas AS (
+    SELECT ri, r,
+           CASE coalesce(json_type(r, '$.schema'), 'NULL')
+             WHEN 'NULL' THEN NULL
+             WHEN 'OBJECT' THEN
+               CASE WHEN json_type(r, '$.schema.fields') = 'ARRAY' THEN json_extract(r, '$.schema.fields')
+                    ELSE error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
+                               || ' has a schema with no "fields" array') END
+             WHEN 'VARCHAR' THEN error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
+                               || ' gives its schema as a path (' || json_extract_string(r, '$.schema')
+                               || '), which is not followed; inline the schema in the package')
+             ELSE error('finetype_package_labels: resource ' || coalesce(json_extract_string(r, '$.name'), ri::VARCHAR)
+                        || ' has a schema that is not an object')
+           END AS fields
+    FROM resources
+  ),
+  fields AS (
+    SELECT ri, fi, json_extract_string(r, '$.name') AS resource,
+           json_extract(fields, '$[' || fi || ']') AS f
+    FROM (SELECT ri, r, fields, unnest(range(coalesce(json_array_length(fields), 0)::BIGINT)) AS fi FROM schemas)
+  )
+SELECT
+  resource,
+  CASE WHEN json_type(f, '$.name') = 'VARCHAR' THEN json_extract_string(f, '$.name')
+       ELSE error('finetype_package_labels: resource ' || coalesce(resource, ri::VARCHAR)
+                  || ' has a field with no string "name"') END AS field,
+  CASE coalesce(json_type(f, '$."x-finetype-label"'), 'NULL')
+       WHEN 'NULL' THEN NULL::VARCHAR
+       WHEN 'VARCHAR' THEN json_extract_string(f, '$."x-finetype-label"')
+       ELSE error('finetype_package_labels: field ' || json_extract_string(f, '$.name')
+                  || ' has an "x-finetype-label" that is not a string') END AS label,
+  CASE coalesce(json_type(f, '$."x-finetype-nominated"'), 'NULL')
+       WHEN 'NULL' THEN false
+       WHEN 'BOOLEAN' THEN json_extract_string(f, '$."x-finetype-nominated"')::BOOLEAN
+       ELSE error('finetype_package_labels: field ' || json_extract_string(f, '$.name')
+                  || ' has an "x-finetype-nominated" that is not true or false') END AS nominated
+FROM fields
+ORDER BY ri, fi;
+"#;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // EXTENSION ENTRYPOINT
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -825,11 +902,9 @@ pub unsafe fn extension_entrypoint(con: duckdb::Connection) -> Result<(), Box<dy
         register_table_macro(&con, &template.replace("@NAME@", alias));
     }
 
-    // finetype_package_labels(path) reads a file, not a table, so the BindInfo
-    // catalog wall does not apply and it is a Rust table function. It is new
-    // after the ft_ surface, so it takes the finetype_ name only.
-    con.register_table_function::<package_labels::FineTypePackageLabels>("finetype_package_labels")
-        .map_err(|e| format!("could not register finetype_package_labels: {e}"))?;
+    // finetype_package_labels(path) is new after the ft_ surface, so it takes
+    // the finetype_ name only.
+    register_table_macro(&con, PACKAGE_LABELS_MACRO);
 
     Ok(())
 }

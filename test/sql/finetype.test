@@ -310,7 +310,7 @@ SELECT finetype_validate('192.168.1.1', '{"type":"string"}');
 Binder Error: Function "finetype_validate" is a table function but it was used as a scalar function
 
 # finetype_package_labels reads the labels a datapackage.json records, one row
-# per field in descriptor order. The fixture is a static file, so nothing here
+# per field in descriptor order. The fixtures are static files, so nothing here
 # depends on the model.
 query TTTT
 SELECT resource, field, label, nominated FROM finetype_package_labels('test/data/datapackage.json');
@@ -324,8 +324,15 @@ SELECT field FROM finetype_package_labels('test/data/datapackage.json') WHERE no
 ----
 joined
 
-# A missing file is an error naming the path, not an empty result.
+# A path that matches no file is an error, not an empty result: no rows would
+# read as "nothing accepted" and send every column back to the classifier.
 statement error
 SELECT * FROM finetype_package_labels('test/data/no_such_datapackage.json');
 ----
-no_such_datapackage.json
+no file matches test/data/no_such_datapackage.json
+
+# A file that is not a Data Package is refused.
+statement error
+SELECT * FROM finetype_package_labels('test/data/not_a_datapackage.json');
+----
+has no "resources" array

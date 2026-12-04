@@ -35,6 +35,7 @@ on:
       - 'crates/finetype-model/**'
       - 'labels/**'
       - 'test/sql/**'
+      - 'test/data/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'

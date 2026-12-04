@@ -168,7 +168,7 @@ The extension exposes a `profile → schema → validate` flow that mirrors the 
 | `finetype_validate_text(value, schema)` | one value / column | scalar → STRUCT | per-cell |
 | `finetype_validate(table, schema)` | a table | SQL table macro | `validate` |
 | `finetype_cast` / `finetype_unpack` / `finetype_version` | one value | scalar | utilities |
-| `finetype_package_labels(path)` | a `datapackage.json` | table function | reads back `profile -o datapackage` |
+| `finetype_package_labels(path)` | a `datapackage.json` | SQL table macro | reads back `profile -o datapackage` |
 
 The two table verbs are symmetric — both take a table name: `finetype_profile('t')` and `finetype_validate('t', schema)`. Each is a SQL table macro registered at `LOAD`, so it reaches the catalog via `query_table(name)` past the `BindInfo` wall that blocks Rust table functions on this pin (choice 0064).
 
@@ -314,9 +314,9 @@ WHERE column_name NOT IN (
 GROUP BY column_name;
 ```
 
-It is a table function rather than an argument on the `finetype_profile` aggregate because an aggregate runs once per column: a path argument there would open the file once per column and still run the classifier on a column whose answer is already known.
+It is a table macro rather than an argument on the `finetype_profile` aggregate because an aggregate runs once per column: a path argument there would open the file once per column and still run the classifier on a column whose answer is already known.
 
-The path is read from the local filesystem, relative to the working directory, at bind time; `http://` and `s3://` paths are not supported, because a Rust table function on this DuckDB pin cannot reach DuckDB's virtual filesystems. A resource whose `schema` is a path to a separate Table Schema file is read relative to the package's directory. A file that is not a Data Package (no `resources` array), an `x-finetype-label` that is not a string and an `x-finetype-nominated` that is not `true` or `false` are errors that name the field, not silently read as "not nominated": a malformed nomination read as absent would have the caller infer a column someone already decided.
+It reads the file through `read_text`, as `finetype_validate` reads a schema file, so DuckDB's own file access rules apply: `SET enable_external_access = false` and `allowed_directories` stop it, and an `http://` or `s3://` path works once `httpfs` is loaded. The path must match exactly one file: `read_text` treats a path as a glob and returns nothing for a path that matches no file, and an empty result would read as "nothing accepted" and send every column back to the classifier, so that is an error. A file that is not a Data Package (no `resources` array), a field with no string `name`, an `x-finetype-label` that is not a string and an `x-finetype-nominated` that is not `true` or `false` are errors too, rather than being read as absent. A resource whose `schema` is a path to a separate Table Schema file is an error that asks for the schema inline: the macro cannot open a second file named inside the first. `profile -o datapackage` always writes the schema inline.
 
 ### Nested-column guard (Precision Principle)
 
