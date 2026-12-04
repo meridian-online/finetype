@@ -371,3 +371,15 @@ statement error
 SELECT field FROM finetype_package_labels('test/data/datapackage_schema_path.json');
 ----
 gives its schema as a path (t.schema.json)
+
+# A schema that is not an object, or whose fields are not an array, is an error
+# rather than a resource with no fields.
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_schema_not_object.json');
+----
+has a schema that is not an object
+
+statement error
+SELECT field FROM finetype_package_labels('test/data/datapackage_fields_not_array.json');
+----
+has a schema with no "fields" array
