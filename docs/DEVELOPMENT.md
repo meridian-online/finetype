@@ -304,12 +304,14 @@ INSERT INTO people VALUES
 SELECT field, label FROM finetype_package_labels('datapackage.json') WHERE nominated;
 
 -- Classify only the rest: the WHERE runs before the aggregate, so an
--- accepted column's values never reach the classifier.
+-- accepted column's values never reach the classifier. A package can hold
+-- several tables, so match the resource as well as the field.
 SELECT column_name, finetype_profile(val, column_name) AS p
 FROM (UNPIVOT (SELECT COLUMNS(*)::VARCHAR FROM people)
       ON COLUMNS(*) INTO NAME column_name VALUE val)
 WHERE column_name NOT IN (
-  SELECT field FROM finetype_package_labels('datapackage.json') WHERE nominated
+  SELECT field FROM finetype_package_labels('datapackage.json')
+  WHERE nominated AND resource = 'people'
 )
 GROUP BY column_name;
 ```
