@@ -9,7 +9,7 @@
 //! surface from 0.6.23 to 0.6.68, as a deprecated alias registered with the same
 //! implementation until `ALIASES_REMOVED_IN`; `scripts/check_duckdb_catalog.py`
 //! fails when an `ft_` name has no `finetype_` twin of the same kind, return type
-//! and overloads. The mapping is in `CHANGELOG.md`.
+//! and parameters. The mapping is in `CHANGELOG.md`.
 //!
 //! - `finetype_infer(value)` — Single-value probe → VARCHAR label. Weaker than a column.
 //! - `finetype_profile(col)` / `finetype_profile(col, header)` — aggregate: column-level
@@ -20,12 +20,10 @@
 //!   `confidence`, `duckdb_type`, `samples`, `votes`, and `disambiguation` when a
 //!   rule fired. It shares `finetype_profile`'s state and sampling, so over the same
 //!   rows it explains the verdict `finetype_profile` gives. Both take an
-//!   aggregate-level `ORDER BY` on DuckDB 2.0; on DuckDB 1.5,
-//!   `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)` read out
-//!   of bounds inside DuckDB (see `profile_agg.rs`).
+//!   aggregate-level `ORDER BY`.
 //! - `finetype_validate(tbl, schema)` — table macro: one row per column, with reject counts
 //! - `finetype_validate_text(value, schema)` — Per-cell validation →
-//!   `STRUCT(valid, constraint, message)`
+//!   `STRUCT(valid, constraint, message, grade, note)`
 //! - `finetype_cast(value)` — Normalize a value for safe TRY_CAST (dates → ISO, booleans → true/false)
 //! - `finetype_unpack(json)` — Recursively classify JSON fields, returns annotated JSON
 //! - `finetype_version()` — Returns the extension version
@@ -33,29 +31,66 @@
 //!   Frictionless `datapackage.json`, with its `x-finetype-label` and whether it
 //!   was nominated, so a query can skip `finetype_profile` for accepted columns
 //!
-//! The `finetype_spike` table function is registered only under the non-default
-//! `spike` cargo feature; see the comment on its registration in the entrypoint.
+//! # Registration on DuckDB 2.0
+//!
+//! The extension registers through DuckDB 2.0's v2 C API, the one that lets a
+//! function carry its parameter names, a description, an example and a
+//! category into `duckdb_functions()`. DuckDB ships that API as unstable, so
+//! the artifact's footer is `C_STRUCT_UNSTABLE` with the DuckDB version
+//! [`MIN_DUCKDB_VERSION`], and it loads on exactly that DuckDB release.
+//! "Moving to a new DuckDB release" in `docs/RELEASE.md` lists what a new
+//! release changes.
+//!
+//! The crate carries its own v2 bindings rather than depending on a wrapper:
+//! `finetype-duckdb-sys` vendors that release's two v2 headers, and
+//! `scripts/regenerate_duckdb_v2_bindings.sh` generates the bindings from
+//! them; CI fails if the committed bindings drift from the headers.
+//!
+//! What `duckdb_functions()` shows for each function comes from the [`DOCS`]
+//! table in this file. `scripts/check_duckdb_catalog.py` and
+//! `test/sql/finetype_function_docs.test` hold it to the registered catalog.
+//!
+//! DuckDB calls [`finetype_init_c_api_v2`] at `LOAD`. It fetches the API table
+//! (`finetype_duckdb_sys::init`), takes a factory from the load's context, and
+//! [`register_all`] registers the scalars, the aggregates and the table macros
+//! through the builders in `capi.rs`. A failure at any step is reported through
+//! the load's error slot, and a panic is caught and reported the same way, so
+//! nothing unwinds into DuckDB.
+//!
+//! Three things follow from the v2 API that a reader of the catalog will see:
+//!
+//! - **One signature per aggregate.** The API refuses a second aggregate
+//!   registered under a name it already holds, and it has no function sets.
+//!   `finetype_profile` and `finetype_detail` therefore declare `header` as an
+//!   optional parameter that defaults to NULL, which keeps both call shapes
+//!   and adds `header := 'email'`.
+//! - **The table macros are built in.** Registered through the API they are
+//!   system catalog entries: present on a database opened read-only, and never
+//!   written into the database file. A database that a build before this one
+//!   was loaded into read-write still holds its own stored copies, and DuckDB
+//!   finds a stored macro before the built-in one of the same name.
+//! - **A table macro and an aggregate share the name `finetype_profile`.**
+//!   DuckDB routes by call position: `FROM finetype_profile('t')` binds the
+//!   macro and `finetype_profile(col)` in a projection binds the aggregate.
 
-use duckdb::core::{DataChunkHandle, Inserter, LogicalTypeHandle, LogicalTypeId};
-use duckdb::vscalar::{ScalarFunctionSignature, VScalar};
-use duckdb::vtab::arrow::WritableVector;
-use duckdb::Result;
 use std::error::Error;
-use std::ffi::CString;
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use finetype_core::Taxonomy;
+use finetype_duckdb_sys::duckdb_v2_extension_input;
 use finetype_model::{ColumnClassifier, ColumnConfig, MultiBranchClassifier};
+
+use capi::{guard, Call, Docs, Parameter, Registrar, ScalarFunction, TableMacro};
 
 // Embedded taxonomy YAML definitions (generated by build.rs from labels/).
 include!(concat!(env!("OUT_DIR"), "/embedded_taxonomy.rs"));
 
+mod capi;
 mod column_fn;
 mod normalize;
 mod profile_agg;
-#[cfg(feature = "spike")]
-mod spike;
 mod type_mapping;
 mod unpack;
 mod validate;
@@ -203,156 +238,58 @@ fn get_column_classifier() -> &'static ColumnClassifier {
         cc
     })
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// VARCHAR HELPERS
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Read a VARCHAR value from a DuckDB data chunk at a specific column and row.
-///
-/// Returns None if the value is NULL.
-unsafe fn read_varchar(
-    input: &mut DataChunkHandle,
-    col_idx: usize,
-    row_idx: usize,
-) -> Option<String> {
-    use libduckdb_sys::*;
-
-    let raw_chunk = input.get_ptr();
-    let vector = duckdb_data_chunk_get_vector(raw_chunk, col_idx as idx_t);
-
-    // Check validity (NULL check)
-    let validity = duckdb_vector_get_validity(vector);
-    if !validity.is_null() {
-        let entry = row_idx / 64;
-        let bit = row_idx % 64;
-        let mask = *validity.add(entry);
-        if (mask >> bit) & 1 == 0 {
-            return None;
-        }
-    }
-
-    // Read string data
-    let data = duckdb_vector_get_data(vector) as *const duckdb_string_t;
-    let str_val = *data.add(row_idx);
-
-    let (ptr, len) = if duckdb_string_is_inlined(str_val) {
-        (
-            str_val.value.inlined.inlined.as_ptr() as *const u8,
-            str_val.value.inlined.length as usize,
-        )
-    } else {
-        (
-            str_val.value.pointer.ptr as *const u8,
-            str_val.value.pointer.length as usize,
-        )
-    };
-
-    if ptr.is_null() || len == 0 {
-        return Some(String::new());
-    }
-
-    let bytes = std::slice::from_raw_parts(ptr, len);
-    std::str::from_utf8(bytes).ok().map(|s| s.to_string())
-}
-
 // ═══════════════════════════════════════════════════════════════════════════════
 // SCALAR FUNCTIONS
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// `finetype_version()` — Returns the FineType extension version string.
-struct FineTypeVersion;
-
-impl VScalar for FineTypeVersion {
-    type State = ();
-
-    unsafe fn invoke(
-        _state: &Self::State,
-        input: &mut DataChunkHandle,
-        output: &mut dyn WritableVector,
-    ) -> Result<(), Box<dyn Error>> {
-        let len = input.len();
-        let output_vec = output.flat_vector();
-        let version = CString::new(format!("finetype {}", EXTENSION_VERSION))?;
-        for i in 0..len {
-            output_vec.insert(i, version.clone());
-        }
-        Ok(())
+fn version(call: &mut Call) -> Result<(), String> {
+    let text = format!("finetype {EXTENSION_VERSION}");
+    let rows = call.rows();
+    let mut out = call.result();
+    for row in 0..rows {
+        out.set_varchar(row, &text)?;
     }
-
-    fn signatures() -> Vec<ScalarFunctionSignature> {
-        vec![ScalarFunctionSignature::exact(
-            vec![],
-            LogicalTypeHandle::from(LogicalTypeId::Varchar),
-        )]
-    }
+    Ok(())
 }
 
 /// `finetype_cast(value VARCHAR) → VARCHAR` — Normalize a value for safe casting.
 ///
 /// Classifies the value, then normalizes it to a canonical form suitable for
-/// DuckDB `TRY_CAST()`. Returns NULL if the value doesn't validate for its
-/// detected type.
+/// DuckDB `TRY_CAST()`. Returns NULL for a NULL or empty value, and when the
+/// value doesn't validate for its detected type.
 ///
 /// Examples:
 /// - `finetype_cast('01/15/2024')` → `'2024-01-15'` (US date → ISO)
 /// - `finetype_cast('Yes')` → `'true'` (boolean normalization)
 /// - `finetype_cast('550E8400-...')` → `'550e8400-...'` (UUID lowercase)
-/// - `finetype_cast('1,234')` → `'1234'` (strip formatting)
 /// - `finetype_cast('95.5%')` → `'0.955'` (percentage → fraction)
-struct FineTypeCast;
-
-impl VScalar for FineTypeCast {
-    type State = ();
-
-    unsafe fn invoke(
-        _state: &Self::State,
-        input: &mut DataChunkHandle,
-        output: &mut dyn WritableVector,
-    ) -> Result<(), Box<dyn Error>> {
-        let col_classifier = get_column_classifier();
-        let len = input.len();
-        let mut output_vec = output.flat_vector();
-
-        for i in 0..len {
-            if let Some(text) = read_varchar(input, 0, i) {
-                if text.is_empty() {
-                    output_vec.set_null(i);
-                    continue;
-                }
-                // Classify single value via column classifier (1-element column)
-                match col_classifier.classify_column(std::slice::from_ref(&text)) {
-                    Ok(result) => {
-                        if let Some(normalized) = normalize::normalize(&text, &result.label) {
-                            let cstr = CString::new(normalized)?;
-                            output_vec.insert(i, cstr);
-                        } else {
-                            // Validation failed → NULL
-                            output_vec.set_null(i);
-                        }
-                    }
-                    Err(_) => {
-                        // Classification error → pass through
-                        let cstr = CString::new(text)?;
-                        output_vec.insert(i, cstr);
-                    }
-                }
+fn cast(call: &mut Call) -> Result<(), String> {
+    let classifier = get_column_classifier();
+    let values = call.varchar_arg(0)?;
+    let mut out = call.result();
+    for (row, value) in values.iter().enumerate() {
+        let text = match value {
+            Some(text) if !text.is_empty() => text,
+            _ => {
+                out.set_null(row)?;
+                continue;
             }
-            // NULL input → DuckDB handles NULL propagation
+        };
+        // Classify single value via column classifier (1-element column)
+        match classifier.classify_column(std::slice::from_ref(text)) {
+            // Validation failed → NULL
+            Ok(result) => {
+                out.set_varchar_or_null(row, normalize::normalize(text, &result.label).as_deref())?
+            }
+            // Classification error → pass through
+            Err(_) => out.set_varchar(row, text)?,
         }
-
-        Ok(())
     }
-
-    fn signatures() -> Vec<ScalarFunctionSignature> {
-        vec![ScalarFunctionSignature::exact(
-            vec![LogicalTypeHandle::from(LogicalTypeId::Varchar)],
-            LogicalTypeHandle::from(LogicalTypeId::Varchar),
-        )]
-    }
+    Ok(())
 }
 
-/// `finetype_unpack(json_value VARCHAR) → VARCHAR` — Recursively infer types in JSON.
+/// `finetype_unpack(json VARCHAR) → VARCHAR` — Recursively infer types in JSON.
 ///
 /// Parses a JSON string and classifies each scalar value. Returns annotated JSON
 /// where each value is replaced with an object containing:
@@ -361,54 +298,20 @@ impl VScalar for FineTypeCast {
 /// - `confidence`: classification confidence (0.0 to 1.0)
 /// - `duckdb_type`: recommended DuckDB type
 ///
-/// Returns NULL for non-JSON input.
-struct FineTypeUnpack;
-
-impl VScalar for FineTypeUnpack {
-    type State = ();
-
-    unsafe fn invoke(
-        _state: &Self::State,
-        input: &mut DataChunkHandle,
-        output: &mut dyn WritableVector,
-    ) -> Result<(), Box<dyn Error>> {
-        let col_classifier = get_column_classifier();
-        let len = input.len();
-        let mut output_vec = output.flat_vector();
-
-        for i in 0..len {
-            if let Some(text) = read_varchar(input, 0, i) {
-                if text.is_empty() {
-                    output_vec.set_null(i);
-                    continue;
-                }
-                match unpack::unpack_json_column(&text, col_classifier) {
-                    Some(annotated) => {
-                        let cstr = CString::new(annotated)?;
-                        output_vec.insert(i, cstr);
-                    }
-                    None => {
-                        // Not valid JSON → NULL
-                        output_vec.set_null(i);
-                    }
-                }
-            }
-        }
-
-        Ok(())
+/// Returns NULL for a NULL or empty value, and for input that is not JSON.
+fn unpack(call: &mut Call) -> Result<(), String> {
+    let classifier = get_column_classifier();
+    let values = call.varchar_arg(0)?;
+    let mut out = call.result();
+    for (row, value) in values.iter().enumerate() {
+        let annotated = match value {
+            Some(text) if !text.is_empty() => unpack::unpack_json_column(text, classifier),
+            _ => None,
+        };
+        out.set_varchar_or_null(row, annotated.as_deref())?;
     }
-
-    fn signatures() -> Vec<ScalarFunctionSignature> {
-        vec![ScalarFunctionSignature::exact(
-            vec![LogicalTypeHandle::from(LogicalTypeId::Varchar)],
-            LogicalTypeHandle::from(LogicalTypeId::Varchar),
-        )]
-    }
+    Ok(())
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// THE finetype_ SURFACE (spec 2026-06-03-duckdb-extension-table-verbs)
-// ═══════════════════════════════════════════════════════════════════════════════
 
 /// `finetype_infer(value VARCHAR) → VARCHAR` — single-value semantic type probe.
 ///
@@ -417,49 +320,33 @@ impl VScalar for FineTypeUnpack {
 /// bare UUID, phone, or placeholder email only disambiguates when pooled with
 /// its column siblings. Use `finetype_profile(col)` for an accurate answer;
 /// reach for `finetype_infer` only to probe a single literal.
-struct FineTypeInfer;
-
-impl VScalar for FineTypeInfer {
-    type State = ();
-
-    unsafe fn invoke(
-        _state: &Self::State,
-        input: &mut DataChunkHandle,
-        output: &mut dyn WritableVector,
-    ) -> Result<(), Box<dyn Error>> {
-        let col_classifier = get_column_classifier();
-        let len = input.len();
-        let mut output_vec = output.flat_vector();
-
-        for i in 0..len {
-            match read_varchar(input, 0, i) {
-                Some(text) => {
-                    let trimmed = text.trim();
-                    if trimmed.is_empty() {
-                        output_vec.insert(i, CString::new("unknown")?);
-                        continue;
-                    }
-                    // Single-value column (sample size 1): no sibling context.
-                    let label = match col_classifier.classify_column(&[trimmed.to_string()]) {
-                        Ok(r) => r.label,
-                        Err(_) => "unknown".to_string(),
-                    };
-                    output_vec.insert(i, CString::new(label)?);
-                }
-                None => output_vec.set_null(i),
-            }
+fn infer(call: &mut Call) -> Result<(), String> {
+    let classifier = get_column_classifier();
+    let values = call.varchar_arg(0)?;
+    let mut out = call.result();
+    for (row, value) in values.iter().enumerate() {
+        let Some(text) = value else {
+            out.set_null(row)?;
+            continue;
+        };
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            out.set_varchar(row, "unknown")?;
+            continue;
         }
-
-        Ok(())
+        // Single-value column (sample size 1): no sibling context.
+        let label = match classifier.classify_column(&[trimmed.to_string()]) {
+            Ok(result) => result.label,
+            Err(_) => "unknown".to_string(),
+        };
+        out.set_varchar(row, &label)?;
     }
-
-    fn signatures() -> Vec<ScalarFunctionSignature> {
-        vec![ScalarFunctionSignature::exact(
-            vec![LogicalTypeHandle::from(LogicalTypeId::Varchar)],
-            LogicalTypeHandle::from(LogicalTypeId::Varchar),
-        )]
-    }
+    Ok(())
 }
+
+/// The STRUCT `finetype_validate_text` returns, as SQL type text. The field
+/// order is part of the signature and is the order `validate_text` writes in.
+const VALIDATE_TEXT_RETURNS: &str = r#"STRUCT("valid" BOOLEAN, "constraint" VARCHAR, "message" VARCHAR, "grade" VARCHAR, "note" VARCHAR)"#;
 
 /// `finetype_validate_text(value VARCHAR, schema VARCHAR) → STRUCT{valid, constraint, message, grade, note}`
 ///
@@ -476,72 +363,33 @@ impl VScalar for FineTypeInfer {
 /// skipped (valid), and a NULL / empty / non-object schema means the column
 /// carries no constraint (valid). This is the per-cell engine the `finetype_validate`
 /// table macro calls under the hood.
-struct FineTypeValidateText;
-
-impl VScalar for FineTypeValidateText {
-    type State = ();
-
-    unsafe fn invoke(
-        _state: &Self::State,
-        input: &mut DataChunkHandle,
-        output: &mut dyn WritableVector,
-    ) -> Result<(), Box<dyn Error>> {
-        let len = input.len();
-
-        let struct_vec = output.struct_vector();
-        let mut valid_child = struct_vec.child(0, len);
-        let mut constraint_child = struct_vec.child(1, len);
-        let mut message_child = struct_vec.child(2, len);
-        let mut grade_child = struct_vec.child(3, len);
-        let mut note_child = struct_vec.child(4, len);
-
-        for i in 0..len {
-            let value = read_varchar(input, 0, i);
-            let schema = read_varchar(input, 1, i);
-            let detail = validate::validate_value_detail(value.as_deref(), schema.as_deref());
-
-            valid_child.as_mut_slice::<bool>()[i] = detail.valid;
-            match detail.constraint {
-                Some(c) => constraint_child.insert(i, c.as_str()),
-                None => constraint_child.set_null(i),
-            }
-            match detail.message {
-                Some(m) => message_child.insert(i, m.as_str()),
-                None => message_child.set_null(i),
-            }
-            match detail.grade {
-                Some(g) => grade_child.insert(i, g),
-                None => grade_child.set_null(i),
-            }
-            match detail.note {
-                Some(n) => note_child.insert(i, n.as_str()),
-                None => note_child.set_null(i),
-            }
-        }
-
-        Ok(())
+fn validate_text(call: &mut Call) -> Result<(), String> {
+    let values = call.varchar_arg(0)?;
+    let schemas = call.varchar_arg(1)?;
+    let mut valid = call.struct_child(0)?;
+    let mut constraint = call.struct_child(1)?;
+    let mut message = call.struct_child(2)?;
+    let mut grade = call.struct_child(3)?;
+    let mut note = call.struct_child(4)?;
+    for (row, (value, schema)) in values.iter().zip(&schemas).enumerate() {
+        let detail = validate::validate_value_detail(value.as_deref(), schema.as_deref());
+        valid.set_bool(row, detail.valid)?;
+        constraint.set_varchar_or_null(row, detail.constraint.as_deref())?;
+        message.set_varchar_or_null(row, detail.message.as_deref())?;
+        grade.set_varchar_or_null(row, detail.grade)?;
+        note.set_varchar_or_null(row, detail.note.as_deref())?;
     }
-
-    fn signatures() -> Vec<ScalarFunctionSignature> {
-        let varchar = || LogicalTypeHandle::from(LogicalTypeId::Varchar);
-        let ret = LogicalTypeHandle::struct_type(&[
-            ("valid", LogicalTypeHandle::from(LogicalTypeId::Boolean)),
-            ("constraint", varchar()),
-            ("message", varchar()),
-            ("grade", varchar()),
-            ("note", varchar()),
-        ]);
-        vec![ScalarFunctionSignature::exact(
-            vec![varchar(), varchar()],
-            ret,
-        )]
-    }
+    Ok(())
 }
 
-/// `finetype_validate(table, schema) → TABLE` — registered as a SQL table macro at
-/// LOAD (not a Rust table function: the BindInfo catalog wall stands, choice
-/// 0064). The macro expands into catalog-aware SQL that DuckDB executes with
-/// full table access via `query_table(table)`.
+// ═══════════════════════════════════════════════════════════════════════════════
+// TABLE MACROS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// `finetype_validate(tbl, schema) → TABLE` — the body of a table macro, not a
+/// Rust table function: a table function cannot read another table of the
+/// database it runs in, and a macro expands into SQL that DuckDB executes with
+/// full table access via `query_table(tbl)`.
 ///
 /// It melts every column to VARCHAR with a name-free `COLUMNS(*)::VARCHAR`
 /// UNPIVOT, joins each column to its `$.properties.<col>` subschema, and returns
@@ -556,8 +404,7 @@ impl VScalar for FineTypeValidateText {
 /// STRUCT / LIST / MAP / UNION / ARRAY columns, which are surfaced as an explicit
 /// skip row ("unnest / to_json / extract before validating") instead of being
 /// silently FALSE-rejected on their flattened display text.
-const VALIDATE_MACRO: &str = r#"CREATE OR REPLACE MACRO @NAME@(tbl, schema) AS TABLE
-WITH
+const VALIDATE_BODY: &str = r#"WITH
   resolved(s) AS (
     SELECT CASE WHEN trim(schema) LIKE '{%' THEN schema
                 ELSE (SELECT content FROM read_text(schema)) END
@@ -594,15 +441,15 @@ WITH
   SELECT * FROM scalar_report
   UNION ALL
   SELECT * FROM nested_report
-  ORDER BY column_name;
+  ORDER BY column_name
 "#;
 
 /// `finetype_profile(tbl) → TABLE{column_name, type, confidence, duckdb_type}` — the
 /// table-in form of profile, symmetric with `finetype_validate(tbl, schema)`. Mirrors
 /// the CLI `profile`: one row per column with its semantic type.
 ///
-/// Registered at `LOAD` as a SQL table macro, so it reaches the catalog via
-/// `query_table(tbl)` past the BindInfo wall (choice 0064). It melts every
+/// A table macro, so it reads the table through `query_table(tbl)`, which a
+/// Rust table function cannot. It melts every
 /// column to VARCHAR (`COLUMNS(*)::VARCHAR` + `UNPIVOT`) and groups by column
 /// name, feeding each group's values — plus the column name as the header hint
 /// — to the two-argument `finetype_profile` *aggregate*. DuckDB routes by call
@@ -623,8 +470,7 @@ WITH
 /// flags STRUCT / LIST / MAP / UNION / ARRAY columns, surfaced as an explicit
 /// row instructing the analyst to unnest / to_json / extract first rather than
 /// profiling their flattened display text.
-const PROFILE_MACRO: &str = r#"CREATE OR REPLACE MACRO @NAME@(tbl) AS TABLE
-WITH
+const PROFILE_BODY: &str = r#"WITH
   types AS (
     SELECT col AS column_name, ty AS column_type,
            (ty LIKE 'STRUCT%' OR ty LIKE 'MAP%' OR ty LIKE 'UNION%' OR ty LIKE '%]') AS nested
@@ -649,7 +495,7 @@ WITH
          'nested ' || tp.column_type || ' column — unnest / to_json / extract before profiling',
          NULL::DOUBLE, NULL::VARCHAR
   FROM types tp WHERE tp.nested
-  ORDER BY column_name;
+  ORDER BY column_name
 "#;
 
 /// `finetype_package_labels(path) → TABLE{resource, field, label, nominated}` —
@@ -681,8 +527,7 @@ WITH
 /// column's own expression would be dropped by DuckDB whenever a query does not
 /// read that column, so `SELECT field ... WHERE nominated` would pass a
 /// malformed label unreported.
-const PACKAGE_LABELS_MACRO: &str = r#"CREATE OR REPLACE MACRO finetype_package_labels(path) AS TABLE
-WITH
+const PACKAGE_LABELS_BODY: &str = r#"WITH
   raw AS (
     SELECT CASE WHEN n = 0 THEN error('finetype_package_labels: no file matches ' || path)
                 WHEN n > 1 THEN error('finetype_package_labels: ' || path || ' matches '
@@ -756,94 +601,11 @@ SELECT resource,
        json_extract_string(f, '$."x-finetype-label"') AS label,
        coalesce(json_extract_string(f, '$."x-finetype-nominated"')::BOOLEAN, false) AS nominated
 FROM fields
-ORDER BY ri, fi;
+ORDER BY ri, fi
 "#;
-
 // ═══════════════════════════════════════════════════════════════════════════════
-// EXTENSION ENTRYPOINT
+// WHAT duckdb_functions() SAYS
 // ═══════════════════════════════════════════════════════════════════════════════
-
-/// The stable C API floor this artifact declares, so one build stays loadable
-/// on DuckDB 1.2 through 1.5+ (choice 0063).
-const MIN_DUCKDB_VERSION: &str = "v1.2.0";
-
-/// The load path, expanded by hand.
-///
-/// `duckdb_entrypoint_c_api` would generate this, and did until the aggregate
-/// arrived. It hands the body a wrapper `Connection`, which exposes no raw
-/// `duckdb_connection` — and an aggregate can only be registered through the C
-/// API, which needs one. So the database handle is taken from the extension
-/// access table here, a raw connection is opened alongside the wrapper's, and
-/// both registration routes run against the same database.
-///
-/// The symbol below is what DuckDB looks up, and its name is what makes the
-/// artifact loadable as `finetype.duckdb_extension` regardless of build env.
-///
-/// # Safety
-/// Called by DuckDB at load with a live extension-info handle and access table.
-pub unsafe fn init_extension(
-    info: duckdb::ffi::duckdb_extension_info,
-    access: *const duckdb::ffi::duckdb_extension_access,
-) -> std::result::Result<bool, Box<dyn Error>> {
-    let have_api_struct =
-        duckdb::ffi::duckdb_rs_extension_api_init(info, access, MIN_DUCKDB_VERSION)?;
-    if !have_api_struct {
-        // The API version did not match; DuckDB already knows why.
-        return Ok(false);
-    }
-
-    let get_database = (*access)
-        .get_database
-        .ok_or("get_database function pointer is null in duckdb_extension_access")?;
-    let db_ptr = get_database(info);
-    if db_ptr.is_null() {
-        return Ok(false);
-    }
-    let db: duckdb::ffi::duckdb_database = *db_ptr;
-
-    let connection = duckdb::Connection::open_from_raw(db.cast())?;
-    extension_entrypoint(connection)?;
-
-    // The aggregates go in last, on a raw connection of their own. Registration
-    // is against the database's catalog, so it outlives this connection.
-    let mut raw: duckdb::ffi::duckdb_connection = std::ptr::null_mut();
-    if duckdb::ffi::duckdb_connect(db, &mut raw) != 0 || raw.is_null() {
-        return Err(
-            "could not open a connection to register the finetype_profile and finetype_detail aggregates"
-                .into(),
-        );
-    }
-    let registered = profile_agg::register(raw);
-    duckdb::ffi::duckdb_disconnect(&mut raw);
-    registered?;
-
-    Ok(true)
-}
-
-/// # Safety
-/// The symbol DuckDB calls when loading the extension.
-#[no_mangle]
-pub unsafe extern "C" fn finetype_init_c_api(
-    info: duckdb::ffi::duckdb_extension_info,
-    access: *const duckdb::ffi::duckdb_extension_access,
-) -> bool {
-    match init_extension(info, access) {
-        Ok(loaded) => loaded,
-        Err(error) => {
-            if let Some(set_error) = (*access).set_error {
-                match std::ffi::CString::new(error.to_string()) {
-                    Ok(message) => set_error(info, message.as_ptr()),
-                    Err(_) => set_error(
-                        info,
-                        c"finetype failed to load, and the reason could not be converted to a C string"
-                            .as_ptr(),
-                    ),
-                }
-            }
-            false
-        }
-    }
-}
 
 /// The release that stops registering the deprecated `ft_` aliases. The
 /// `finetype_` names became the surface in the release after 0.6.68, and each
@@ -851,91 +613,281 @@ pub unsafe extern "C" fn finetype_init_c_api(
 /// DuckDB 1.x line keeps running.
 pub const ALIASES_REMOVED_IN: &str = "0.6.70";
 
-/// Register one scalar under its `finetype_` name and its deprecated `ft_` alias.
-fn register_scalar<S: VScalar>(
-    con: &duckdb::Connection,
+/// What `duckdb_functions()` reports for one function besides its signature:
+/// its description, one example and one category.
+pub(crate) struct FunctionDocs {
+    pub name: &'static str,
+    /// `duckdb_functions().function_type`: `scalar`, `aggregate` or
+    /// `table_macro`. Part of the key, because `finetype_profile` is both an
+    /// aggregate and a table macro.
+    pub kind: &'static str,
+    /// The deprecated `ft_` name the function also answers to.
+    pub alias: Option<&'static str>,
+    pub description: &'static str,
+    pub example: &'static str,
+    pub category: &'static str,
+}
+
+/// The one place the catalog's text is written. Registration reads it, and
+/// `scripts/check_duckdb_catalog.py` compares the loaded catalog with it.
+/// Each entry is plain literals, so that script can parse it.
+///
+/// An example follows DuckDB's convention: a bare expression for a scalar or
+/// an aggregate, and a `FROM` clause for a table macro.
+/// `scripts/check_sql_examples.py` runs every one against a `people(email)`
+/// table.
+pub(crate) const DOCS: [FunctionDocs; 10] = [
+    FunctionDocs {
+        name: "finetype_version",
+        kind: "scalar",
+        alias: Some("ft_version"),
+        description: "Returns the extension's name and version, such as 'finetype 0.6.68'.",
+        example: "finetype_version()",
+        category: "metadata",
+    },
+    FunctionDocs {
+        name: "finetype_infer",
+        kind: "scalar",
+        alias: Some("ft_infer"),
+        description: "Returns the semantic type label of one value classified on its own, such as datetime.date.iso; finetype_profile over a column is more accurate, because it pools the column's values.",
+        example: "finetype_infer('2024-01-15')",
+        category: "type_inference",
+    },
+    FunctionDocs {
+        name: "finetype_validate_text",
+        kind: "scalar",
+        alias: Some("ft_validate_text"),
+        description: "Checks one value against a JSON Schema fragment and returns whether it is valid, which constraint failed, the message, and a grade of conforms, noted or fails.",
+        example: r#"finetype_validate_text('abc', '{"type": "string", "pattern": "^[0-9]+$"}')"#,
+        category: "validation",
+    },
+    FunctionDocs {
+        name: "finetype_cast",
+        kind: "scalar",
+        alias: Some("ft_cast"),
+        description: "Returns value rewritten in the form TRY_CAST accepts for its detected type (a date as ISO, a boolean as true or false, a percentage as a fraction), or NULL when it does not validate as that type.",
+        example: "finetype_cast('01/15/2024')",
+        category: "casting",
+    },
+    FunctionDocs {
+        name: "finetype_unpack",
+        kind: "scalar",
+        alias: Some("ft_unpack"),
+        description: "Returns json with every scalar inside it replaced by an object giving its value, semantic type, confidence and recommended DuckDB type, or NULL when json is not valid JSON.",
+        example: r#"finetype_unpack('{"joined": "2024-01-15"}')"#,
+        category: "type_inference",
+    },
+    FunctionDocs {
+        name: "finetype_profile",
+        kind: "aggregate",
+        alias: Some("ft_profile"),
+        description: "Classifies a column from a sample of its values and returns its semantic type, the confidence and the recommended DuckDB type; the optional header is the column's name, used as a hint.",
+        example: "finetype_profile(email)",
+        category: "type_inference",
+    },
+    FunctionDocs {
+        name: "finetype_detail",
+        kind: "aggregate",
+        alias: Some("ft_detail"),
+        description: "Explains the verdict finetype_profile gives over the same rows, as a JSON string with the type, confidence, DuckDB type, sample count, votes, and the disambiguation rule when one fired.",
+        example: "finetype_detail(email)",
+        category: "type_inference",
+    },
+    FunctionDocs {
+        name: "finetype_profile",
+        kind: "table_macro",
+        alias: Some("ft_profile"),
+        description: "Returns one row for each column of the table named by tbl, with its semantic type, confidence and recommended DuckDB type, classified from a sample of 100 rows.",
+        example: "FROM finetype_profile('people')",
+        category: "type_inference",
+    },
+    FunctionDocs {
+        name: "finetype_validate",
+        kind: "table_macro",
+        alias: Some("ft_validate"),
+        description: "Validates each column of the table named by tbl against the JSON Schema in schema, given inline or as a file path, and returns one row per column with its row count, reject count and a sample message.",
+        example: r#"FROM finetype_validate('people', '{"properties": {"email": {"type": "string", "minLength": 3}}}')"#,
+        category: "validation",
+    },
+    FunctionDocs {
+        name: "finetype_package_labels",
+        kind: "table_macro",
+        alias: None,
+        description: "Returns one row for each field of the Frictionless datapackage.json at path, with its x-finetype-label and whether the label was nominated.",
+        example: "FROM finetype_package_labels('datapackage.json')",
+        category: "data_package",
+    },
+];
+
+/// The description an alias carries: its twin's, marked deprecated.
+fn alias_description(entry: &FunctionDocs) -> String {
+    format!(
+        "Deprecated alias of {}, removed in {ALIASES_REMOVED_IN}. {}",
+        entry.name, entry.description
+    )
+}
+
+/// The example an alias carries: its twin's, written with the `ft_` names.
+fn alias_example(entry: &FunctionDocs) -> String {
+    entry.example.replace("finetype_", "ft_")
+}
+
+/// Calls `register` once for each name the `(name, kind)` entry of [`DOCS`] is
+/// registered under: the `finetype_` name with the entry's docs, then the
+/// deprecated `ft_` alias, if it has one, with the alias's.
+pub(crate) fn for_each_name(
     name: &str,
-    alias: &str,
-) -> Result<(), Box<dyn Error>>
-where
-    S::State: Default,
-{
-    for registered in [name, alias] {
-        con.register_scalar_function::<S>(registered)
-            .map_err(|e| format!("could not register {registered}: {e}"))?;
+    kind: &str,
+    mut register: impl FnMut(&str, Docs) -> Result<(), String>,
+) -> Result<(), String> {
+    let entry = DOCS
+        .iter()
+        .find(|entry| entry.name == name && entry.kind == kind)
+        .ok_or_else(|| format!("the {kind} {name} has no entry in DOCS"))?;
+    register(
+        entry.name,
+        Docs {
+            description: entry.description,
+            example: entry.example,
+            category: entry.category,
+        },
+    )?;
+    if let Some(alias) = entry.alias {
+        register(
+            alias,
+            Docs {
+                description: &alias_description(entry),
+                example: &alias_example(entry),
+                category: entry.category,
+            },
+        )?;
     }
     Ok(())
 }
 
-/// Registers one SQL table macro, and skips it when DuckDB refuses the CREATE.
-///
-/// A macro is a catalog entry of the database being opened, so the CREATE fails
-/// wherever that database cannot be written: a read-only open, or a build that
-/// runs this entry point on every database it opens. A panic here would abort
-/// the process, since DuckDB calls the entry point through a function that
-/// cannot unwind. Skipping leaves the scalars and aggregates loaded, and the
-/// macro as the file already holds it: missing, or the definition an earlier
-/// read-write load stored. Nothing is printed: in a build that
-/// loads FineType on every open, a warning would land in every read-only run's
-/// output.
-fn register_table_macro(con: &duckdb::Connection, sql: &str) {
-    let _ = con.execute_batch(sql);
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXTENSION ENTRYPOINT
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// The exact DuckDB release this artifact is built for and declares in its
+/// footer. The v2 C API is unstable, so DuckDB loads the artifact on this
+/// release only.
+pub const MIN_DUCKDB_VERSION: &str = "v2.0.1";
+
+/// The footer's DuckDB version and the API table `init` requests name the same
+/// release, or the build fails.
+const _: () = assert!(
+    bytes_equal(
+        MIN_DUCKDB_VERSION.as_bytes(),
+        finetype_duckdb_sys::API_VERSION.to_bytes()
+    ),
+    "MIN_DUCKDB_VERSION and finetype_duckdb_sys::API_VERSION disagree"
+);
+
+const fn bytes_equal(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
+const VALUE: Parameter = Parameter::required("value", "VARCHAR");
+const JSON: Parameter = Parameter::required("json", "VARCHAR");
+const SCHEMA: Parameter = Parameter::required("schema", "VARCHAR");
+
+/// Registers the whole surface: each function under its `finetype_` name and,
+/// until [`ALIASES_REMOVED_IN`], under its deprecated `ft_` alias.
+fn register_all(registrar: &Registrar) -> Result<(), String> {
+    let scalars: [(&str, &[Parameter], &str, capi::Exec); 5] = [
+        ("finetype_version", &[], "VARCHAR", version),
+        ("finetype_infer", &[VALUE], "VARCHAR", infer),
+        (
+            "finetype_validate_text",
+            &[VALUE, SCHEMA],
+            VALIDATE_TEXT_RETURNS,
+            validate_text,
+        ),
+        ("finetype_cast", &[VALUE], "VARCHAR", cast),
+        ("finetype_unpack", &[JSON], "VARCHAR", unpack),
+    ];
+    for (name, parameters, returns, exec) in scalars {
+        for_each_name(name, "scalar", |name, docs| {
+            ScalarFunction {
+                name,
+                parameters,
+                returns,
+                docs,
+                exec,
+            }
+            .register(registrar)
+        })?;
+    }
+
+    // finetype_profile and finetype_detail. An aggregate cannot take a name a
+    // scalar already holds, which is why finetype_profile is not a scalar over
+    // LIST; a table macro of the same name is fine.
+    profile_agg::register(registrar)?;
+
+    // The table macros. The ft_ alias of each is the same body under the other
+    // name, so it calls the finetype_ scalar and aggregate inside.
+    // finetype_package_labels is new after the ft_ surface, so its DOCS entry
+    // has no alias.
+    let macros: [(&str, &[&str], &str); 3] = [
+        ("finetype_validate", &["tbl", "schema"], VALIDATE_BODY),
+        ("finetype_profile", &["tbl"], PROFILE_BODY),
+        ("finetype_package_labels", &["path"], PACKAGE_LABELS_BODY),
+    ];
+    for (name, parameters, body) in macros {
+        for_each_name(name, "table_macro", |name, docs| {
+            TableMacro {
+                name,
+                parameters,
+                body: body.trim_end(),
+                docs,
+            }
+            .register(registrar)
+        })?;
+    }
+    Ok(())
+}
+
+/// The symbol DuckDB calls when loading the extension. Its name is what makes
+/// the artifact loadable as `finetype.duckdb_extension`.
+///
+/// If `get_api` returns NULL the load has already failed and DuckDB knows why,
+/// so this returns without touching the error slot. Any other failure, or a
+/// panic, is written into the slot, which DuckDB owns.
+///
 /// # Safety
 ///
-/// Called by DuckDB when loading the extension. The Connection is valid for the
-/// lifetime of the extension.
-pub unsafe fn extension_entrypoint(con: duckdb::Connection) -> Result<(), Box<dyn Error>> {
-    // Spike (ac-04) — NOT a production function, and behind the non-default
-    // `spike` cargo feature so no user's catalog carries it. Registers a
-    // trivial table function to preserve the compile-time evidence that (a)
-    // vtab is active under loadable-extension and (b) scalar + table function
-    // coexistence compiles. No production use — the spike ratified
-    // rollback_plan Scenario A (see MADR 0064); the CLI calls
-    // finetype_core::table_validator::validate_table directly and writes
-    // rejects to the output .db via duckdb-rs (spec ac-06 / ac-09).
-    #[cfg(feature = "spike")]
-    con.register_table_function::<spike::FineTypeSpike>("finetype_spike")
-        .expect("Failed to register the spike table function — not production surface");
-
-    // ── the finetype_ surface (spec 2026-06-03-duckdb-extension-table-verbs) ──
-    // finetype_infer is the single-value probe; finetype_validate_text returns a
-    // STRUCT. finetype_profile and finetype_detail are not here: they are
-    // aggregates (finetype_profile also a table macro), and an aggregate cannot
-    // take a name a scalar already holds. Each name is registered twice: under
-    // finetype_, and under the deprecated ft_ alias until ALIASES_REMOVED_IN.
-    register_scalar::<FineTypeVersion>(&con, "finetype_version", "ft_version")?;
-    register_scalar::<FineTypeInfer>(&con, "finetype_infer", "ft_infer")?;
-    register_scalar::<FineTypeValidateText>(&con, "finetype_validate_text", "ft_validate_text")?;
-    register_scalar::<FineTypeCast>(&con, "finetype_cast", "ft_cast")?;
-    register_scalar::<FineTypeUnpack>(&con, "finetype_unpack", "ft_unpack")?;
-
-    // finetype_validate(table, schema) ships as a SQL table macro, not a Rust table
-    // function: the macro expands into catalog-aware SQL DuckDB runs with full
-    // table access (query_table), reaching past the BindInfo catalog wall that
-    // blocks Rust table functions on this pin (choice 0064).
-    //
-    // finetype_profile(tbl) table macro — the table-in form, symmetric with
-    // finetype_validate. Shares the finetype_profile name with the aggregate
-    // registered after this function returns; DuckDB routes by call position
-    // (FROM → macro, projection → aggregate).
-    //
-    // The ft_ alias of each is the same body under the other name, so it calls
-    // the finetype_ scalar and aggregate inside.
-    for (template, name, alias) in [
-        (VALIDATE_MACRO, "finetype_validate", "ft_validate"),
-        (PROFILE_MACRO, "finetype_profile", "ft_profile"),
-    ] {
-        register_table_macro(&con, &template.replace("@NAME@", name));
-        register_table_macro(&con, &template.replace("@NAME@", alias));
+/// Called by DuckDB at load with a live `duckdb_v2_extension_input`.
+#[no_mangle]
+pub unsafe extern "C" fn finetype_init_c_api_v2(input: *mut duckdb_v2_extension_input) {
+    let result = guard(AssertUnwindSafe(|| {
+        // SAFETY: DuckDB passes a live input to the entrypoint.
+        if !unsafe { finetype_duckdb_sys::init(input) } {
+            return Ok(());
+        }
+        // SAFETY: `input` is live, `init` succeeded on it, and the registrar
+        // is dropped at the end of this closure, before the entrypoint returns.
+        let registrar = unsafe { Registrar::from_input(input) }?;
+        register_all(&registrar)
+    }));
+    if let Err(message) = result {
+        // SAFETY: `input` is live and its `err` is the slot DuckDB gave this
+        // load. `report` calls `api()`, which panics if `init` never stored a
+        // table, so it is guarded; then there is nothing left to report with.
+        let _ = std::panic::catch_unwind(AssertUnwindSafe(|| unsafe {
+            capi::report((*input).err, &message)
+        }));
     }
-
-    // finetype_package_labels(path) is new after the ft_ surface, so it takes
-    // the finetype_ name only.
-    register_table_macro(&con, PACKAGE_LABELS_MACRO);
-
-    Ok(())
 }
 
 #[cfg(test)]

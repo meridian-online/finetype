@@ -135,10 +135,12 @@ build-extension:
 	cargo build -p finetype-build-tools --release
 	@# Append DuckDB extension metadata to the cdylib (pure Rust, no Python).
 	@# The cdylib lib name is `finetype` (see crates/finetype-duckdb/Cargo.toml),
-	@# so the artifact is lib finetype.{dylib,so} per platform. Stamp the STABLE
-	@# C API (C_STRUCT) at the v1.2.0 floor so one artifact loads on DuckDB 1.2+
-	@# (choice 0063). For the community-extensions build contract use `make
-	@# configure release` instead, which drives extension-ci-tools.
+	@# so the artifact is lib finetype.{dylib,so} per platform. The extension
+	@# registers through DuckDB's v2 C API, which is unstable, so the stamp is
+	@# C_STRUCT_UNSTABLE at TARGET_DUCKDB_VERSION (set further down) and DuckDB
+	@# loads the artifact on that release only. For the community-extensions
+	@# build contract use `make configure release` instead, which drives
+	@# extension-ci-tools.
 	@libext=$$([ "$$(uname -s)" = "Darwin" ] && echo dylib || echo so); \
 	libpath=target/release/libfinetype.$$libext; \
 	if [ ! -f $$libpath ]; then \
@@ -150,9 +152,9 @@ build-extension:
 			-n finetype \
 			-o $(EXTENSION) \
 			-p $$(echo "SELECT platform FROM pragma_platform();" | duckdb -noheader -csv 2>/dev/null || echo "$$([ "$$(uname -s)" = "Darwin" ] && echo "$$([ "$$(uname -m)" = "arm64" ] && echo osx_arm64 || echo osx_amd64)" || echo linux_amd64)") \
-			--duckdb-version v1.2.0 \
+			--duckdb-version $(TARGET_DUCKDB_VERSION) \
 			--extension-version $$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1) \
-			--abi-type C_STRUCT; \
+			--abi-type C_STRUCT_UNSTABLE; \
 	else \
 		echo "⚠ append-duckdb-metadata not found — copying lib without metadata"; \
 		cp $$libpath $(EXTENSION); \
@@ -447,15 +449,24 @@ taxonomy:
 # the repo root; the targets below satisfy that contract while building the
 # in-tree workspace member `finetype_duckdb` (not the whole workspace).
 #
-# STABLE C API: USE_UNSTABLE_C_API is deliberately left unset → append metadata
-# stamps the stable C_STRUCT ABI at the v1.2.0 floor, so one artifact loads on
-# DuckDB 1.2 through 1.5+ (choice 0063 pin-strategy addendum). This is the fix
-# for the community-channel 404 — the standalone repo used the *unstable* C API,
-# which version-locked each artifact to one exact DuckDB release.
+# UNSTABLE C API: the extension registers through DuckDB 2.0's v2 C API, the one
+# that lets a function carry parameter names and docs into duckdb_functions().
+# DuckDB ships it as unstable, so USE_UNSTABLE_C_API is 1: base.Makefile passes
+# `--abi-type C_STRUCT_UNSTABLE` to its metadata script, the trailer names the
+# exact TARGET_DUCKDB_VERSION below, and DuckDB loads the artifact on that
+# release only. Both are set with `:=` before the include, and the reusable
+# workflow passes its settings through the environment, which a makefile
+# assignment overrides, so the registry's build gets the same values.
 #
-# Local quick build (no Python): use `make build-release` above instead.
+# TARGET_DUCKDB_VERSION mirrors MIN_DUCKDB_VERSION in
+# crates/finetype-duckdb/src/lib.rs and the tag in
+# crates/finetype-duckdb-sys/vendor/SOURCE.txt. "Moving to a new DuckDB
+# release" in docs/RELEASE.md lists every place that changes together.
+#
+# Local quick build (no Python): use `make build-extension` above instead.
 EXTENSION_NAME        := finetype
-TARGET_DUCKDB_VERSION := v1.2.0
+TARGET_DUCKDB_VERSION := v2.0.1
+USE_UNSTABLE_C_API    := 1
 
 include extension-ci-tools/makefiles/c_api_extensions/base.Makefile
 
@@ -504,14 +515,12 @@ extension_version_is_regenerated:
 configure/extension_version.txt: extension_version_is_regenerated
 
 build_extension_library_release: check_configure
-	DUCKDB_EXTENSION_NAME=$(EXTENSION_NAME) DUCKDB_EXTENSION_MIN_DUCKDB_VERSION=$(TARGET_DUCKDB_VERSION) \
-		cargo build -p finetype_duckdb --release $(DUCKDB_CARGO_TARGET)
+	cargo build -p finetype_duckdb --release $(DUCKDB_CARGO_TARGET)
 	mkdir -p $(EXTENSION_BUILD_PATH)/release/extension/$(EXTENSION_NAME)
 	cp $(DUCKDB_CARGO_OUT)/release/$(EXTENSION_LIB_FILENAME) $(EXTENSION_BUILD_PATH)/release/$(EXTENSION_LIB_FILENAME)
 
 build_extension_library_debug: check_configure
-	DUCKDB_EXTENSION_NAME=$(EXTENSION_NAME) DUCKDB_EXTENSION_MIN_DUCKDB_VERSION=$(TARGET_DUCKDB_VERSION) \
-		cargo build -p finetype_duckdb $(DUCKDB_CARGO_TARGET)
+	cargo build -p finetype_duckdb $(DUCKDB_CARGO_TARGET)
 	mkdir -p $(EXTENSION_BUILD_PATH)/debug/extension/$(EXTENSION_NAME)
 	cp $(DUCKDB_CARGO_OUT)/debug/$(EXTENSION_LIB_FILENAME) $(EXTENSION_BUILD_PATH)/debug/$(EXTENSION_LIB_FILENAME)
 
