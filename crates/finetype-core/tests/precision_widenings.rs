@@ -39,8 +39,9 @@
 //!   5. `representation.numeric.decimal_number` — a second alternation takes a
 //!      point decimal whose whole part is grouped by commas in threes
 //!      (`1,234.56`), the commonest number form in English-language exports.
-//!      The groups are fixed at three digits, so a comma decimal (`3,14`) or a
-//!      misplaced comma (`1,23.4`) still rejects.
+//!      The groups are fixed at three digits and the lead group cannot start
+//!      with `0`, so a comma decimal (`3,14`, `0,125`) or a misplaced comma
+//!      (`1,23.4`) still rejects.
 //!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
@@ -3277,6 +3278,9 @@ fn widening_decimal_number_accepts_comma_grouping() {
         // REJECT
         &[
             "3,14",       // comma decimal (decimal_number_comma)
+            "0,125",      // three-place comma decimal: grouping never leads with 0
+            "-0,375",     // the same, negative
+            "01,234.5",   // zero-padded lead group
             "1,234,56",   // comma decimal with grouping-looking digits
             "1,23.4",     // group of two
             "1,2345.6",   // group of four

@@ -83,7 +83,8 @@ fn is_place_state_code(upper: &str) -> bool {
 
 /// True when `v` is a whole part grouped by `group` in threes followed by
 /// `point` and a fraction: `1,234.56` for (`,`, `.`), `1.234,56` for (`.`, `,`).
-/// At least one group separator is required, so `234.56` is not grouped.
+/// At least one group separator is required, so `234.56` is not grouped, and
+/// the lead group cannot start with `0`.
 fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
     let v = v.strip_prefix('-').unwrap_or(v);
     let Some((whole, fraction)) = v.split_once(point) else {
@@ -94,7 +95,13 @@ fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
     }
     let mut groups = whole.split(group);
     let lead = groups.next().unwrap_or("");
-    if lead.is_empty() || lead.len() > 3 || !lead.bytes().all(|b| b.is_ascii_digit()) {
+    // No grouping convention writes a lead group of `0` (`0,125` is a comma
+    // decimal), so a leading zero is not grouping.
+    if lead.is_empty()
+        || lead.len() > 3
+        || lead.starts_with('0')
+        || !lead.bytes().all(|b| b.is_ascii_digit())
+    {
         return false;
     }
     let mut count = 0;
