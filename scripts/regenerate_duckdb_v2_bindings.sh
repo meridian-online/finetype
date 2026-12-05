@@ -21,8 +21,11 @@
 set -euo pipefail
 
 BINDGEN_VERSION="0.73.2"
-# The libclang major version used on Linux. Kept beside the bindgen pin so the
-# pinned inputs are named, and enforced, in one place.
+# The libclang major version used on Linux, where CI runs the check. Kept beside
+# the bindgen pin so the pinned inputs are named in one place. Only the bindgen
+# version is enforced: on macOS the script uses whichever libclang the Command
+# Line Tools carry, so if --check ever disagrees between a Mac and CI, the
+# libclang versions are the first thing to compare.
 LIBCLANG_MAJOR="18"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
