@@ -125,7 +125,7 @@ finetype-train (depends on core + model — training pipelines)
 ```
 finetype/
 ├── crates/                         # Rust workspace members (see Crates above)
-├── labels/                         # Taxonomy definitions (252 types, 7 domains, YAML)
+├── labels/                         # Taxonomy definitions (253 types, 7 domains, YAML)
 ├── models/                         # Pre-trained models (Sense, CharCNN, Model2Vec, Entity)
 ├── eval/                           # Evaluation infrastructure (gold corpus, GitTables, SOTAB)
 ├── docs/                           # Architecture and development guides
@@ -134,7 +134,7 @@ finetype/
 
 ## Taxonomy Definitions
 
-Each of the 252 types is defined in YAML under `labels/`:
+Each of the 253 types is defined in YAML under `labels/`:
 
 ```yaml
 datetime.timestamp.iso_8601:
