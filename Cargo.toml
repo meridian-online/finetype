@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/finetype-checksum",
+    "crates/finetype-checksum-wasm",
     "crates/finetype-core",
     "crates/finetype-model",
     "crates/finetype-cli",
@@ -12,6 +14,8 @@ members = [
 # DuckDB extension downloads models at runtime from HuggingFace Hub.
 # Build it explicitly with: cargo build -p finetype_duckdb
 default-members = [
+    "crates/finetype-checksum",
+    "crates/finetype-checksum-wasm",
     "crates/finetype-core",
     "crates/finetype-model",
     "crates/finetype-cli",
@@ -89,6 +93,7 @@ duckdb = { version = "=1.10503.1", features = ["loadable-extension", "vscalar"] 
 libduckdb-sys = "=1.10503.1"
 
 # Internal crates
+finetype-checksum = { version = "0.6.0", path = "crates/finetype-checksum" }
 finetype-core = { version = "0.6.0", path = "crates/finetype-core" }
 finetype-model = { version = "0.6.0", path = "crates/finetype-model" }
 finetype-train = { version = "0.6.39", path = "crates/finetype-train" }

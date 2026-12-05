@@ -31,6 +31,7 @@ on:
     branches: [main]
     paths:
       - 'crates/finetype-duckdb/**'
+      - 'crates/finetype-checksum/**'
       - 'crates/finetype-core/**'
       - 'crates/finetype-model/**'
       - 'labels/**'

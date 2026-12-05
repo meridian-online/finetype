@@ -5,30 +5,36 @@
 //! A length/format-only validation "confirms 90% of random input"; the
 //! checksum is what distinguishes "is this type" from "is not this type".
 //!
-//! * [`crate::table_validator`], the engine behind the `validate` verb. A column
-//!   whose schema carries `x-finetype-label` pointing at a leaf with a
+//! This crate is the single implementation FineType runs. It has no
+//! dependencies, so it builds for `wasm32-unknown-unknown` as well as every
+//! native target; `finetype-core` re-exports it as `finetype_core::checksum`,
+//! and the `finetype-checksum-wasm` crate wraps it for a browser. Within
+//! finetype it backs:
+//!
+//! * `finetype_core::table_validator`, the engine behind the `validate` verb. A
+//!   column whose schema carries `x-finetype-label` pointing at a leaf with a
 //!   `checksum:` directive is check-digit verified, and a value that fails is
 //!   rejected with the `checksum` constraint token. That is what makes
 //!   `validate` substance-checking rather than shape-only.
 //! * the model's post-sharpen `checksum_substance_guard`, which reads the same
 //!   directive off the taxonomy to demote a column whose values mostly fail.
 //!
-//! **[`crate::validator::CompiledValidator`] deliberately stays shape-only.**
-//! It is the per-label validator the model's `value_sharpen` demotion rules
-//! consult, and those rules run before the guard: teaching it the check digit
-//! would demote a checksum-failing column to their fallback
-//! (`numeric_code`/categorical) instead of the gold-correct `integer_number`
-//! the guard produces. The two paths are separated by which validator they use,
-//! not by a flag — `validate` goes through `table_validator`, the model through
+//! **`finetype_core::validator::CompiledValidator` deliberately stays
+//! shape-only.** It is the per-label validator the model's `value_sharpen`
+//! demotion rules consult, and those rules run before the guard: teaching it the
+//! check digit would demote a checksum-failing column to their fallback
+//! (`numeric_code`/categorical) instead of the gold-correct `integer_number` the
+//! guard produces. The two paths are separated by which validator they use, not
+//! by a flag — `validate` goes through `table_validator`, the model through
 //! `CompiledValidator`.
 //!
 //! Each function is a total `fn(&str) -> bool`: `true` when the value carries a
 //! valid check digit for that scheme, `false` otherwise (including malformed
 //! input). They are deliberately lenient about surrounding format — hyphens (and
-//! spaces, for `isbn`) are stripped — because the caller's `pattern` has already constrained shape; the
-//! checksum adds the substance check on top. `table_validator` enforces that
-//! order explicitly: it asks for the check digit only after the column's shape
-//! constraints have passed.
+//! spaces, for `isbn`) are stripped — because the caller's `pattern` has already
+//! constrained shape; the checksum adds the substance check on top.
+//! `table_validator` enforces that order explicitly: it asks for the check digit
+//! only after the column's shape constraints have passed.
 
 /// Validate an ISBN-10 or ISBN-13 by its check digit (not just digit count).
 ///
@@ -426,7 +432,7 @@ pub fn iban(value: &str) -> bool {
 /// digit than an ISIN-style Luhn. Returns `None` unless given exactly 11
 /// `[A-Z0-9]` characters. Shared by [`figi`] and the FIGI generator so the two
 /// can never drift.
-pub(crate) fn figi_check_digit(first11: &[char]) -> Option<u8> {
+pub fn figi_check_digit(first11: &[char]) -> Option<u8> {
     if first11.len() != 11 {
         return None;
     }
@@ -613,32 +619,47 @@ pub fn dea(value: &str) -> bool {
     sum % 10 == d[6]
 }
 
+/// A scheme's check: `true` when the value's check digit verifies.
+pub type Verifier = fn(&str) -> bool;
+
+/// Every `checksum:` scheme name paired with its validating function, sorted by
+/// name. [`resolve`] and [`schemes`] both read this table, so the list of
+/// schemes and the lookup cannot disagree. Add a row here to enrol a new
+/// algo-exists type.
+const SCHEME_TABLE: &[(&str, Verifier)] = &[
+    ("aba", aba),
+    ("abn", abn),
+    ("cas", cas),
+    ("cusip", cusip),
+    ("dea", dea),
+    ("figi", figi),
+    ("gs1", gs1),
+    ("iban", iban),
+    ("isbn", isbn),
+    ("isin", isin),
+    ("iso6346", iso6346),
+    ("issn", issn),
+    ("lei", lei),
+    ("luhn", luhn),
+    ("npi", npi),
+    ("orcid", orcid),
+    ("sedol", sedol),
+];
+
 /// Resolve a `checksum:` directive name to its validating function.
 ///
 /// Returns `None` for an unknown name so the caller can surface the typo
-/// (the validator turns this into a compile-time error). Add a match arm here
-/// to enrol a new algo-exists type.
+/// (the validator turns this into a compile-time error).
 pub fn resolve(name: &str) -> Option<fn(&str) -> bool> {
-    match name {
-        "isbn" => Some(isbn),
-        "aba" => Some(aba),
-        "cusip" => Some(cusip),
-        "sedol" => Some(sedol),
-        "luhn" => Some(luhn),
-        "isin" => Some(isin),
-        "lei" => Some(lei),
-        "iban" => Some(iban),
-        "figi" => Some(figi),
-        "gs1" => Some(gs1),
-        "npi" => Some(npi),
-        "abn" => Some(abn),
-        "issn" => Some(issn),
-        "orcid" => Some(orcid),
-        "cas" => Some(cas),
-        "iso6346" => Some(iso6346),
-        "dea" => Some(dea),
-        _ => None,
-    }
+    SCHEME_TABLE
+        .iter()
+        .find(|(scheme, _)| *scheme == name)
+        .map(|(_, verify)| *verify)
+}
+
+/// Every scheme name [`resolve`] knows, in sorted order.
+pub fn schemes() -> impl Iterator<Item = &'static str> {
+    SCHEME_TABLE.iter().map(|(scheme, _)| *scheme)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -651,7 +672,7 @@ pub fn resolve(name: &str) -> Option<fn(&str) -> bool> {
 ///
 /// This exists because the `validate` verb has to substance-check whether or not
 /// a `labels/` directory is on disk. `Definition.checksum` is the same fact read
-/// off a parsed [`crate::taxonomy::Taxonomy`], and the model's guard reads it
+/// off a parsed `finetype_core::taxonomy::Taxonomy`, and the model's guard reads it
 /// that way — but a released `finetype` binary run in a user's data directory
 /// has no `labels/`, and `finetype-core` publishes to crates.io with the
 /// `embedded-taxonomy` feature off. A check that silently becomes a no-op
@@ -703,6 +724,22 @@ pub fn checker_for_label(label: &str) -> Option<fn(&str) -> bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn schemes_are_sorted_and_cover_every_label() {
+        let names: Vec<&str> = schemes().collect();
+        assert!(
+            names.windows(2).all(|w| w[0] < w[1]),
+            "scheme table is sorted, no repeats"
+        );
+        for (label, scheme) in CHECKSUM_LABELS {
+            assert!(
+                names.contains(scheme),
+                "{label} names {scheme}, which is not a scheme"
+            );
+        }
+        assert!(resolve("not-a-scheme").is_none());
+    }
 
     #[test]
     fn isbn_accepts_genuine_codes() {

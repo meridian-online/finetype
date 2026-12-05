@@ -442,6 +442,12 @@ cargo test -p finetype-cli --test cli_golden -- --ignored
 ./scripts/package.sh models/char-cnn-v13                     # Package for distribution
 ```
 
+## Check digits in a browser (`finetype-checksum-wasm`)
+
+The check-digit schemes (`isbn`, `iban`, `luhn`, `gs1` and the rest) live in `crates/finetype-checksum`, a crate with no dependencies. `finetype-core` re-exports it as `finetype_core::checksum`, so every caller in the workspace runs the same code. It is its own crate because `finetype-core` does not build for `wasm32-unknown-unknown`: at 0.6.68 the build stops at `getrandom` (reached through `rand` and `uuid`), and `tokenizers` with its `onig` and `http` features sits behind it.
+
+`crates/finetype-checksum-wasm` wraps it for JavaScript, so a web page gives the verdict finetype gives rather than a second implementation of it. Its README covers building with `wasm-pack`, the API (`verify`, `verifyLabel`, `schemeForLabel`, `schemes`, `checksumLabels`) and the parity check: `tests/vectors.json` holds native verdicts that `cargo test` keeps current, and `tests/parity.mjs` fails when the built package disagrees with any of them. CI's `Checksum WebAssembly package` job runs both. The package is not yet published to npm.
+
 ## Documentation gates
 
 Three checks fail the build when the documentation stops agreeing with the code.
