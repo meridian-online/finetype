@@ -39,16 +39,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          latest=$(gh api repos/duckdb/duckdb/releases/latest --jq .tag_name)
-          if [ -z "$latest" ] || [ "$latest" = "null" ]; then
-            echo "::error::could not resolve the latest DuckDB stable tag"; exit 1
+          # The highest stable version among the 100 most recent releases, not
+          # the one GitHub marks latest: that is the most recently published,
+          # and DuckDB also publishes patch releases for older lines.
+          latest=$(gh api 'repos/duckdb/duckdb/releases?per_page=100' \
+            --jq '.[] | select(.draft | not) | select(.prerelease | not) | .tag_name' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$latest" ]; then
+            echo "::error::could not resolve the newest DuckDB stable tag"; exit 1
           fi
           pinned=$(sed -n 's/^tag: *//p' crates/finetype-duckdb-sys/vendor/SOURCE.txt)
           if [ -z "$pinned" ]; then
             echo "::error::no tag line in crates/finetype-duckdb-sys/vendor/SOURCE.txt"; exit 1
           fi
-          # Newer, not merely different: DuckDB also publishes patch releases
-          # for older lines, and one of those can be the most recent release.
           newer=false
           if [ "$latest" != "$pinned" ] && [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
             newer=true
