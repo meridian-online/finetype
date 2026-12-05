@@ -66,15 +66,6 @@ EVAL_OUTPUT_DIR="$WORK/out" EVAL_SQL="$SCRIPT_DIR/confusion.sql" \
 # Still in the empty directory, so the provenance probe below also reports
 # the binary's built-in taxonomy and model.
 
-# A profile failure drops its column; confusion.sql reports it as
-# "(not profiled)", but a run with any failure is not fit to publish.
-EXPECTED=$(($(wc -l < "$MANIFEST") - 1))
-GOT=$(($(wc -l < "$WORK/out/profile_results.csv") - 1))
-if [ "$GOT" -ne "$EXPECTED" ]; then
-    echo "ERROR: $GOT of $EXPECTED columns profiled; not writing results"
-    exit 1
-fi
-
 # Results go to a staging directory first and move into the group's
 # directory only once every step has succeeded, so a failed run leaves the
 # committed files untouched. -init /dev/null keeps a user's ~/.duckdbrc
@@ -85,6 +76,17 @@ query() {
     EVAL_OUTPUT_DIR="$WORK/out" duckdb -no-agent -init /dev/null -csv \
         -c ".read $SCRIPT_DIR/confusion.sql" "$@"
 }
+# A profile failure drops its columns; confusion.sql reports each annotated
+# column with no prediction as "(not profiled)". A run with any is not fit to
+# publish. Counting in the join, not in lines, holds for files with several
+# columns or with columns the manifest does not annotate.
+EXPECTED=$(($(wc -l < "$MANIFEST") - 1))
+MISSING=$(query -noheader -c "SELECT count(*) FROM scored WHERE predicted_type = '(not profiled)'")
+if [ "$MISSING" -ne 0 ]; then
+    echo "ERROR: $MISSING of $EXPECTED annotated columns were not profiled; not writing results"
+    exit 1
+fi
+
 query -c "SELECT * FROM confusion" > "$STAGE/confusion.csv"
 query -c "SELECT * FROM summary" > "$STAGE/summary.csv"
 if [ -f "$GROUP_DIR/strata.csv" ]; then
