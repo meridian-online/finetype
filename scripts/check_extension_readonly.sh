@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# The extension loads on a database opened read-only.
+# The table macros are built in: there on a read-only database, and never
+# written into a database file.
 #
-# LOAD runs the extension's entry point, which registers the finetype_validate,
-# finetype_profile and finetype_package_labels table macros with CREATE OR
-# REPLACE MACRO on the database being
-# opened. On a read-only database that CREATE fails. It used to panic inside
-# a function that cannot unwind, and the process aborted (exit 134). The entry
-# point now skips a macro DuckDB refuses, so this checks three things:
+# The extension registers finetype_validate, finetype_profile and
+# finetype_package_labels through DuckDB's C API, which makes them system
+# catalog entries. Builds up to 0.6.68 created them with CREATE OR REPLACE
+# MACRO on the database being opened instead: a read-only open had none of
+# them, and a read-write open stored a copy in the file. This checks three
+# things:
 #
-#   1. a read-only open loads the extension and a scalar runs (finetype_version);
-#   2. on that open the three table macros are absent, as expected;
-#   3. a read-write open still registers all three.
+#   1. a read-only open loads the extension, a scalar runs (finetype_version),
+#      and all three table macros are there;
+#   2. a read-write open has all three too;
+#   3. after that read-write open, the database file holds no finetype macro:
+#      opened without the extension, it lists none.
 #
 # Usage: scripts/check_extension_readonly.sh [path/to/finetype.duckdb_extension]
 # Needs the duckdb CLI on PATH. No model: LOAD alone exercises the entry point.
@@ -37,28 +40,21 @@ macros="SELECT count(*) FROM duckdb_functions() WHERE function_type = 'table_mac
 
 fail=0
 
-# 1 + 2: read-only open.
+# 1: read-only open.
 set +e
 ro_out="$(duck -unsigned -readonly "$db" -c "LOAD '$ext'; SELECT finetype_version() IS NOT NULL; $macros" 2>&1)"
 ro_status=$?
 set -e
-if [[ $ro_status -ne 0 ]]; then
-  echo "FAIL: read-only open with LOAD exited $ro_status" >&2
+if [[ $ro_status -ne 0 || "$ro_out" != $'true\n3' ]]; then
+  echo "FAIL: read-only open with LOAD exited $ro_status and printed:" >&2
   echo "$ro_out" >&2
+  echo "expected finetype_version() to run (true) and all three table macros (3)" >&2
   fail=1
 else
-  expected=$'true\n0'
-  if [[ "$ro_out" != "$expected" ]]; then
-    echo "FAIL: read-only open printed:" >&2
-    echo "$ro_out" >&2
-    echo "expected finetype_version() to run (true) and no table macros (0)" >&2
-    fail=1
-  else
-    echo "ok: read-only open loads; finetype_version runs; table macros skipped"
-  fi
+  echo "ok: read-only open loads; finetype_version runs; all three table macros are there"
 fi
 
-# 3: read-write open still registers all three macros.
+# 2: read-write open.
 set +e
 rw_out="$(duck -unsigned "$db" -c "LOAD '$ext'; $macros" 2>&1)"
 rw_status=$?
@@ -69,7 +65,22 @@ if [[ $rw_status -ne 0 || "$rw_out" != "3" ]]; then
   echo "expected all three table macros registered (3)" >&2
   fail=1
 else
-  echo "ok: read-write open registers finetype_validate, finetype_profile and finetype_package_labels"
+  echo "ok: read-write open has finetype_validate, finetype_profile and finetype_package_labels"
+fi
+
+# 3: nothing was stored. Without the extension loaded, the file lists no
+# finetype function of any kind.
+set +e
+stored_out="$(duck "$db" -c "SELECT count(*) FROM duckdb_functions() WHERE function_name LIKE 'finetype%' OR function_name LIKE 'ft\_%' ESCAPE '\';" 2>&1)"
+stored_status=$?
+set -e
+if [[ $stored_status -ne 0 || "$stored_out" != "0" ]]; then
+  echo "FAIL: the database file was read without the extension, exited $stored_status and printed:" >&2
+  echo "$stored_out" >&2
+  echo "expected no finetype macro stored in the file (0)" >&2
+  fail=1
+else
+  echo "ok: the read-write open stored no finetype macro in the database file"
 fi
 
 exit $fail

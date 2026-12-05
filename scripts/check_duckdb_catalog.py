@@ -48,6 +48,14 @@ WHAT IS ASSERTED
        macro parameters), and the catalog's `ft_` names must be exactly ALIASES.
        Assertions 1 to 5 read the `finetype_` names only, so an alias is never
        a registry row and never counted.
+    8. What `duckdb_functions()` says about each function. Every registration,
+       alias or not, must have named parameters (none called `colN`, the name
+       DuckDB gives a parameter the extension did not name), and a description,
+       exactly one example and exactly one category equal to its entry in the
+       DOCS table of the `finetype-duckdb` module. An alias carries its twin's
+       entry: the description behind "Deprecated alias of <twin>, removed in
+       <release>. ", the example with the `ft_` names, the same category. The
+       table and the catalog must list the same registrations.
 
 WHAT IS *NOT* ASSERTED
     Behaviour. This says a function exists and returns what the docs claim; it
@@ -56,11 +64,6 @@ WHAT IS *NOT* ASSERTED
 
     Nothing about the community build. This deliberately never touches it — the
     question here is whether the docs match the code in this tree.
-
-    finetype_spike is not in a default build at all — it registers only under the
-    `spike` cargo feature. It stays in UNDOCUMENTED so that a build carrying it
-    is skipped rather than reported as an undocumented function, and so that a
-    doc teaching it still fails.
 
 USAGE
     scripts/check_duckdb_catalog.py                  # gate the working tree
@@ -117,7 +120,8 @@ class Fatal(Exception):
 # ══════════════════════════════════════════════════════════════════════════════
 
 CATALOG_SQL = """
-SELECT function_name, function_type, return_type, parameters, parameter_types
+SELECT function_name, function_type, return_type, parameters, parameter_types,
+       description, examples, categories
 FROM duckdb_functions()
 WHERE function_name LIKE 'ft\\_%' ESCAPE '\\'
    OR function_name LIKE 'finetype%'
@@ -231,10 +235,23 @@ def derive(root: Path, extension: Path) -> dict:
     aggregates: dict[str, dict] = {}
     table_functions: dict[str, list] = {}
     table_macros: dict[str, list] = {}
+    described: dict[str, dict] = {}
     for row in rows:
         name = row["function_name"]
         params = tuple(row["parameter_types"] or [])
         kind = row["function_type"]
+        key = docs_key(name, kind)
+        if key in described:
+            raise Fatal(
+                f"{name} is registered as a {kind} more than once; the v2 C API "
+                f"gives each name one signature per kind, and DOCS has one entry"
+            )
+        described[key] = {
+            "parameters": list(row["parameters"] or []),
+            "description": row["description"],
+            "examples": list(row["examples"] or []),
+            "categories": list(row["categories"] or []),
+        }
         if kind in ("scalar", "aggregate"):
             bucket = scalars if kind == "scalar" else aggregates
             entry = bucket.setdefault(
@@ -268,8 +285,14 @@ def derive(root: Path, extension: Path) -> dict:
             "aggregates": aggregates,
             "table_functions": table_functions,
             "table_macros": table_macros,
+            "described": described,
         }
     )
+
+
+def docs_key(name: str, kind: str) -> str:
+    """One registration: a name and its `duckdb_functions().function_type`."""
+    return f"{name} ({kind})"
 
 
 BUCKETS = ("scalars", "aggregates", "table_functions", "table_macros")
@@ -326,6 +349,143 @@ def alias_failures(catalog: dict) -> list[str]:
     return failures
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# WHAT duckdb_functions() SAYS — the DOCS table against the catalog
+# ══════════════════════════════════════════════════════════════════════════════
+
+DOCS_FILE = "crates/finetype-duckdb/src/lib.rs"
+DOCS_TABLE_RE = re.compile(
+    r"const DOCS: \[FunctionDocs; (?P<count>\d+)\] = \[(?P<body>.*?)\n\];", re.DOTALL
+)
+RUST_STRING = r'(?:r#"(?P<{0}_raw>.*?)"#|"(?P<{0}>(?:[^"\\]|\\.)*)")'
+DOCS_ENTRY_RE = re.compile(
+    r"FunctionDocs \{\s*"
+    r'name: "(?P<name>[a-z_]+)",\s*'
+    r'kind: "(?P<kind>[a-z_]+)",\s*'
+    r'alias: (?:Some\("(?P<alias>[a-z_]+)"\)|None),\s*'
+    r"description: " + RUST_STRING.format("description") + r",\s*"
+    r"example: " + RUST_STRING.format("example") + r",\s*"
+    r'category: "(?P<category>[a-z_]+)",\s*\}',
+    re.DOTALL,
+)
+REMOVED_IN_RE = re.compile(r'const ALIASES_REMOVED_IN: &str = "(?P<version>[^"]+)";')
+# The name DuckDB gives a parameter the extension did not name.
+UNNAMED_PARAMETER_RE = re.compile(r"^col\d+$")
+
+
+def _rust_string(match: re.Match, field: str) -> str:
+    raw = match.group(f"{field}_raw")
+    if raw is not None:
+        return raw
+    text = match.group(field)
+    if "\\" in text:
+        raise Fatal(
+            f"the DOCS entry for {match.group('name')} has an escape in its {field}; "
+            f"this gate reads plain and r#\"...\"# literals only"
+        )
+    return text
+
+
+def read_docs_table(root: Path) -> dict[str, dict]:
+    """The DOCS table, as what the catalog should say for every registration.
+
+    Keyed like `catalog["described"]`. An alias gets an entry of its own, built
+    by the rule the extension builds it with.
+    """
+    path = root / DOCS_FILE
+    if not path.is_file():
+        raise Fatal(f"{DOCS_FILE}: missing — the DOCS table cannot be read")
+    text = path.read_text(encoding="utf-8")
+    table = DOCS_TABLE_RE.search(text)
+    if not table:
+        raise Fatal(f"{DOCS_FILE}: no `const DOCS: [FunctionDocs; N] = [...]` table")
+    entries = list(DOCS_ENTRY_RE.finditer(table.group("body")))
+    if len(entries) != int(table.group("count")):
+        raise Fatal(
+            f"{DOCS_FILE}: DOCS declares {table.group('count')} entries and this gate "
+            f"could read {len(entries)} — an entry is not plain literals in the "
+            f"order name, kind, alias, description, example, category"
+        )
+    removed_in = REMOVED_IN_RE.search(text)
+    if not removed_in:
+        raise Fatal(f"{DOCS_FILE}: no `const ALIASES_REMOVED_IN`")
+    if removed_in.group("version") != ALIASES_REMOVED_IN:
+        raise Fatal(
+            f"{DOCS_FILE} removes the aliases in {removed_in.group('version')}, "
+            f"this gate says {ALIASES_REMOVED_IN}"
+        )
+
+    expected: dict[str, dict] = {}
+    for entry in entries:
+        name, kind = entry.group("name"), entry.group("kind")
+        description = _rust_string(entry, "description")
+        example = _rust_string(entry, "example")
+        registered = [(name, description, example)]
+        if entry.group("alias"):
+            registered.append(
+                (
+                    entry.group("alias"),
+                    f"Deprecated alias of {name}, removed in {ALIASES_REMOVED_IN}. "
+                    f"{description}",
+                    example.replace(SURFACE_PREFIX, ALIAS_PREFIX),
+                )
+            )
+        for registered_name, registered_description, registered_example in registered:
+            key = docs_key(registered_name, kind)
+            if key in expected:
+                raise Fatal(f"{DOCS_FILE}: DOCS has two entries for {key}")
+            expected[key] = {
+                "description": registered_description,
+                "examples": [registered_example],
+                "categories": [entry.group("category")],
+            }
+    return expected
+
+
+def docs_failures(root: Path, catalog: dict) -> list[str]:
+    """Each registration says in the catalog what DOCS says, and names its parameters."""
+    try:
+        expected = read_docs_table(root)
+    except Fatal as exc:
+        return [str(exc)]
+    described = catalog["described"]
+    failures: list[str] = []
+    for key in sorted(described):
+        got = described[key]
+        unnamed = [p for p in got["parameters"] if UNNAMED_PARAMETER_RE.match(p)]
+        if unnamed:
+            failures.append(
+                f"`{key}` has a parameter the extension did not name: "
+                f"{', '.join(unnamed)}"
+            )
+        if key not in expected:
+            failures.append(
+                f"`{key}` is registered with no entry in DOCS ({DOCS_FILE})"
+            )
+            continue
+        want = expected[key]
+        if not got["description"]:
+            failures.append(f"`{key}` has no description in duckdb_functions()")
+        elif got["description"] != want["description"]:
+            failures.append(
+                f"`{key}` is described as {got['description']!r}, DOCS says "
+                f"{want['description']!r}"
+            )
+        for field, noun in (("examples", "example"), ("categories", "category")):
+            if not got[field]:
+                failures.append(f"`{key}` has no {noun} in duckdb_functions()")
+            elif got[field] != want[field]:
+                failures.append(
+                    f"`{key}` has the {field} {got[field]}, DOCS says {want[field]}"
+                )
+    for key in sorted(set(expected) - set(described)):
+        failures.append(
+            f"DOCS ({DOCS_FILE}) has an entry for `{key}`, which the loaded "
+            f"extension does not register"
+        )
+    return failures
+
+
 def all_names(catalog: dict) -> set[str]:
     return (
         set(catalog["scalars"])
@@ -378,14 +538,10 @@ TABLE_MACRO, TABLE_FUNCTION = "table macro", "table function"
 MODULE_DOC_FILE = "crates/finetype-duckdb/src/lib.rs"
 MODULE_DOC_RE = re.compile(r"^//! - `(?P<name>[a-z_]+)\(")
 
-# Registered but deliberately untaught.
-UNDOCUMENTED = {
-    "finetype_spike": (
-        "a spike artefact kept for the compile-time evidence that vtab is active "
-        "under loadable-extension; it registers only under the non-default `spike` "
-        "cargo feature, so a default build has none and no doc teaches it"
-    ),
-}
+# Registered but deliberately untaught: a name here is skipped by the registry
+# check, and a doc that teaches it fails. Empty since the spike table function
+# went; kept so the next such function has somewhere to be declared.
+UNDOCUMENTED: dict[str, str] = {}
 
 # Prose counts of the surface.
 COUNT_CLAIMS: list[tuple[str, str, dict[str, str]]] = [
@@ -428,7 +584,8 @@ NOT_FUNCTIONS = {
     "finetype_core": "a crate",
     "finetype_duckdb": "a crate (and the cargo package name)",
     "finetype_model": "a crate",
-    "finetype_init_c_api": "the C entrypoint symbol",
+    "finetype_init_c_api": "the C entrypoint symbol of builds up to 0.6.68",
+    "finetype_init_c_api_v": "the C entrypoint symbol, finetype_init_c_api_v2",
     "finetype_reject_errors": "the sidecar TABLE the CLI writes, not a function",
 }
 
@@ -440,7 +597,7 @@ NOT_FUNCTIONS = {
 
 def check(root: Path, catalog: dict) -> list[str]:
     """Return a list of failures. Empty means the docs match the catalog."""
-    failures: list[str] = alias_failures(catalog)
+    failures: list[str] = alias_failures(catalog) + docs_failures(root, catalog)
     derived_rows = registrations(catalog)
     expected = {row for row in derived_rows if row[0] not in UNDOCUMENTED}
 
@@ -765,13 +922,14 @@ def self_test(root: Path, catalog: dict) -> int:
             "`finetype_classify(` is called here",
         ),
         (
-            "the spike artefact is taught as production surface",
-            _sub(
-                "docs/ARCHITECTURE.md",
-                "| `finetype_cast(value)`",
-                "| `finetype_spike(n)` | TABLE | x |\n| `finetype_cast(value)`",
-            ),
-            "listed as deliberately untaught",
+            "a DOCS description changes and the build is not rebuilt",
+            _sub(DOCS_FILE, "Returns the extension's name and version", "Gives the version"),
+            "`finetype_version (scalar)` is described as",
+        ),
+        (
+            "a DOCS entry is removed",
+            _sub(DOCS_FILE, 'name: "finetype_unpack"', 'name: "finetype_unpacks"'),
+            "`finetype_unpack (scalar)` is registered with no entry in DOCS",
         ),
         (
             "an alias is taught as a registry row",
@@ -817,6 +975,51 @@ def self_test(root: Path, catalog: dict) -> int:
                 scalars={"return_type": "VARCHAR", "overloads": [], "struct_fields": None}
             ),
             "`ft_classify` is registered but is not one of the deprecated aliases",
+        ),
+        (
+            "a function is registered without a description",
+            lambda c: c["described"]["finetype_cast (scalar)"].update(description=None),
+            "`finetype_cast (scalar)` has no description",
+        ),
+        (
+            "a function's example is not the one DOCS gives",
+            lambda c: c["described"]["finetype_infer (scalar)"].update(
+                examples=["finetype_infer('x')"]
+            ),
+            "`finetype_infer (scalar)` has the examples",
+        ),
+        (
+            "a function is registered without a category",
+            lambda c: c["described"]["finetype_profile (table_macro)"].update(categories=[]),
+            "`finetype_profile (table_macro)` has no category",
+        ),
+        (
+            "a parameter is left for DuckDB to name",
+            lambda c: c["described"]["finetype_detail (aggregate)"].update(
+                parameters=["col0", "col1"]
+            ),
+            "`finetype_detail (aggregate)` has a parameter the extension did not name: col0, col1",
+        ),
+        (
+            "an alias's description drifts from its twin's",
+            lambda c: c["described"]["ft_cast (scalar)"].update(
+                description=c["described"]["finetype_cast (scalar)"]["description"]
+            ),
+            "`ft_cast (scalar)` is described as",
+        ),
+        (
+            "a function is registered that DOCS does not have",
+            lambda c: c["described"].update(
+                {
+                    "finetype_classify (scalar)": {
+                        "parameters": ["value"],
+                        "description": "x",
+                        "examples": ["x"],
+                        "categories": ["x"],
+                    }
+                }
+            ),
+            "`finetype_classify (scalar)` is registered with no entry in DOCS",
         ),
     ]
 

@@ -1,0 +1,95 @@
+# name: test/sql/finetype_function_docs.test
+# description: duckdb_functions() names every finetype parameter and carries a description, an example and a category for every function
+# group: [finetype]
+#
+# The extension registers through DuckDB 2.0's v2 C API so that each function
+# describes itself in the catalog. This fails when one stops doing so: a
+# function without a description, an example or a category, or one whose
+# parameter DuckDB had to name itself (col0, col1, ...).
+#
+# The text of each description and example is held to the extension's DOCS
+# table by scripts/check_duckdb_catalog.py, and scripts/check_sql_examples.py
+# runs every example. Here the parameter names are pinned, because a caller
+# can pass an argument by name and a renamed parameter breaks that call.
+
+require finetype
+
+# Nineteen registrations: ten under finetype_ names (finetype_profile is an
+# aggregate and a table macro), and the nine of them that also answer to a
+# deprecated ft_ name.
+query I
+SELECT count(*) FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\';
+----
+19
+
+# No function is missing its description.
+query II
+SELECT function_name, function_type FROM duckdb_functions()
+WHERE (function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\')
+  AND (description IS NULL OR trim(description) = '');
+----
+
+# No function is missing its example.
+query II
+SELECT function_name, function_type FROM duckdb_functions()
+WHERE (function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\')
+  AND (examples IS NULL OR len(examples) = 0 OR list_contains(examples, ''));
+----
+
+# No function is missing its category.
+query II
+SELECT function_name, function_type FROM duckdb_functions()
+WHERE (function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\')
+  AND (categories IS NULL OR len(categories) = 0 OR list_contains(categories, ''));
+----
+
+# No parameter is one DuckDB had to name.
+query III
+SELECT function_name, function_type, parameters::VARCHAR FROM duckdb_functions()
+WHERE (function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\')
+  AND len(list_filter(parameters, lambda p: p IS NULL OR regexp_matches(p, '^col[0-9]+$'))) > 0;
+----
+
+# The parameter names, which a caller can pass by.
+query III
+SELECT function_name, function_type, parameters::VARCHAR FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+ORDER BY function_name, function_type;
+----
+finetype_cast	scalar	[value]
+finetype_detail	aggregate	[col, header]
+finetype_infer	scalar	[value]
+finetype_package_labels	table_macro	[path]
+finetype_profile	aggregate	[col, header]
+finetype_profile	table_macro	[tbl]
+finetype_unpack	scalar	[json]
+finetype_validate	table_macro	[tbl, schema]
+finetype_validate_text	scalar	[value, schema]
+finetype_version	scalar	[]
+
+# One category each, from a short list.
+query II
+SELECT categories[1], count(*) FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+GROUP BY ALL ORDER BY ALL;
+----
+casting	1
+data_package	1
+metadata	1
+type_inference	5
+validation	2
+
+# A deprecated alias says so, and names the function to use.
+query I
+SELECT count(*) FROM duckdb_functions()
+WHERE function_name LIKE 'ft\_%' ESCAPE '\'
+  AND NOT starts_with(description, 'Deprecated alias of finetype_' || substr(function_name, 4) || ', removed in ');
+----
+0
+
+# A named argument reaches the function.
+query I
+SELECT finetype_infer(value := '2024-01-15') = finetype_infer('2024-01-15');
+----
+true
