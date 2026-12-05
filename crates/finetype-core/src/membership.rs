@@ -31,6 +31,7 @@ type MembershipFn = fn(&str) -> bool;
 const ICAO_AIRPORTS_RAW: &str = include_str!("../data/sets/icao_airport_codes.txt");
 const IATA_AIRPORTS_RAW: &str = include_str!("../data/sets/iata_airport_codes.txt");
 const NAICS_CODES_RAW: &str = include_str!("../data/sets/naics_codes.txt");
+const SOC_CODES_RAW: &str = include_str!("../data/sets/soc_codes.txt");
 const TLD_CODES_RAW: &str = include_str!("../data/sets/tld_codes.txt");
 const UNLOCODE_CODES_RAW: &str = include_str!("../data/sets/unlocode_codes.txt");
 const ISO_3166_2_CODES_RAW: &str = include_str!("../data/sets/iso_3166_2_codes.txt");
@@ -57,6 +58,11 @@ fn iata_airports_set() -> &'static HashSet<&'static str> {
 fn naics_codes_set() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| parse_set(NAICS_CODES_RAW))
+}
+
+fn soc_codes_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| parse_set(SOC_CODES_RAW))
 }
 
 fn tld_codes_set() -> &'static HashSet<&'static str> {
@@ -100,6 +106,13 @@ pub fn iata_airports(value: &str) -> bool {
 /// level (2-digit sector through 6-digit national industry).
 pub fn naics_codes(value: &str) -> bool {
     naics_codes_set().contains(value.trim())
+}
+
+/// `true` when the value (trimmed) is a published 2018 SOC code in its
+/// hyphenated form, at any level (major `15-0000` through detailed `15-1252`).
+/// The unhyphenated `151252` and the O*NET-SOC `15-1252.00` are not members.
+pub fn soc_codes(value: &str) -> bool {
+    soc_codes_set().contains(value.trim())
 }
 
 /// `true` when the value (trimmed, case-folded to lowercase) is an IANA
@@ -167,6 +180,7 @@ pub fn all_sets() -> &'static [(&'static str, MembershipFn)] {
         ("icao_airports", icao_airports),
         ("iata_airports", iata_airports),
         ("naics_codes", naics_codes),
+        ("soc_codes", soc_codes),
         ("tld", tld_codes),
         ("unlocode", unlocode),
         ("iso_3166_2", iso_3166_2),
@@ -242,6 +256,7 @@ mod tests {
         assert!(resolve("icao_airports").is_some());
         assert!(resolve("iata_airports").is_some());
         assert!(resolve("naics_codes").is_some());
+        assert!(resolve("soc_codes").is_some());
         assert!(resolve("tld").is_some());
         assert!(resolve("unlocode").is_some());
         assert!(resolve("iso_3166_2").is_some());
@@ -352,6 +367,41 @@ mod tests {
         for non in ["ZZZZZ", "QQQQXY", "NOTATICKER"] {
             assert!(!us_tickers(non), "{non} must not validate as a US ticker");
         }
+    }
+
+    #[test]
+    fn soc_set_matches_all_four_levels_and_rejects_lookalikes() {
+        // Major, minor, broad and detailed 2018 SOC codes.
+        for code in [
+            "15-0000",
+            "15-1200",
+            "15-1250",
+            "15-1252",
+            " 11-1011 ",
+            "55-3019",
+        ] {
+            assert!(soc_codes(code), "{code} should be a 2018 SOC code");
+        }
+        // Right shape, not in the list; the unhyphenated and O*NET-SOC forms;
+        // the wage estimates' all-occupations total; a month-year date.
+        for non in [
+            "15-9999",
+            "11-2019",
+            "151252",
+            "15-1252.00",
+            "00-0000",
+            "12-2020",
+        ] {
+            assert!(!soc_codes(non), "{non} must not validate as SOC");
+        }
+    }
+
+    #[test]
+    fn soc_set_has_the_published_level_counts() {
+        // 2018 SOC: 23 major + 98 minor + 459 broad + 867 detailed groups.
+        assert_eq!(soc_codes_set().len(), 1447);
+        let detailed = soc_codes_set().iter().filter(|c| !c.ends_with('0')).count();
+        assert_eq!(detailed, 867);
     }
 
     #[test]

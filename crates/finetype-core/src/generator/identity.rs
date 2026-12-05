@@ -590,6 +590,20 @@ impl Generator {
                 Ok(codes[self.rng.gen_range(0..codes.len())].to_string())
             }
 
+            // ── occupation (1 type) ──────────────────────────────────────
+            ("occupation", "soc") => {
+                // Real 2018 SOC codes across levels (major → detailed); the
+                // closed set lives in labels/sets/soc_codes.txt (membership
+                // directive), so generated columns pass their own membership
+                // guard.
+                let codes = [
+                    "11-0000", "13-2000", "15-1200", "29-1140", "11-1011", "11-2021", "13-2011",
+                    "15-1211", "15-1252", "15-2051", "17-2051", "25-2021", "29-1141", "31-1131",
+                    "35-2014", "41-2031", "43-4051", "47-2061", "49-3023", "51-2090", "53-3032",
+                ];
+                Ok(codes[self.rng.gen_range(0..codes.len())].to_string())
+            }
+
             // ── government (6 types) ─────────────────────────────────────
             ("government", "vin") => {
                 let vin_chars = b"ABCDEFGHJKLMNPRSTUVWXYZ0123456789";

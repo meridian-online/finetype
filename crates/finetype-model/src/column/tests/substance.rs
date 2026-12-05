@@ -2255,6 +2255,83 @@ fn naics_recovery_requires_membership() {
     assert_ne!(r.label, "identity.industry.naics");
 }
 
+// ── soc_occupation_recovery ──
+
+fn soc_recover(header: &str, vals: &[&str], sense: &str) -> ColumnResult {
+    let cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    let vals: Vec<String> = vals.iter().map(|s| s.to_string()).collect();
+    cc.compose_from_sense(header, &vals, sense, 0.7).unwrap()
+}
+
+#[test]
+fn soc_recovery_is_default_on() {
+    assert!(!rhh::is_disabled("soc_occupation_recovery"));
+}
+
+#[test]
+fn soc_recovery_promotes_a_column_of_hyphenated_soc_codes() {
+    // Wage-estimate shape: detailed codes plus group totals and the
+    // all-occupations row (00-0000, not a 2018 SOC code), headerless.
+    let vals = [
+        "00-0000", "11-0000", "11-1011", "11-2021", "13-2011", "15-1252", "15-1211", "29-1141",
+        "41-2031", "43-4051", "53-3032", "15-1250", "47-2061",
+    ];
+    for sense in [
+        "representation.identifier.alphanumeric_id",
+        "representation.identifier.numeric_code",
+        "unknown",
+    ] {
+        let r = soc_recover("col3", &vals, sense);
+        assert_eq!(
+            r.label, "identity.occupation.soc",
+            "from {sense}: rule was {:?}",
+            r.disambiguation_rule
+        );
+    }
+}
+
+#[test]
+fn soc_recovery_requires_membership() {
+    // Right shape, not in the 2018 list: a case-number column.
+    let vals = [
+        "15-9999", "11-2019", "13-5555", "21-0101", "53-8888", "17-4321",
+    ];
+    let r = soc_recover(
+        "occ_code",
+        &vals,
+        "representation.identifier.alphanumeric_id",
+    );
+    assert_ne!(r.label, "identity.occupation.soc");
+}
+
+#[test]
+fn soc_recovery_leaves_month_year_dates_alone() {
+    let vals = [
+        "01-2021", "02-2021", "03-2021", "11-2021", "12-2021", "11-2022", "05-2022", "06-2022",
+    ];
+    let r = soc_recover("period", &vals, "representation.identifier.alphanumeric_id");
+    assert_ne!(r.label, "identity.occupation.soc");
+}
+
+#[test]
+fn soc_recovery_needs_three_distinct_codes() {
+    let vals = ["15-1252", "15-1252", "15-1252", "11-1011", "11-1011"];
+    let r = soc_recover("soc", &vals, "representation.identifier.alphanumeric_id");
+    assert_ne!(r.label, "identity.occupation.soc");
+}
+
+#[test]
+fn soc_recovery_leaves_unhyphenated_and_onet_forms_alone() {
+    // 151252 collides with six-digit NAICS; 15-1252.00 is the O*NET-SOC form.
+    let bare = ["151252", "111011", "291141", "412031", "533032"];
+    let onet = ["15-1252.00", "11-1011.00", "29-1141.00", "41-2031.00"];
+    for vals in [&bare[..], &onet[..]] {
+        let r = soc_recover("soc_code", vals, "representation.identifier.numeric_code");
+        assert_ne!(r.label, "identity.occupation.soc", "{vals:?}");
+    }
+}
+
 #[test]
 fn s_expression_recovery_is_default_on() {
     assert!(!rhh::is_disabled("s_expression_recovery"));
