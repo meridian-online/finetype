@@ -98,6 +98,8 @@ Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly w
 
 | Crate | Role | Key Dependencies |
 |-------|------|------------------|
+| `finetype-checksum` | Check-digit schemes (ISBN, IBAN, ISIN, LEI, Luhn, GS1 and the rest) and the label-to-scheme table; re-exported as `finetype_core::checksum`; builds for wasm32 | — |
+| `finetype-checksum-wasm` | `wasm-bindgen` wrapper so a browser gets finetype's check-digit verdicts; shipped as an npm package built by `wasm-pack`, not on crates.io | `wasm-bindgen` |
 | `finetype-core` | Taxonomy parsing, tokenizer, synthetic data generation, validation, JSON Schema, Data Package and Ossie ontology emitters | `serde_yaml`, `fake`, `chrono`, `uuid`, `jsonschema`, `sha2` |
 | `finetype-model` | Flat CharCNN + Sense→Sharpen inference, feature extraction, column-mode disambiguation, Model2Vec | `candle-core`, `candle-nn` |
 | `finetype-cli` | Binary: CLI commands (infer, profile, validate, check, generate, taxonomy, train) | `clap`, `csv` |
@@ -109,7 +111,11 @@ Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly w
 ### Dependency graph
 
 ```
-finetype-core  (no internal deps — taxonomy, generators, validation)
+finetype-checksum  (no deps — check-digit schemes)
+    |
+    +--- finetype-checksum-wasm (depends on checksum — browser package)
+    |
+finetype-core  (depends on checksum — taxonomy, generators, validation)
     |
 finetype-model (depends on core — CharCNN, tiered inference, column mode)
     |
