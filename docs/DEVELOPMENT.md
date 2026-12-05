@@ -8,7 +8,7 @@
 could not invoke duckdb CLI (is duckdb on PATH?): … Install it from https://duckdb.org/docs/installation
 ```
 
-Install it via your platform package manager (`brew install duckdb`, etc.) or from <https://duckdb.org/docs/installation>. This is a *shell-out*, not a link — the cross-platform release build is unchanged (no `libduckdb` compile/link), so the Windows/MSVC amalgamation issue that sank choice 0099 cannot occur. Tested against duckdb v2.0.1.
+Install it via your platform package manager (`brew install duckdb`, etc.) or from <https://duckdb.org/docs/installation>. This is a *shell-out*, not a link — the cross-platform release build is unchanged (no `libduckdb` compile/link), so the Windows/MSVC amalgamation issue that sank choice 0099 cannot occur. Tested against duckdb v2.0.0 (the CLI smoke job; on 2.0.1 `profile` misreads one single-column CSV fixture as three columns, which is open).
 
 ## Training (Pure Rust)
 
