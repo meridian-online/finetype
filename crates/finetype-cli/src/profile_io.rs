@@ -172,9 +172,16 @@ fn sniff_csv(
         opts.push_str(", sep=");
         opts.push_str(&crate::sql::sql_quote(&delim.to_string()));
     }
+    // `SkipRows` is a UBIGINT, and from duckdb 2.0.1 the `-json` output mode
+    // renders UBIGINT as a quoted string ("100") where 2.0.0 rendered a
+    // number. A string fails `as_u64`, every sniff came back `None`, and the
+    // read fell through to the bare auto-detect call that can widen the
+    // schema. Casting both counts to BIGINT, which every release renders as a
+    // JSON number, keeps the parse independent of that rendering.
     let query = format!(
-        "SELECT Delimiter AS delim, Quote AS quote, SkipRows AS skip, \
-         len(Columns) AS ncols, Prompt AS prompt FROM sniff_csv({input_literal}, {opts});"
+        "SELECT Delimiter AS delim, Quote AS quote, SkipRows::BIGINT AS skip, \
+         len(Columns)::BIGINT AS ncols, Prompt AS prompt \
+         FROM sniff_csv({input_literal}, {opts});"
     );
     let out = std::process::Command::new("duckdb")
         .arg("-json")
