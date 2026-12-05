@@ -1661,6 +1661,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "finetype-duckdb-sys"
+version = "0.6.68"
+
+[[package]]
 name = "finetype-eval"
 version = "0.6.68"
 dependencies = [
