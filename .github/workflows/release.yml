@@ -351,7 +351,8 @@ jobs:
       # --release-wiring refuses that: it requires a step fetching duckdb-cli-*
       # above every `--load` step in this job.
       #
-      # Same pin as ci.yml's `Install duckdb CLI` step.
+      # Same pin as the `Install duckdb CLI` step of ci.yml's doc-surface job:
+      # the DuckDB release the extension is built for.
       - name: Install duckdb CLI
         shell: bash
         run: |
