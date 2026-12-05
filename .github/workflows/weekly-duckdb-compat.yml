@@ -9,7 +9,7 @@ name: Weekly DuckDB release check
 #
 # Every Monday this compares the newest DuckDB stable release with the release
 # the bindings are vendored from (crates/finetype-duckdb-sys/vendor/SOURCE.txt)
-# and opens a tracking issue when they differ. Until that move ships, users on
+# and opens a tracking issue when DuckDB's is the later version. Until that move ships, users on
 # the newer DuckDB have no finetype build to install.
 #
 # It is a SIGNAL, never a gate: it blocks no release and no pull request.
@@ -47,11 +47,20 @@ jobs:
           if [ -z "$pinned" ]; then
             echo "::error::no tag line in crates/finetype-duckdb-sys/vendor/SOURCE.txt"; exit 1
           fi
-          echo "Latest DuckDB stable: $latest; built for: $pinned"
-          echo "latest=$latest" >> "$GITHUB_OUTPUT"
-          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
-      - name: Open a tracking issue when they differ
-        if: steps.versions.outputs.latest != steps.versions.outputs.pinned
+          # Newer, not merely different: DuckDB also publishes patch releases
+          # for older lines, and one of those can be the most recent release.
+          newer=false
+          if [ "$latest" != "$pinned" ] && [ "$(printf '%s\n%s\n' "$pinned" "$latest" | sort -V | tail -n 1)" = "$latest" ]; then
+            newer=true
+          fi
+          echo "Latest DuckDB stable: $latest; built for: $pinned; newer: $newer"
+          {
+            echo "latest=$latest"
+            echo "pinned=$pinned"
+            echo "newer=$newer"
+          } >> "$GITHUB_OUTPUT"
+      - name: Open a tracking issue when DuckDB's is newer
+        if: steps.versions.outputs.newer == 'true'
         uses: actions/github-script@v7
         env:
           LATEST: ${{ steps.versions.outputs.latest }}
