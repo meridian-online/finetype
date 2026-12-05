@@ -32,7 +32,7 @@ If any column fails to profile, or any later step fails, `run.sh` leaves the com
 
 ### Fit to publish
 
-The figures in `epoch/confusion.csv` and `epoch/summary.csv` are fit to publish and to cite at the release tag that carries them. They were measured on the finetype 0.6.68 release binary (`finetype-v0.6.68-aarch64-apple-darwin.tar.gz` from the v0.6.68 GitHub release, archive sha256 `d245f8fb…fe69b`, binary sha256 in `epoch/provenance.txt`), using its own 244-class model and 251-type taxonomy, with the SQL scoring described above, over 30 columns per member. Two runs gave identical results.
+The figures in `epoch/confusion.csv` and `epoch/summary.csv` are fit to publish and to cite at the release tag that carries them. They were measured on the finetype 0.6.68 release binary (`finetype-v0.6.68-aarch64-apple-darwin.tar.gz` from the v0.6.68 GitHub release, archive sha256 `d245f8fb871995cc04daef240ca8a9cb5ca111743207914d9dc9f164370fe69b`, binary sha256 in `epoch/provenance.txt`), using its own 244-class model and 251-type taxonomy, with the SQL scoring described above, over 30 columns per member. Two runs gave identical results.
 
 When citing them, say what the fixture is: synthetic columns, one per file, headed `value`. They measure what the values alone tell finetype, not how it does on a real table where a header such as `created_at_ms` also helps.
 
