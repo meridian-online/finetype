@@ -81,6 +81,32 @@ fn is_place_state_code(upper: &str) -> bool {
     STATE_CODES.contains(&upper) && !matches!(upper, "AA" | "AE" | "AP")
 }
 
+/// True when `v` is a whole part grouped by `group` in threes followed by
+/// `point` and a fraction: `1,234.56` for (`,`, `.`), `1.234,56` for (`.`, `,`).
+/// At least one group separator is required, so `234.56` is not grouped.
+fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
+    let v = v.strip_prefix('-').unwrap_or(v);
+    let Some((whole, fraction)) = v.split_once(point) else {
+        return false;
+    };
+    if fraction.is_empty() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let mut groups = whole.split(group);
+    let lead = groups.next().unwrap_or("");
+    if lead.is_empty() || lead.len() > 3 || !lead.bytes().all(|b| b.is_ascii_digit()) {
+        return false;
+    }
+    let mut count = 0;
+    for g in groups {
+        if g.len() != 3 || !g.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        count += 1;
+    }
+    count > 0
+}
+
 impl ColumnClassifier {
     /// Guards that must fire on the POST-sharpen label — including labels a
     /// header hint created via an early `return` inside `apply_header_sharpen`.
@@ -174,6 +200,9 @@ impl ColumnClassifier {
         // Luhn-valid by construction), so this one is header-gated too.
         self.imei_checksum_recovery(result, header, sample);
         self.s_expression_recovery(result, sample);
+        // Grouped point decimals (`1,234.56`): the model reads an all-grouped
+        // column as a comma-decimal type, whose cast turns 1,234.56 into 1.23.
+        self.grouped_point_decimal_recovery(result, sample);
         self.qualified_name_recovery(result, sample);
         self.filename_recovery(result, sample);
         self.delimited_array_recovery(result, sample);
@@ -756,6 +785,57 @@ impl ColumnClassifier {
         result.confidence = result.confidence.max(0.95);
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some("s_expression_recovery".to_string());
+        result.detected_locale = None;
+    }
+
+    /// `grouped_point_decimal_recovery` (default ON). Recovers
+    /// `representation.numeric.decimal_number` for a column of point decimals
+    /// whose whole part is grouped by commas in threes (`1,234.56`). When every
+    /// value is grouped, the model reads the column as a comma-decimal type
+    /// (`decimal_number_comma`, `finance.currency.amount_comma`), whose cast
+    /// reads the comma as the decimal mark; F5b can also turn a decimal_number
+    /// with no `f64`-parseable value into integer_number, whose rule rejects the
+    /// commas. Promote when >=90% of values pass decimal_number's own rule AND at
+    /// least one value is comma groups followed by a point fraction, a form only
+    /// point-decimal grouping writes, AND no value is the mirror form (point
+    /// groups followed by a comma fraction, `1.234,56`). A column of bare
+    /// `1,234` stays where it is: one comma before three digits is grouping or a
+    /// comma decimal, and the values cannot say which. No header gate: the
+    /// unambiguous value is the evidence. Value-based (0048), RHH-disableable.
+    fn grouped_point_decimal_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+        if rhh::is_disabled("grouped_point_decimal_recovery") {
+            return;
+        }
+        const LEAF: &str = "representation.numeric.decimal_number";
+        const SOURCES: [&str; 4] = [
+            "representation.numeric.decimal_number_comma",
+            "finance.currency.amount_comma",
+            "representation.numeric.integer_number",
+            "unknown",
+        ];
+        if !SOURCES.contains(&result.label.as_str()) {
+            return;
+        }
+        let Some(tax) = self.taxonomy.as_ref() else {
+            return;
+        };
+        let non_empty = non_empty_trimmed(sample);
+        if non_empty.len() < 3 {
+            return;
+        }
+        if !non_empty.iter().any(|v| is_grouped_decimal(v, ',', '.')) {
+            return;
+        }
+        if non_empty.iter().any(|v| is_grouped_decimal(v, '.', ',')) {
+            return;
+        }
+        if !label_validates_sample(tax, LEAF, sample) {
+            return;
+        }
+        let from = std::mem::replace(&mut result.label, LEAF.to_string());
+        result.confidence = result.confidence.max(0.90);
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some(format!("grouped_point_decimal_recovery:{from}"));
         result.detected_locale = None;
     }
 
