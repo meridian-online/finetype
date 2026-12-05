@@ -9,7 +9,8 @@
 //! - `json_schema`, `datapackage` — JSON Schema and Frictionless Data Package emitters
 
 pub mod checker;
-pub mod checksum;
+/// Check-digit validation, from the dependency-free `finetype-checksum` crate.
+pub use finetype_checksum as checksum;
 pub mod constraint_fit;
 pub mod datapackage;
 pub mod datetime_format;

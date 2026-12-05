@@ -1,0 +1,20 @@
+[package]
+name = "finetype-checksum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "README.md"
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords = ["checksum", "check-digit", "isbn", "iban", "luhn"]
+categories = ["text-processing", "wasm"]
+description = "Check-digit validation for identifier types (ISBN, IBAN, ISIN, LEI, Luhn, GS1 and more), as FineType runs it"
+
+# No dependencies, on purpose: this crate builds for wasm32-unknown-unknown so a
+# browser can run the same check-digit code finetype does.
+[dependencies]
+
+[dev-dependencies]
+# The taxonomy drift test parses labels/*.yaml; tests only, never the library.
+serde_yaml = { workspace = true }

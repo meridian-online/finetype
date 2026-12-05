@@ -1,0 +1,5303 @@
+{
+  "about": "Check-digit verdicts from finetype's native code. Regenerate with UPDATE_CHECKSUM_VECTORS=1 cargo test -p finetype-checksum-wasm --test vectors.",
+  "vectors": [
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "021000021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121000021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "031000021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "022000021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021100021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021010021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021001021"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021000121"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021000031"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021000022"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "111000025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "211000025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121000025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "112000025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111100025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111010025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111001025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111000125"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111000035"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111000026"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "021200025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121200025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "031200025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "022200025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021300025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021210025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021201025"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021200125"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021200035"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021200026"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "071000013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "171000013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "081000013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "072000013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071100013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071010013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071001013"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071000113"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071000023"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "071000014"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "011401533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "111401533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "021401533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "012401533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011501533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011411533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011402533"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011401633"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011401543"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "011401534"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": true,
+      "value": "121000358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "221000358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "131000358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "122000358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121100358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121010358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121001358"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121000458"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121000368"
+    },
+    {
+      "label": "finance.banking.aba_routing",
+      "scheme": "aba",
+      "valid": false,
+      "value": "121000359"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "GB29NWBK60161331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB39NWBK60161331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB20NWBK60161331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK70161331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK61161331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60261331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60171331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60162331926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161431926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161341926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161332926819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331026819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331936819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331927819"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331926919"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331926829"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "GB29NWBK60161331926810"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "DE89370400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE99370400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE80370400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89470400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89380400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89371400440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370500440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370410440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370401440532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400540532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400450532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400441532013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440632013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440542013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440533013000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532113000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532023000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532014000"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532013100"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532013010"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "DE89370400440532013001"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "FR7630006000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR8630006000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7730006000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7640006000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7631006000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630106000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630016000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630007000011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006100011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006010011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006001011234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000111234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000021234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000012234567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011334567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011244567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011235567890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234667890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234577890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234568890189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567990189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567800189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567891189"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567890289"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567890199"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "FR7630006000011234567890180"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "NL91ABNA0417164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL01ABNA0417164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL92ABNA0417164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA1417164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0517164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0427164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0418164300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417264300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417174300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417165300"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417164400"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417164310"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "NL91ABNA0417164301"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "ES9121000418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES0121000418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9221000418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9131000418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9122000418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121100418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121010418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121001418450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000518450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000428450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000419450200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418550200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418460200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418451200051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450300051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450210051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450201051332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200151332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200061332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200052332"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200051432"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200051342"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "ES9121000418450200051333"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": true,
+      "value": "IT60X0542811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT70X0542811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT61X0542811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X1542811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0642811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0552811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0543811101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542911101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542821101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542812101000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811201000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811111000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811102000000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101100000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101010000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101001000123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000100123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000010123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000001123456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000223456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000133456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000124456"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000123556"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000123466"
+    },
+    {
+      "label": "finance.banking.iban",
+      "scheme": "iban",
+      "valid": false,
+      "value": "IT60X0542811101000000123457"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "4532015112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5532015112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4632015112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4542015112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4533015112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532115112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532025112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532016112830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015212830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015122830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015113830366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112930366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112840366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112831366"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112830466"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112830376"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "4532015112830367"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "5425233430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "6425233430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5525233430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5435233430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5426233430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425333430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425243430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425234430109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233530109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233440109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233431109903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430209903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430119903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430100903"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430109003"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430109913"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "5425233430109904"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "374245455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "474245455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "384245455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "375245455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374345455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374255455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374246455400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245555400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245465400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245456400126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455500126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455410126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455401126"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455400226"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455400136"
+    },
+    {
+      "label": "finance.payment.credit_card_number",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "374245455400127"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": true,
+      "value": "037833100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "137833100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "047833100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "038833100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037933100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037843100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037834100"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037833200"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037833110"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "037833101"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": true,
+      "value": "17275R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "27275R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "18275R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17375R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17285R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17276R102"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17275R202"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17275R112"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "17275R103"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": true,
+      "value": "594918104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "694918104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "504918104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "595918104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594018104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594928104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594919104"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594918204"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594918114"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "594918105"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": true,
+      "value": "12345*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "22345*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "13345*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12445*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12355*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12346*109"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12345*209"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12345*119"
+    },
+    {
+      "label": "finance.securities.cusip",
+      "scheme": "cusip",
+      "valid": false,
+      "value": "12345*100"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": true,
+      "value": "BBG000BLNQ16"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG100BLNQ16"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG010BLNQ16"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG001BLNQ16"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BLNQ26"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BLNQ17"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": true,
+      "value": "BBG000B9XRY4"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG100B9XRY4"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG010B9XRY4"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG001B9XRY4"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000B0XRY4"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000B9XRY5"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": true,
+      "value": "BBG000BVPV84"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG100BVPV84"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG010BVPV84"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG001BVPV84"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BVPV94"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BVPV85"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": true,
+      "value": "BBG000BPH459"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG100BPH459"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG010BPH459"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG001BPH459"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BPH559"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BPH469"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000BPH450"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": true,
+      "value": "BBG000GZQ728"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG100GZQ728"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG010GZQ728"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG001GZQ728"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000GZQ828"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000GZQ738"
+    },
+    {
+      "label": "finance.securities.figi",
+      "scheme": "figi",
+      "valid": false,
+      "value": "BBG000GZQ729"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": true,
+      "value": "US0378331005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US1378331005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0478331005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0388331005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0379331005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378431005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378341005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378332005"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378331105"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378331015"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "US0378331006"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": true,
+      "value": "GB0002634946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB1002634946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0102634946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0012634946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0003634946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002734946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002644946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002635946"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002634046"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002634956"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "GB0002634947"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": true,
+      "value": "JP3633400001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP4633400001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3733400001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3643400001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3634400001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633500001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633410001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633401001"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633400101"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633400011"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "JP3633400002"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": true,
+      "value": "DE0007164600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE1007164600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0107164600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0017164600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0008164600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007264600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007174600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007165600"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007164700"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007164610"
+    },
+    {
+      "label": "finance.securities.isin",
+      "scheme": "isin",
+      "valid": false,
+      "value": "DE0007164601"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": true,
+      "value": "529900T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "629900T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "539900T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "520900T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529000T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529910T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529901T8BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529900T9BM49AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529900T8BM59AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529900T8BM40AURSDO55"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529900T8BM49AURSDO65"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "529900T8BM49AURSDO56"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": true,
+      "value": "213800WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "313800WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "223800WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "214800WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213900WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213810WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213801WSGIIZCXF1P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213800WSGIIZCXF2P572"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213800WSGIIZCXF1P672"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213800WSGIIZCXF1P582"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "213800WSGIIZCXF1P573"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": true,
+      "value": "549300MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "649300MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "559300MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "540300MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "549400MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "549310MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "549301MLUDYVRQOOXS22"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "549300MLUDYVRQOOXS32"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "549300MLUDYVRQOOXS23"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": true,
+      "value": "HWUPKR0MPOU8FGXBT394"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "HWUPKR1MPOU8FGXBT394"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "HWUPKR0MPOU9FGXBT394"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "HWUPKR0MPOU8FGXBT494"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "HWUPKR0MPOU8FGXBT304"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "HWUPKR0MPOU8FGXBT395"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": true,
+      "value": "001GPB6A9XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "101GPB6A9XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "011GPB6A9XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "002GPB6A9XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "001GPB7A9XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "001GPB6A0XPE8XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "001GPB6A9XPE9XJICC14"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "001GPB6A9XPE8XJICC24"
+    },
+    {
+      "label": "finance.securities.lei",
+      "scheme": "lei",
+      "valid": false,
+      "value": "001GPB6A9XPE8XJICC15"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": true,
+      "value": "0263494"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "1263494"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0363494"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0273494"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0264494"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0263594"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0263404"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "0263495"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": true,
+      "value": "B0WNLY7"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "B1WNLY7"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "B0WNLY8"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": true,
+      "value": "3134865"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "4134865"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3234865"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3144865"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3135865"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3134965"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3134875"
+    },
+    {
+      "label": "finance.securities.sedol",
+      "scheme": "sedol",
+      "valid": false,
+      "value": "3134866"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "MSCU1234566"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU2234566"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1334566"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1244566"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1235566"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1234666"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1234576"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSCU1234567"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "HLXU3456784"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU4456784"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3556784"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3466784"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3457784"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3456884"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3456794"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "HLXU3456785"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "CMAU6543210"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU7543210"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "CMAU6643210"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU6553210"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU6544210"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU6543310"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU6543220"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "CMAU6543211"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "TRIU7890125"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU8890125"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7990125"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7800125"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7891125"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7890225"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7890135"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "TRIU7890126"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": true,
+      "value": "MSKU2345671"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU3345671"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2445671"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2355671"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2346671"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2345771"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2345681"
+    },
+    {
+      "label": "geography.transportation.iso6346",
+      "scheme": "iso6346",
+      "valid": false,
+      "value": "MSKU2345672"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": true,
+      "value": "0000-0002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "1000-0002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0100-0002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0010-0002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0001-0002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-1002-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0102-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0012-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-2825-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1925-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1835-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1826-0097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1825-1097"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1825-0197"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1825-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-1825-0098"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": true,
+      "value": "0000-0002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "1000-0002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0100-0002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0010-0002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0001-0002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-1002-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0102-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0012-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-9079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-0079-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9179-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9089-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9070-593X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9079-693X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9079-503X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-9079-594X"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": true,
+      "value": "0000-0001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "1000-0001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0100-0001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0010-0001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0001-0001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-1001-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0101-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0011-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0002-5000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-6000-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5100-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5010-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5001-0007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5000-1007"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5000-0107"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5000-0017"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0001-5000-0008"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": true,
+      "value": "0000-0003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "1000-0003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0100-0003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0010-0003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0001-0003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-1003-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0103-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0013-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0004-1234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-2234-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1334-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1244-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1235-5674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1234-6674"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1234-5774"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1234-5684"
+    },
+    {
+      "label": "identity.academic.orcid",
+      "scheme": "orcid",
+      "valid": false,
+      "value": "0000-0003-1234-5675"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "5901234123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "6901234123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5001234123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5911234123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5902234123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901334123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901244123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901235123457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234223457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234133457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234124457"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234123557"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234123467"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5901234123458"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "96385074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "06385074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "97385074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96485074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96395074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96386074"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96385174"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96385084"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "96385075"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "4006381333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "5006381333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4106381333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4016381333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4007381333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006481333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006391333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006382333931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381433931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381343931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381334931"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381333031"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381333941"
+    },
+    {
+      "label": "identity.commerce.ean",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "4006381333932"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": true,
+      "value": "978-0-13-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "078-0-13-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "988-0-13-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "979-0-13-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-1-13-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-23-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-14-110362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-210362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-120362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-111362-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-110462-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-110372-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-110363-7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978-0-13-110362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": true,
+      "value": "0-13-110362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "1-13-110362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-23-110362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-14-110362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-210362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-120362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-111362-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-110462-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-110372-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-110363-8"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0-13-110362-9"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": true,
+      "value": "9780131103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "0780131103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9880131103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9790131103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9781131103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780231103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780141103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780132103627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131203627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131113627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131104627"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131103727"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131103637"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "9780131103628"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": true,
+      "value": "978 0 13 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "078 0 13 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "988 0 13 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "979 0 13 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 1 13 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 23 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 14 110362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 210362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 120362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 111362 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 110462 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 110372 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 110363 7"
+    },
+    {
+      "label": "identity.commerce.isbn",
+      "scheme": "isbn",
+      "valid": false,
+      "value": "978 0 13 110362 8"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": true,
+      "value": "0028-0836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "1028-0836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0128-0836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0038-0836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0029-0836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0028-1836"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0028-0936"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0028-0846"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0028-0837"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": true,
+      "value": "2434-561X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "3434-561X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2534-561X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2444-561X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2435-561X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2434-661X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2434-571X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "2434-562X"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": true,
+      "value": "0003-7516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "1003-7516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0103-7516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0013-7516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0004-7516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0003-8516"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0003-7616"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0003-7526"
+    },
+    {
+      "label": "identity.commerce.issn",
+      "scheme": "issn",
+      "valid": false,
+      "value": "0003-7517"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "042100005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "142100005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "052100005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "043100005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042200005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042110005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042101005264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100105264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100015264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100006264"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100005364"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100005274"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "042100005265"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "883028594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "983028594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "893028594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "884028594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883128594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883038594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883029594054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028694054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028504054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028595054"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028594154"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028594064"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "883028594055"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "012345678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "112345678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "022345678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "013345678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012445678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012355678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012346678905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345778905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345688905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345679905"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345678005"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345678915"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "012345678906"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": true,
+      "value": "614141000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "714141000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "624141000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "615141000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614241000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614151000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614142000036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141100036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141010036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141001036"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141000136"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141000046"
+    },
+    {
+      "label": "identity.commerce.upc",
+      "scheme": "gs1",
+      "valid": false,
+      "value": "614141000037"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": true,
+      "value": "51 824 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "61 824 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "52 824 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 924 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 834 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 825 753 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 853 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 763 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 754 556"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 753 656"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 753 566"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "51 824 753 557"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": true,
+      "value": "53004085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "63004085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "54004085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53104085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53014085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53005085616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004185616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004095616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004086616"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004085716"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004085626"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "53004085617"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": true,
+      "value": "91 345 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "01 345 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "92 345 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 445 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 355 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 346 678 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 778 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 688 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 679 901"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 678 001"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 678 911"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "91 345 678 902"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": true,
+      "value": "88 765 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "98 765 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "89 765 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 865 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 775 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 766 432 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 532 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 442 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 433 109"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 432 209"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 432 119"
+    },
+    {
+      "label": "identity.government.abn",
+      "scheme": "abn",
+      "valid": false,
+      "value": "88 765 432 100"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": true,
+      "value": "AB1234563"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB2234563"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1334563"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1244563"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1235563"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1234663"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1234573"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "AB1234564"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": true,
+      "value": "BS4567890"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS5567890"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4667890"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4577890"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4568890"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4567990"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4567800"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "BS4567891"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": true,
+      "value": "FH1357905"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH2357905"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1457905"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1367905"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1358905"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1357005"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1357915"
+    },
+    {
+      "label": "identity.medical.dea_number",
+      "scheme": "dea",
+      "valid": false,
+      "value": "FH1357906"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": true,
+      "value": "1234567893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "2234567893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1334567893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1244567893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1235567893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234667893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234577893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234568893"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234567993"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234567803"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1234567894"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": true,
+      "value": "1003000126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "2003000126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1103000126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1013000126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1004000126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003100126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003010126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003001126"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003000226"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003000136"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1003000127"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": true,
+      "value": "1992789457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "2992789457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1092789457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1902789457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1993789457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992889457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992799457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992780457"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992789557"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992789467"
+    },
+    {
+      "label": "identity.medical.npi",
+      "scheme": "npi",
+      "valid": false,
+      "value": "1992789458"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "7732-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "8732-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7832-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7742-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7733-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7732-28-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7732-19-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7732-18-6"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "64-17-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "74-17-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "65-17-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "64-27-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "64-18-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "64-17-6"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "50-78-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "60-78-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "51-78-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "50-88-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "50-79-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "50-78-3"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "7647-14-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "8647-14-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7747-14-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7657-14-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7648-14-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7647-24-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7647-15-5"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "7647-14-6"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "67-56-1"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "77-56-1"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "68-56-1"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "67-66-1"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "67-57-1"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "67-56-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": true,
+      "value": "71-43-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "81-43-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "72-43-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "71-53-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "71-44-2"
+    },
+    {
+      "label": "representation.scientific.cas_number",
+      "scheme": "cas",
+      "valid": false,
+      "value": "71-43-3"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "490154203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "590154203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "400154203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "491154203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490254203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490164203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490155203237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154303237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154213237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154204237518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203337518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203247518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203238518"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203237618"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203237528"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "490154203237519"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "352043068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "452043068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "362043068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "353043068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352143068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352053068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352044068649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043168649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043078649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043069649148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068749148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068659148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068640148"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068649248"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068649158"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "352043068649149"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": true,
+      "value": "011245002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "111245002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "021245002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "012245002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011345002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011255002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011246002151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245102151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245012151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245003151205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002251205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002161205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002152205"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002151305"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002151215"
+    },
+    {
+      "label": "technology.code.imei",
+      "scheme": "luhn",
+      "valid": false,
+      "value": "011245002151206"
+    }
+  ]
+}

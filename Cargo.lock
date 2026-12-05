@@ -1598,6 +1598,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "finetype-checksum"
+version = "0.6.68"
+dependencies = [
+ "serde_yaml",
+]
+
+[[package]]
+name = "finetype-checksum-wasm"
+version = "0.6.68"
+dependencies = [
+ "finetype-checksum",
+ "finetype-core",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "finetype-cli"
 version = "0.6.68"
 dependencies = [
@@ -1624,6 +1641,7 @@ name = "finetype-core"
 version = "0.6.68"
 dependencies = [
  "chrono",
+ "finetype-checksum",
  "glob",
  "indexmap",
  "jsonschema",
