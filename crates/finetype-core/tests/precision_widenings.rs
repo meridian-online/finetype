@@ -36,6 +36,12 @@
 //!      beside the letters in the renewal-month table keyed on that character.
 //!      Only `9` is admitted, not any digit.
 //!
+//!   5. `representation.numeric.decimal_number` — a second alternation takes a
+//!      point decimal whose whole part is grouped by commas in threes
+//!      (`1,234.56`), the commonest number form in English-language exports.
+//!      The groups are fixed at three digits, so a comma decimal (`3,14`) or a
+//!      misplaced comma (`1,23.4`) still rejects.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -3242,4 +3248,45 @@ fn abbreviated_month_detector_leaves_spelled_out_months_to_long_full_month() {
             "{spelled:?}"
         );
     }
+}
+
+/// Widening 5 — `representation.numeric.decimal_number` accepts a point
+/// decimal grouped by commas in threes.
+///
+/// ACCEPT-set: grouped values with and without a fractional part, negative
+/// values and several groups. REJECT-set: groups of the wrong width, a lead
+/// group over three digits, comma decimals (the `decimal_number_comma` shape),
+/// grouping mixed with scientific notation, and stray separators.
+#[test]
+fn widening_decimal_number_accepts_comma_grouping() {
+    assert_pattern_boundary(
+        "representation.numeric.decimal_number",
+        // ACCEPT
+        &[
+            "1,234.56",
+            "12,345.67",
+            "999,999.9",
+            "-1,234.56",
+            "1,000,000.5",
+            "1,234",
+            "-12,345",
+            // The ungrouped contract stays.
+            "999.99",
+            "0.75",
+        ],
+        // REJECT
+        &[
+            "3,14",       // comma decimal (decimal_number_comma)
+            "1,234,56",   // comma decimal with grouping-looking digits
+            "1,23.4",     // group of two
+            "1,2345.6",   // group of four
+            "1234,567.8", // lead group over three digits
+            ",123.4",     // no lead group
+            "1,234.",     // point with no fraction
+            "1,,234.5",   // doubled separator
+            "1,234.5e3",  // grouping mixed with scientific notation
+            "1.234,56",   // comma-decimal with point grouping
+            "1, 234.56",  // space inside the number
+        ],
+    );
 }
