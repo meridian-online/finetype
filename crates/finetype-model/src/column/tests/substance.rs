@@ -3198,3 +3198,90 @@ fn alpha3_recovery_admits_world_bank_aggregates_only_with_many_countries() {
     );
     assert_ne!(few, "geography.location.country_code_alpha3");
 }
+
+fn grouped_recover(header: &str, values: &[&str], sense: &str) -> ColumnResult {
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(shipped_taxonomy());
+    cc.compose_from_sense(header, &vals(values), sense, 0.8)
+        .unwrap()
+}
+
+#[test]
+fn grouped_point_decimal_recovery_is_default_on() {
+    assert!(!rhh::is_disabled("grouped_point_decimal_recovery"));
+}
+
+#[test]
+fn grouped_point_decimal_recovery_promotes_all_grouped_columns() {
+    // Every value grouped: the model's comma-decimal reading would cast
+    // 1,234.56 to 1.23. Each attractor recovers to decimal_number.
+    let vals = ["1,234.56", "12,345.67", "2,500.00", "999,999.9", "3,210.05"];
+    for sense in [
+        "representation.numeric.decimal_number_comma",
+        "finance.currency.amount_comma",
+        "representation.numeric.integer_number",
+    ] {
+        let r = grouped_recover("measure", &vals, sense);
+        assert_eq!(
+            r.label, "representation.numeric.decimal_number",
+            "from {sense}: rule was {:?}",
+            r.disambiguation_rule
+        );
+    }
+}
+
+#[test]
+fn grouped_point_decimal_recovery_takes_a_mixed_column() {
+    let r = grouped_recover(
+        "value",
+        &["1,234.56", "999.99", "12,345.67", "0.75"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_leaves_comma_decimal_columns() {
+    // Point-grouped comma decimals are the genuine decimal_number_comma shape.
+    let r = grouped_recover(
+        "betrag",
+        &["1.234,56", "12.345,67", "999,99", "0,75"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_needs_an_unambiguous_value() {
+    // 1,234 alone is grouping or a comma decimal; with no comma-then-point
+    // value the column is left as the model read it.
+    let r = grouped_recover(
+        "population",
+        &["1,234", "12,345", "45,678", "100,000"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_declines_a_mixed_convention_column() {
+    // One value in each convention: the column does not say which it is.
+    let r = grouped_recover(
+        "measure",
+        &["1,234.56", "1.234,56", "12,345.67", "2,500.00"],
+        "finance.currency.amount_comma",
+    );
+    assert_eq!(r.label, "finance.currency.amount_comma");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_leaves_other_labels() {
+    // A US currency amount already validates grouped values and casts them.
+    let r = grouped_recover(
+        "price",
+        &["1,234.56", "12,345.67", "2,500.00"],
+        "finance.currency.amount",
+    );
+    assert_eq!(r.label, "finance.currency.amount");
+}

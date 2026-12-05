@@ -483,6 +483,38 @@ fn golden_profile_numeric_edge_cases() {
     );
 }
 
+/// Point decimals grouped by commas (`1,234.56`): a column mixing grouped and
+/// ungrouped values, and one where every value is grouped. Each must profile as
+/// a point-decimal type (decimal_number, or the US-format currency amount the
+/// model may choose), pass that type's rule on every value, and, as
+/// decimal_number, cast through a transform that drops the commas. None may be
+/// a comma-decimal type, whose cast reads 1,234.56 as 1.23.
+#[test]
+#[ignore]
+fn golden_profile_grouped_point_decimals() {
+    let profile = run_profile_json(&fixture_path("grouped_point_decimals.csv"));
+    let columns = profile["columns"].as_array().expect("columns array");
+    assert_eq!(columns.len(), 2);
+    for col in columns {
+        let name = col["column"].as_str().unwrap_or("?");
+        let label = col["type"].as_str().unwrap_or("");
+        assert!(
+            matches!(
+                label,
+                "representation.numeric.decimal_number" | "finance.currency.amount"
+            ),
+            "{name}: {col}"
+        );
+        assert_eq!(col["validation_pass_rate"], 1.0, "{name}: {col}");
+        if label == "representation.numeric.decimal_number" {
+            assert_eq!(
+                col["transform"], "CAST(REPLACE({col}, ',', '') AS DOUBLE)",
+                "{name}: {col}"
+            );
+        }
+    }
+}
+
 #[test]
 #[ignore]
 fn golden_profile_categoricals() {
