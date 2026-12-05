@@ -52,6 +52,13 @@ if [ ! -f "$MANIFEST" ]; then
     exit 1
 fi
 
+if [ -n "${EVAL_OUTPUT_DIR:-}" ] && [ -z "${EVAL_SQL:-}" ]; then
+    # eval_profile.sql reads eval/eval_output itself, so it would score stale
+    # files rather than the ones this run writes elsewhere.
+    echo "ERROR: EVAL_OUTPUT_DIR needs an EVAL_SQL that reads it"
+    exit 1
+fi
+
 # Allow override via env var
 FINETYPE="${FINETYPE:-$REPO_ROOT/target/release/finetype}"
 if [ ! -x "$FINETYPE" ]; then
@@ -59,7 +66,12 @@ if [ ! -x "$FINETYPE" ]; then
     (cd "$REPO_ROOT" && cargo build --release -p finetype-cli 2>&1)
 fi
 
-OUTPUT_DIR="$REPO_ROOT/eval/eval_output"
+# EVAL_OUTPUT_DIR and EVAL_SQL let another measurement (eval/confusion/run.sh)
+# reuse phases 1 and 2 with its own output directory and scoring query. The
+# scoring query can read the directory back with getenv('EVAL_OUTPUT_DIR').
+OUTPUT_DIR="${EVAL_OUTPUT_DIR:-$REPO_ROOT/eval/eval_output}"
+EVAL_SQL="${EVAL_SQL:-eval/eval_profile.sql}"
+export EVAL_OUTPUT_DIR="$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
 
 # ── Phase 1: Profile all unique datasets ────────────────────────────────────
@@ -165,7 +177,7 @@ printf "  %d ground truth annotations extracted\n" "$GT_COUNT"
 printf "\n\033[1m═══ Phase 3: Running evaluation ═══\033[0m\n"
 
 cd "$REPO_ROOT"
-duckdb < eval/eval_profile.sql
+duckdb < "$EVAL_SQL"
 
 printf "\n\033[32m═══ Profile evaluation complete ═══\033[0m\n"
 printf "  Results: %s\n" "$PROFILE_RESULTS"

@@ -1,0 +1,6 @@
+true_type,columns,correct,recall,recall_ci95_low,recall_ci95_high
+datetime.epoch.unix_microseconds,30,21,0.7,0.5212,0.8334
+datetime.epoch.unix_milliseconds,30,25,0.8333,0.6644,0.9266
+datetime.epoch.unix_seconds,30,23,0.7667,0.5907,0.8821
+datetime.timestamp.epoch_nanoseconds,30,22,0.7333,0.5555,0.8582
+representation.numeric.integer_number,30,25,0.8333,0.6644,0.9266
