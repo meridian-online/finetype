@@ -337,7 +337,7 @@ def check_against_tag(artifacts: list[Path], tag: str) -> list[str]:
             )
         lines.append(
             f"   {path.name}: {stamped}  ({fields['abi_type']}, {fields['platform']}, "
-            f"DuckDB floor {fields['duckdb_version']})"
+            f"DuckDB {fields['duckdb_version']})"
         )
     return lines
 
@@ -1431,7 +1431,7 @@ def _stamp(
     written: the first cut passed `-p osx_arm64`, and on a linux runner the
     three LOAD cases failed with "built for the platform 'osx_arm64', but we can
     only load extensions built for platform 'linux_amd64'". The ABI type and the
-    DuckDB floor are the same shape of constant and are read the same way. Pass
+    DuckDB version are the same shape of constant and are read the same way. Pass
     `platform` only to make a fixture that is DELIBERATELY not this machine's.
     """
 
@@ -2137,7 +2137,7 @@ label: str, edits: dict, want: int, expect_text: str = "") -> None:
             "the duckdb CLI fetch replaced by a comment naming the asset",
             {RELEASE_WORKFLOW: sub(
                 "          curl -fsSL -o duckdb.tar.gz "
-                "https://github.com/duckdb/duckdb/releases/download/v2.0.0/"
+                "https://github.com/duckdb/duckdb/releases/download/v2.0.1/"
                 "duckdb-cli-linux-amd64.tar.gz\n",
                 "          # the duckdb-cli-linux-amd64.tar.gz pin is shared with ci.yml\n"
                 '          echo "installing the duckdb CLI"\n')},

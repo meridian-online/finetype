@@ -1,25 +1,18 @@
-name: Weekly DuckDB compatibility
+name: Weekly DuckDB release check
 
-# Early-warning canary: build the finetype extension against the LATEST DuckDB
-# stable (resolved dynamically) and against DuckDB main, every Monday. A red run
-# means a DuckDB version that users will soon be forced onto (via the
-# community-extensions registry rebuild) breaks our build — caught here on our
-# own schedule instead of as a published-build 404.
+# The extension registers through DuckDB's v2 C API, which DuckDB ships as
+# unstable: a build loads on exactly the DuckDB release it was made for, and
+# the API's function table can change between patch releases. So a new DuckDB
+# release is never picked up by rebuilding. It is a change to this repository:
+# new vendored headers, regenerated bindings, a new version pin. "Moving to a
+# new DuckDB release" in docs/RELEASE.md is the checklist.
 #
-# Kept SEPARATE from MainDistributionPipeline.yml so a compat failure is a
-# SIGNAL, never a gate: it does not block releases or PR merges.
+# Every Monday this compares the newest DuckDB stable release with the release
+# the bindings are vendored from (crates/finetype-duckdb-sys/vendor/SOURCE.txt)
+# and opens a tracking issue when they differ. Until that move ships, users on
+# the newer DuckDB have no finetype build to install.
 #
-# Faithful mirror of the real build (MainDistributionPipeline.yml): same
-# reusable workflow @ref, ci_tools_version, extra_toolchains and exclude_archs
-# as its untagged runs, which build no macOS binary —
-# ONLY duckdb_version varies. So a red here is "the new DuckDB broke our shipped
-# build recipe", not a build-infra mismatch.
-#
-# Note on the @ref: GitHub does not allow expressions in a reusable-workflow
-# `uses:` ref, so it is pinned to the same extension-ci-tools commit as
-# production (the v2.0-cyanoptera branch head on 2026-10-22; that repo has no
-# v2.0.0 tag yet, and has no tag tracking every DuckDB patch). The moving target is the `duckdb_version` INPUT, which does
-# accept an expression.
+# It is a SIGNAL, never a gate: it blocks no release and no pull request.
 
 on:
   schedule:
@@ -34,88 +27,65 @@ permissions:
   contents: read
 
 jobs:
-  resolve-stable:
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.latest.outputs.tag }}
-    steps:
-      - id: latest
-        run: |
-          tag=$(curl -fsSL https://api.github.com/repos/duckdb/duckdb/releases/latest | jq -r .tag_name)
-          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
-            echo "::error::could not resolve latest DuckDB stable tag"; exit 1
-          fi
-          echo "Latest DuckDB stable: $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  # Build against the latest RELEASED DuckDB — the version users get next.
-  build-stable:
-    needs: resolve-stable
-    # extension-ci-tools has no v2.0.0 tag yet: pinned to the head of its
-    # v2.0-cyanoptera branch on 2026-10-22. Move to the tag once one exists.
-    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@78bd1e4abbd543822166d5b07644751ba1fc6e8d
-    with:
-      duckdb_version: ${{ needs.resolve-stable.outputs.tag }}
-      ci_tools_version: 78bd1e4abbd543822166d5b07644751ba1fc6e8d
-      extension_name: finetype
-      extra_toolchains: 'rust;python3'
-      # The 2.0 workflow's default `auto` mode skips platforms it judges
-      # redundant, so it is turned off. macOS is excluded, as it is on every
-      # untagged run of MainDistributionPipeline.yml: GitHub's free plan runs at
-      # most five macOS jobs at a time across the organisation, and the Macs
-      # every session builds on cover that platform.
-      reduced_ci_mode: 'disabled'
-      exclude_archs: 'wasm_mvp;wasm_eh;wasm_threads;linux_amd64_musl;linux_arm64_musl;windows_arm64;windows_amd64_mingw;osx_arm64;osx_amd64'
-
-  # Build against DuckDB main — earliest warning of an upstream API change.
-  # Optional/noisier than build-stable; drop this job if main churn is annoying.
-  build-main:
-    # extension-ci-tools has no v2.0.0 tag yet: pinned to the head of its
-    # v2.0-cyanoptera branch on 2026-10-22. Move to the tag once one exists.
-    uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@78bd1e4abbd543822166d5b07644751ba1fc6e8d
-    with:
-      duckdb_version: main
-      ci_tools_version: 78bd1e4abbd543822166d5b07644751ba1fc6e8d
-      extension_name: finetype
-      extra_toolchains: 'rust;python3'
-      # The 2.0 workflow's default `auto` mode skips platforms it judges
-      # redundant, so it is turned off. macOS is excluded, as it is on every
-      # untagged run of MainDistributionPipeline.yml: GitHub's free plan runs at
-      # most five macOS jobs at a time across the organisation, and the Macs
-      # every session builds on cover that platform.
-      reduced_ci_mode: 'disabled'
-      exclude_archs: 'wasm_mvp;wasm_eh;wasm_threads;linux_amd64_musl;linux_arm64_musl;windows_arm64;windows_amd64_mingw;osx_arm64;osx_amd64'
-
-  # File a tracking issue on failure so it survives past the owner's email.
-  notify:
-    needs: [resolve-stable, build-stable, build-main]
-    if: failure()
+  compare:
+    name: The newest DuckDB release is the one the extension is built for
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/checkout@v5
+      - id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api repos/duckdb/duckdb/releases/latest --jq .tag_name)
+          if [ -z "$latest" ] || [ "$latest" = "null" ]; then
+            echo "::error::could not resolve the latest DuckDB stable tag"; exit 1
+          fi
+          pinned=$(sed -n 's/^tag: *//p' crates/finetype-duckdb-sys/vendor/SOURCE.txt)
+          if [ -z "$pinned" ]; then
+            echo "::error::no tag line in crates/finetype-duckdb-sys/vendor/SOURCE.txt"; exit 1
+          fi
+          echo "Latest DuckDB stable: $latest; built for: $pinned"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+      - name: Open a tracking issue when they differ
+        if: steps.versions.outputs.latest != steps.versions.outputs.pinned
+        uses: actions/github-script@v7
+        env:
+          LATEST: ${{ steps.versions.outputs.latest }}
+          PINNED: ${{ steps.versions.outputs.pinned }}
         with:
           script: |
             const label = 'duckdb-compat';
+            const { LATEST: latest, PINNED: pinned } = process.env;
+            const { owner, repo } = context.repo;
             // Ensure the label exists (create-if-missing) so issue creation can't 404 on it.
             try {
-              await github.rest.issues.getLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label });
+              await github.rest.issues.getLabel({ owner, repo, name: label });
             } catch (e) {
-              await github.rest.issues.createLabel({ owner: context.repo.owner, repo: context.repo.repo, name: label, color: 'fbca04' });
+              await github.rest.issues.createLabel({ owner, repo, name: label, color: 'fbca04' });
             }
-            const stable = ${{ toJSON(needs.resolve-stable.outputs.tag) }};
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const title = `DuckDB ${latest} is out; the extension is built for ${pinned}`;
+            // One issue per DuckDB release, not one per Monday.
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, labels: label, state: 'open',
+            });
+            if (open.some(issue => issue.title === title)) {
+              core.info(`already tracked: ${title}`);
+              return;
+            }
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title: `Weekly DuckDB compat build failed — stable ${stable} (run ${context.runId})`,
+              owner,
+              repo,
+              title,
               body: [
-                `The scheduled build against the latest DuckDB stable (\`${stable}\`) and/or \`main\` failed.`,
+                `DuckDB's newest stable release is \`${latest}\`. The extension's bindings are vendored from \`${pinned}\`, and a build loads on that release only, so DuckDB ${latest} users have no finetype build until the extension moves.`,
                 ``,
-                `This is the early-warning canary — it does NOT block releases or merges. Fix on your own schedule before the community-extensions registry rebuilds finetype against this DuckDB.`,
+                `The steps are under "Moving to a new DuckDB release" in \`docs/RELEASE.md\`.`,
                 ``,
-                `Run: ${run}`,
+                `This check blocks no release and no merge.`,
               ].join('\n'),
               labels: [label],
             });
