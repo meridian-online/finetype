@@ -89,12 +89,12 @@ fn dgd_ac01b_emit_precise_audit_tsv() {
     std::fs::write(&out_path, &contents)
         .unwrap_or_else(|e| panic!("write {}: {}", out_path.display(), e));
 
-    // Spec verification — 252 rows ± 1, non-zero on both sides (251 prior +
-    // geography.location.country_code_alpha3).
+    // Spec verification — 253 rows ± 1, non-zero on both sides (252 prior +
+    // identity.occupation.soc).
     let n = keys.len();
     assert!(
-        (251..=253).contains(&n),
-        "expected 252 ± 1 taxonomy rows, got {n}"
+        (252..=254).contains(&n),
+        "expected 253 ± 1 taxonomy rows, got {n}"
     );
     assert!(
         n_precise_true >= 1,

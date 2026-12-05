@@ -151,6 +151,7 @@ impl ColumnClassifier {
         self.unlocode_membership_recovery(result, sample);
         self.timezone_abbreviation_recovery(result, header, sample);
         self.naics_industry_recovery(result, header, sample);
+        self.soc_occupation_recovery(result, sample);
         // IMMEDIATELY BEFORE ticker_membership_recovery — ordering is
         // load-bearing: the veto demotes a short-uppercase protein_sequence
         // overcall to `unknown`, and the ticker recovery below can then still
@@ -303,6 +304,52 @@ impl ColumnClassifier {
         result.disambiguation_applied = true;
         result.disambiguation_rule =
             Some(format!("naics_industry_recovery:{}", header.to_lowercase()));
+        result.detected_locale = None;
+    }
+
+    /// `soc_occupation_recovery` (default ON). Recovers the
+    /// `identity.occupation.soc` leaf. The shipped 244-dim model cannot predict
+    /// it, so a column of hyphenated 2018 SOC codes (`15-1252`) lands on a
+    /// code or id attractor. Promote from any source label when >=90% of the
+    /// non-empty values are members of the published list
+    /// (`membership::soc_codes`, labels/sets/soc_codes.txt) AND >=3 distinct
+    /// values pass. No header gate, unlike NAICS: the hyphenated shape is not
+    /// value-identical with an integer, and only 1,447 of the 230,000
+    /// major-group-prefixed `NN-NNNN` codes are members (~0.6%), so a column
+    /// clearing 90% membership is SOC by its values alone. A month-year date
+    /// column (`11-2021`) touches the list only in November, so it cannot
+    /// reach 90%. Value-based (0048), RHH-disableable.
+    fn soc_occupation_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+        if rhh::is_disabled("soc_occupation_recovery") {
+            return;
+        }
+        const LEAF: &str = "identity.occupation.soc";
+        if result.label == LEAF {
+            return;
+        }
+        let mut checked = 0usize;
+        let mut passed = 0usize;
+        let mut distinct_pass: std::collections::HashSet<&str> = std::collections::HashSet::new();
+        for v in sample {
+            let t = v.trim();
+            if t.is_empty() {
+                continue;
+            }
+            checked += 1;
+            if finetype_core::membership::soc_codes(t) {
+                passed += 1;
+                distinct_pass.insert(t);
+            }
+        }
+        // >=90% 2018 SOC membership AND >=3 DISTINCT passing values.
+        if checked < 3 || distinct_pass.len() < 3 || passed * 10 < checked * 9 {
+            return;
+        }
+        let from = result.label.clone();
+        result.label = LEAF.to_string();
+        result.confidence = result.confidence.max(0.95);
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some(format!("soc_occupation_recovery:{from}"));
         result.detected_locale = None;
     }
 

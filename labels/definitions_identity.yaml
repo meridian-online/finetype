@@ -1621,3 +1621,66 @@ identity.industry.naics:
     its values are in the set, still read US codes only, so a column of
     Canadian codes is valid against the pattern but is neither recovered
     nor kept as naics.
+
+# ═════════════════════════════════════════════════════════════════════
+# CATEGORY: occupation
+#
+# Occupation classification codes (US SOC 2018; future: ISCO-08, UK SOC
+# 2020, ANZSCO). Added 2026-12-05: a code list Meridian hosts as reference
+# data, carried by BLS wage estimates, Department of Labor H-1B and labor
+# condition application disclosures, O*NET and job-posting data.
+# ═════════════════════════════════════════════════════════════════════
+
+identity.occupation.soc:
+  title: "US SOC Occupation Code"
+  description: >
+    US Standard Occupational Classification (2018 SOC) code, written in
+    the hyphenated form: a two-digit major group, a hyphen and four digits
+    (15-1252 Software Developers). All four levels share the shape: major
+    group (15-0000), minor group (15-1200), broad occupation (15-1250) and
+    detailed occupation (15-1252).
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: VARCHAR
+  frictionless:
+    type: string
+  format_string: null
+  transform: "CAST({col} AS VARCHAR)"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    # Major groups are the odd numbers 11-53, plus 55 (Military Specific).
+    pattern: "^(1[13579]|2[13579]|3[13579]|4[13579]|5[135])-[0-9]{4}$"
+    minLength: 7
+    maxLength: 7
+  # Closed-set substance: the shape pattern accepts any of 230,000
+  # major-group-prefixed codes; membership against the 1,447 published
+  # 2018 SOC codes is what distinguishes a real occupation code (Precision
+  # Principle). Set: labels/sets/soc_codes.txt (BLS, public domain).
+  membership: soc_codes
+  tier: [VARCHAR, occupation]
+  aliases: [soc_code, occupation_code, occ_code]
+  samples:
+    - "15-1252"
+    - "11-1011"
+    - "29-1141"
+    - "41-2031"
+    - "53-3032"
+  icon: briefcase
+  canonical: "https://www.bls.gov/soc/"
+  references:
+    - "https://www.bls.gov/soc/"
+    - "https://www.onetcenter.org/taxonomy/2019/structure.html"
+  notes: >
+    Model-invisible (the shipped 244-dim default cannot predict it);
+    recovered at profile time by the deterministic soc_occupation_recovery
+    Sharpen guard (>=90% set membership, >=3 distinct values, no header
+    gate: a random code of this shape is a member about 0.6% of the time,
+    so a column clearing 90% membership is SOC by its values alone). Out of
+    scope, by design: the unhyphenated six-digit form (151252), which is
+    value-identical to a six-digit NAICS code; the O*NET-SOC form with a
+    two-digit suffix (15-1252.00), a candidate sibling; the BLS wage
+    estimates' all-occupations total 00-0000, which is not a 2018 SOC code
+    (a column carrying it as one row in many still clears 90%); and the
+    UK's four-digit SOC 2020 unit groups.

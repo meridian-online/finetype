@@ -11,7 +11,7 @@ ticker; the ICAO list does not).
 Format: one code per line, sorted, `#` lines and blank lines ignored. Case
 folding is per-set and chosen by the `membership.rs` predicate to match the
 code's convention: the airport sets fold to UPPERCASE, `tld_codes` to
-lowercase, `naics_codes` is digits (trim-only). Each file records its source,
+lowercase, `naics_codes` and `soc_codes` are digits (trim-only). Each file records its source,
 licence, snapshot date, and extraction rule in its header.
 
 ## Regeneration
@@ -26,6 +26,16 @@ licence, snapshot date, and extraction rule in its header.
   (public domain): distinct codes matching `^[0-9]{2,6}$`, with the three
   sector ranges (31-33, 44-45, 48-49) expanded into individual 2-digit codes,
   sorted.
+- `soc_codes.txt` — US 2018 Standard Occupational Classification codes
+  (BLS, public domain), all four levels (23 major, 98 minor, 459 broad, 867
+  detailed = 1,447) in the hyphenated `NN-NNNN` form. BLS refuses scripted
+  downloads, so the list is taken from the O*NET Resource Center's SOC
+  structure page, which prints every 2018 SOC code beside its O*NET-SOC
+  children: download `https://www.onetcenter.org/taxonomy/2019/structure.html`,
+  take the distinct matches of `[0-9]{2}-[0-9]{4}` (the seven-character SOC
+  prefix of each O*NET-SOC code), sort. Check the result has 1,447 codes, 867
+  of them not ending in 0. The list is revised about once a decade (BLS plans a
+  2028 revision).
 - `tld_codes.txt` — from IANA (public data): download
   `https://data.iana.org/TLD/tlds-alpha-by-domain.txt`, drop the leading
   `# Version` comment, lower-case, sort. Refresh opportunistically; new gTLD
