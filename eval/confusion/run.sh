@@ -75,16 +75,22 @@ if [ "$GOT" -ne "$EXPECTED" ]; then
     exit 1
 fi
 
+# Results go to a staging directory first and move into the group's
+# directory only once every step has succeeded, so a failed run leaves the
+# committed files untouched. -init /dev/null keeps a user's ~/.duckdbrc
+# (.timer on, .headers off) out of the CSVs.
+STAGE="$WORK/stage"
+mkdir "$STAGE"
 query() {
-    EVAL_OUTPUT_DIR="$WORK/out" duckdb -no-agent -csv \
+    EVAL_OUTPUT_DIR="$WORK/out" duckdb -no-agent -init /dev/null -csv \
         -c ".read $SCRIPT_DIR/confusion.sql" "$@"
 }
-query -c "SELECT * FROM confusion" > "$GROUP_DIR/confusion.csv"
-query -c "SELECT * FROM summary" > "$GROUP_DIR/summary.csv"
+query -c "SELECT * FROM confusion" > "$STAGE/confusion.csv"
+query -c "SELECT * FROM summary" > "$STAGE/summary.csv"
 if [ -f "$GROUP_DIR/strata.csv" ]; then
     CONFUSION_STRATA="$GROUP_DIR/strata.csv" query \
         -c ".read $SCRIPT_DIR/by_stratum.sql" -c "SELECT * FROM by_stratum" \
-        > "$GROUP_DIR/by_stratum.csv"
+        > "$STAGE/by_stratum.csv"
 fi
 
 # finetype names on stderr how many classes its model has and how many types
@@ -98,6 +104,19 @@ MODEL=$(echo "$PROBE" | grep -m1 'Loaded multi-branch' || echo "no model line pr
 TAXONOMY=$(echo "$PROBE" | grep -m1 'Loaded taxonomy' || echo "no taxonomy line printed")
 
 sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+# The fixture hash covers every data file the manifest names plus strata.csv,
+# so changed values change it even when the manifest is byte-identical.
+fixture_sha256() {
+    {
+        awk -F, 'NR > 1 { print $2 }' "$MANIFEST" | while read -r f; do
+            case "$f" in /*) ;; *) f="$REPO_ROOT/$f" ;; esac
+            echo "$(sha256 "$f") $(basename "$f")"
+        done
+        if [ -f "$GROUP_DIR/strata.csv" ]; then
+            echo "$(sha256 "$GROUP_DIR/strata.csv") strata.csv"
+        fi
+    } | LC_ALL=C sort | shasum -a 256 | cut -d' ' -f1
+}
 {
     echo "measured: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "finetype: $("$FINETYPE" --version)"
@@ -106,8 +125,11 @@ sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
     echo "model: $MODEL"
     echo "working_directory: empty temporary directory, FINETYPE_MODEL unset"
     echo "manifest_sha256: $(sha256 "$MANIFEST")"
+    echo "fixture_sha256: $(fixture_sha256)"
     echo "columns: $EXPECTED"
-} > "$GROUP_DIR/provenance.txt"
+} > "$STAGE/provenance.txt"
+
+mv "$STAGE"/* "$GROUP_DIR/"
 
 echo ""
 cat "$GROUP_DIR/summary.csv"

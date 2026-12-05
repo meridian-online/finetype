@@ -24,9 +24,9 @@ The run writes these files into the group's directory:
 - **`confusion.csv`**: one row per (true type, predicted type) pair that occurred, with the number of columns and their share of the true type's columns.
 - **`summary.csv`**: per true type, the number of columns, how many were labelled exactly right, that share (recall), and its 95% Wilson interval.
 - **`by_stratum.csv`**: the same confusion split by a property the fixture generator chose for each column, when the group has a `strata.csv` naming it.
-- **`provenance.txt`**: when it ran, the finetype version, the sha256 of the binary and of the manifest, the model's class count and the taxonomy's type count as finetype printed them, and the column count.
+- **`provenance.txt`**: when it ran, the finetype version, the sha256 of the binary, of the manifest and of the fixture's data files and strata, the model's class count and the taxonomy's type count as finetype printed them, and the column count.
 
-If any column fails to profile, `run.sh` writes nothing, so a published breakdown always covers the whole fixture.
+If any column fails to profile, or any later step fails, `run.sh` leaves the committed files untouched: it stages every output and moves them into place only once all have been written. A published breakdown therefore always covers the whole fixture, and its provenance always matches its figures.
 
 ## Epoch units
 
