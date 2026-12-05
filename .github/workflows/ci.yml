@@ -987,16 +987,11 @@ jobs:
       - name: Install duckdb CLI
         # duckdb is a hard runtime dependency (choice 0100): `profile` and
         # `validate` shell out to it for CSV/Parquet ingestion. smoke.sh exercises
-        # `profile`, so the CLI must be on PATH.
-        #
-        # v2.0.0, one release behind the extension's jobs, and on purpose: on
-        # DuckDB 2.0.1 `profile` reads tests/fixtures/naics_description_window2.csv
-        # as three columns where it must read one (sniff_csv picks `;` and
-        # skips 100 rows), which fails smoke.sh. That is a fault in how the
-        # CLI reads a CSV on 2.0.1, not in the extension, and this job loads no
-        # extension. Move this pin to 2.0.1 with the fix for that read.
+        # `profile`, so the CLI must be on PATH. The same release the
+        # extension's jobs install, so the CLI is smoke-tested against the
+        # duckdb a user of this build has.
         run: |
-          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-linux-amd64.tar.gz
+          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
           tar xzf duckdb.tar.gz
           sudo mv duckdb /usr/local/bin/duckdb
           duckdb --version
