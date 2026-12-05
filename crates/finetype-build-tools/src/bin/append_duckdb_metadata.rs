@@ -28,7 +28,7 @@ struct Args {
     #[arg(short = 'p', long = "duckdb-platform")]
     duckdb_platform: String,
 
-    /// DuckDB version (e.g., v1.2.0)
+    /// DuckDB version (e.g., v2.0.1)
     #[arg(long = "duckdb-version", alias = "dv")]
     duckdb_version: String,
 

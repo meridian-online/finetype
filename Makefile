@@ -93,8 +93,8 @@ check-doc-counts:
 	./scripts/check_doc_taxonomy_counts.py
 	./scripts/check_doc_taxonomy_counts.py --self-test
 
-# Fails if LOAD aborts or errors on a database opened read-only, or if a
-# read-write open stops registering the two table macros. Needs `make
+# Fails if a read-only open lacks any of the three table macros, or if a
+# read-write open stores one in the database file. Needs `make
 # build-extension` and the duckdb CLI. No model.
 check-extension-readonly: build-extension
 	./scripts/check_extension_readonly.sh

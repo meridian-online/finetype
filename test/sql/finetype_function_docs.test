@@ -68,23 +68,20 @@ finetype_validate	table_macro	[tbl, schema]
 finetype_validate_text	scalar	[value, schema]
 finetype_version	scalar	[]
 
-# One category each, from a short list.
+# Every function is in the one category, the extension's name, so a reader
+# can list the extension's functions by it.
 query II
-SELECT categories[1], count(*) FROM duckdb_functions()
-WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+SELECT categories::VARCHAR, count(*) FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\'
 GROUP BY ALL ORDER BY ALL;
 ----
-casting	1
-data_package	1
-metadata	1
-type_inference	5
-validation	2
+[finetype]	19
 
-# A deprecated alias says so, and names the function to use.
+# A deprecated alias says so, names the function to use, and says no more.
 query I
 SELECT count(*) FROM duckdb_functions()
 WHERE function_name LIKE 'ft\_%' ESCAPE '\'
-  AND NOT starts_with(description, 'Deprecated alias of finetype_' || substr(function_name, 4) || ', removed in ');
+  AND description <> 'Deprecated alias of finetype_' || substr(function_name, 4) || ', removed in 0.6.70.';
 ----
 0
 

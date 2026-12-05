@@ -632,10 +632,11 @@ pub(crate) struct FunctionDocs {
 /// `scripts/check_duckdb_catalog.py` compares the loaded catalog with it.
 /// Each entry is plain literals, so that script can parse it.
 ///
-/// An example follows DuckDB's convention: a bare expression for a scalar or
-/// an aggregate, and a `FROM` clause for a table macro.
+/// An example is a bare expression for a scalar or an aggregate, and a whole
+/// `SELECT * FROM ...` statement for a table macro.
 /// `scripts/check_sql_examples.py` runs every one against a `people(email)`
-/// table.
+/// table. Every function has the one category, `finetype`, so
+/// `list_contains(categories, 'finetype')` finds the extension's functions.
 pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_version",
@@ -643,7 +644,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_version"),
         description: "Returns the extension's name and version, such as 'finetype 0.6.68'.",
         example: "finetype_version()",
-        category: "metadata",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_infer",
@@ -651,7 +652,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_infer"),
         description: "Returns the semantic type label of one value classified on its own, such as datetime.date.iso; finetype_profile over a column is more accurate, because it pools the column's values.",
         example: "finetype_infer('2024-01-15')",
-        category: "type_inference",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_validate_text",
@@ -659,7 +660,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_validate_text"),
         description: "Checks one value against a JSON Schema fragment and returns whether it is valid, which constraint failed, the message, and a grade of conforms, noted or fails.",
         example: r#"finetype_validate_text('abc', '{"type": "string", "pattern": "^[0-9]+$"}')"#,
-        category: "validation",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_cast",
@@ -667,7 +668,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_cast"),
         description: "Returns value rewritten in the form TRY_CAST accepts for its detected type (a date as ISO, a boolean as true or false, a percentage as a fraction), or NULL when it does not validate as that type.",
         example: "finetype_cast('01/15/2024')",
-        category: "casting",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_unpack",
@@ -675,7 +676,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_unpack"),
         description: "Returns json with every scalar inside it replaced by an object giving its value, semantic type, confidence and recommended DuckDB type, or NULL when json is not valid JSON.",
         example: r#"finetype_unpack('{"joined": "2024-01-15"}')"#,
-        category: "type_inference",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_profile",
@@ -683,7 +684,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_profile"),
         description: "Classifies a column from a sample of its values and returns its semantic type, the confidence and the recommended DuckDB type; the optional header is the column's name, used as a hint.",
         example: "finetype_profile(email)",
-        category: "type_inference",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_detail",
@@ -691,39 +692,40 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
         alias: Some("ft_detail"),
         description: "Explains the verdict finetype_profile gives over the same rows, as a JSON string with the type, confidence, DuckDB type, sample count, votes, and the disambiguation rule when one fired.",
         example: "finetype_detail(email)",
-        category: "type_inference",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_profile",
         kind: "table_macro",
         alias: Some("ft_profile"),
         description: "Returns one row for each column of the table named by tbl, with its semantic type, confidence and recommended DuckDB type, classified from a sample of 100 rows.",
-        example: "FROM finetype_profile('people')",
-        category: "type_inference",
+        example: "SELECT * FROM finetype_profile('people')",
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_validate",
         kind: "table_macro",
         alias: Some("ft_validate"),
         description: "Validates each column of the table named by tbl against the JSON Schema in schema, given inline or as a file path, and returns one row per column with its row count, reject count and a sample message.",
-        example: r#"FROM finetype_validate('people', '{"properties": {"email": {"type": "string", "minLength": 3}}}')"#,
-        category: "validation",
+        example: r#"SELECT * FROM finetype_validate('people', '{"properties": {"email": {"type": "string", "minLength": 3}}}')"#,
+        category: "finetype",
     },
     FunctionDocs {
         name: "finetype_package_labels",
         kind: "table_macro",
         alias: None,
         description: "Returns one row for each field of the Frictionless datapackage.json at path, with its x-finetype-label and whether the label was nominated.",
-        example: "FROM finetype_package_labels('datapackage.json')",
-        category: "data_package",
+        example: "SELECT * FROM finetype_package_labels('datapackage.json')",
+        category: "finetype",
     },
 ];
 
-/// The description an alias carries: its twin's, marked deprecated.
+/// The description an alias carries: that it is one, of what, and until when.
+/// The twin's entry says what the function does.
 fn alias_description(entry: &FunctionDocs) -> String {
     format!(
-        "Deprecated alias of {}, removed in {ALIASES_REMOVED_IN}. {}",
-        entry.name, entry.description
+        "Deprecated alias of {}, removed in {ALIASES_REMOVED_IN}.",
+        entry.name
     )
 }
 

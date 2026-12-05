@@ -52,10 +52,10 @@ WHAT IS ASSERTED
        alias or not, must have named parameters (none called `colN`, the name
        DuckDB gives a parameter the extension did not name), and a description,
        exactly one example and exactly one category equal to its entry in the
-       DOCS table of the `finetype-duckdb` module. An alias carries its twin's
-       entry: the description behind "Deprecated alias of <twin>, removed in
-       <release>. ", the example with the `ft_` names, the same category. The
-       table and the catalog must list the same registrations.
+       DOCS table of the `finetype-duckdb` module. An alias is described as
+       "Deprecated alias of <twin>, removed in <release>." and nothing more,
+       and carries its twin's example with the `ft_` names and its category.
+       The table and the catalog must list the same registrations.
 
 WHAT IS *NOT* ASSERTED
     Behaviour. This says a function exists and returns what the docs claim; it
@@ -425,8 +425,7 @@ def read_docs_table(root: Path) -> dict[str, dict]:
             registered.append(
                 (
                     entry.group("alias"),
-                    f"Deprecated alias of {name}, removed in {ALIASES_REMOVED_IN}. "
-                    f"{description}",
+                    f"Deprecated alias of {name}, removed in {ALIASES_REMOVED_IN}.",
                     example.replace(SURFACE_PREFIX, ALIAS_PREFIX),
                 )
             )

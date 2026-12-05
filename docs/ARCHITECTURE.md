@@ -103,7 +103,8 @@ Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly w
 | `finetype-core` | Taxonomy parsing, tokenizer, synthetic data generation, validation, JSON Schema, Data Package and Ossie ontology emitters | `serde_yaml`, `fake`, `chrono`, `uuid`, `jsonschema`, `sha2` |
 | `finetype-model` | Flat CharCNN + Sense→Sharpen inference, feature extraction, column-mode disambiguation, Model2Vec | `candle-core`, `candle-nn` |
 | `finetype-cli` | Binary: CLI commands (infer, profile, validate, check, generate, taxonomy, train) | `clap`, `csv` |
-| `finetype-duckdb` | DuckDB extension: 5 scalar functions + 2 aggregates + 3 table macros with embedded model | `duckdb`, `libduckdb-sys` |
+| `finetype-duckdb` | DuckDB extension: 5 scalar functions + 2 aggregates + 3 table macros with embedded model | `finetype-duckdb-sys` |
+| `finetype-duckdb-sys` | Bindings to DuckDB 2.0.1's v2 C extension API, generated from the two headers vendored in the crate and committed; not published | — |
 | `finetype-eval` | Evaluation binaries (profile, actionability, GitTables, SOTAB) | `csv`, `duckdb`, `arrow` |
 | `finetype-train` | Pure Rust ML training (Sense, Entity, CharCNN, sibling-context attention, data pipeline) | `candle-core`, `candle-nn`, `duckdb` |
 | `finetype-build-tools` | Build utilities (DuckDB extension metadata) | — |
@@ -300,14 +301,15 @@ Tier 0 (root): DuckDB-type router (VARCHAR, BIGINT, DOUBLE, DATE, etc.)
 ## DuckDB Extension
 
 Every row below is checked against `duckdb_functions()` of a loaded local build
-by `scripts/check_duckdb_catalog.py` — name, kind and return type. `finetype_profile`
+by `scripts/check_duckdb_catalog.py` — name, kind and return type, and the
+parameter names, description, example and category each function carries there. `finetype_profile`
 appears twice because it is registered twice: an aggregate over a column, and a
 table macro DuckDB routes to when the call sits in `FROM`.
 
 This table is the whole surface. Each function also answers to its `ft_` name,
 the surface from 0.6.23 to 0.6.68, as a deprecated alias with the same
 implementation until 0.6.70; the gate checks that every `ft_` name has a
-`finetype_` twin of the same kind, return type and overloads, and the aliases
+`finetype_` twin of the same kind, return type and parameters, and the aliases
 are not rows here. `finetype_validate` and `finetype_detail` reuse the names of
 scalars removed in 0.6.57, with other shapes; `CHANGELOG.md` carries the
 mapping.
@@ -325,7 +327,11 @@ mapping.
 | `finetype_version()` | scalar | VARCHAR | Version string |
 | `finetype_package_labels(path)` | table macro | TABLE | One row per field of a `datapackage.json`: `resource`, `field`, its `x-finetype-label` and whether it was nominated |
 
-The three table macros are SQL, created with `CREATE OR REPLACE MACRO` on the database being opened, because DuckDB's C API cannot register a macro and its system catalog refuses one. So `LOAD finetype` writes `finetype_validate`, `finetype_profile` and `finetype_package_labels` into a database opened read-write. On a database DuckDB will not let it write, such as one opened read-only, the entry point skips each macro it is refused and loads the rest; there the scalars and aggregates work, and the three table macros are whatever the file already holds: missing, or the definitions an earlier read-write load stored, which may be an older version's. The skip replaced a panic that aborted the process, since DuckDB calls the entry point through a function that cannot unwind. The skip was chosen as the narrow fix for a DuckDB build that compiles FineType in and so runs this entry point on every database it opens, where every read-only open aborted. `scripts/check_extension_readonly.sh` (`make check-extension-readonly`, and a CI step) loads on a read-only database and on a read-write one. Keeping the macros out of the analyst's database needs registration from C++ through DuckDB's extension loader, and is not done here.
+**Registration.** The extension registers through DuckDB 2.0's v2 C API, the one that lets a function carry parameter names, a description, an example and a category into `duckdb_functions()`. DuckDB ships that API as unstable, so the artifact is stamped `C_STRUCT_UNSTABLE` and loads on exactly one DuckDB release, 2.0.1. The bindings are the crate's own (`finetype-duckdb-sys`); `crates/finetype-duckdb/src/capi.rs` is the safe layer over them, and the `DOCS` table in `lib.rs` is the one place the catalog's text is written. A failure or a panic inside a function is reported to DuckDB as that query's error.
+
+Each aggregate has one signature, `(col, header)`, with `header` optional: the API refuses a second aggregate under a name it already holds. `finetype_profile(col)`, `finetype_profile(col, 'email')` and `finetype_profile(col, header := 'email')` all bind it.
+
+The three table macros are registered through the same API, which makes them built-in catalog entries: they are there on a database opened read-only, and `LOAD finetype` writes nothing into the database file. A database file that a build up to 0.6.68 was loaded into read-write still holds the copies that build stored, and DuckDB finds a stored macro before the built-in one of the same name; [DEVELOPMENT.md](DEVELOPMENT.md#duckdb-extension-build) says what to do about them. `scripts/check_extension_readonly.sh` (`make check-extension-readonly`, and a CI step) checks both halves.
 
 Uses multi-branch model downloaded at runtime via hf_hub (cached after first download). `FINETYPE_MODEL_DIR` env var overrides with local path. The two aggregates share one state per group, a seeded reservoir of up to 100 values, so `finetype_detail` explains the verdict `finetype_profile` gives over the same rows.
 

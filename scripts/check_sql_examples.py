@@ -44,9 +44,9 @@ WHAT IS NEVER ASSERTED — and why the gate stays green when the model moves
 
 THE CATALOG'S OWN EXAMPLES
     `duckdb_functions()` carries one example per function, written in the
-    extension's DOCS table. Each is run as DuckDB's convention reads it: a
-    scalar's or an aggregate's is an expression (`SELECT <example> FROM
-    people`), a table macro's is a `FROM` clause (`SELECT * <example>`). They
+    extension's DOCS table. A scalar's or an aggregate's is an expression, run
+    as `SELECT <example> FROM people`; a table macro's is a whole statement,
+    run as written. They
     run against the table CATALOG_FIXTURE creates, `people(email)`, with a
     `datapackage.json` beside it. An example that errors is a failure, and so
     is a function with no example. `scripts/check_duckdb_catalog.py` holds the
@@ -251,9 +251,9 @@ def catalog_examples(extension: Path) -> list[tuple[str, str, list[str]]]:
 
 
 def example_statement(kind: str, example: str) -> str:
-    """The statement an example stands for, by DuckDB's convention for its kind."""
+    """The statement an example stands for: a table macro's is one already."""
     if kind == "table_macro":
-        return f"SELECT * {example};"
+        return f"{example};"
     return f"SELECT {example} FROM people;"
 
 
@@ -1133,8 +1133,8 @@ def self_test(root: Path, extension: Path) -> int:
             "the example of `finetype_infer` (scalar) does not run",
         ),
         (
-            "a table macro's example written as an expression",
-            [("finetype_profile", "table_macro", ["finetype_profile('people')"])],
+            "a table macro's example that names a table nobody creates",
+            [("finetype_profile", "table_macro", ["SELECT * FROM finetype_profile('customers')"])],
             "the example of `finetype_profile` (table_macro) does not run",
         ),
         (
