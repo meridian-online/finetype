@@ -131,6 +131,10 @@ fixture_sha256() {
     echo "columns: $EXPECTED"
 } > "$STAGE/provenance.txt"
 
+# Every step has succeeded. A group without strata gets no by_stratum.csv,
+# so drop one an earlier run left, or it would sit beside provenance that
+# no longer covers it.
+[ -f "$GROUP_DIR/strata.csv" ] || rm -f "$GROUP_DIR/by_stratum.csv"
 mv "$STAGE"/* "$GROUP_DIR/"
 
 echo ""

@@ -19,9 +19,10 @@ Members (30 columns each, 100 values per column):
   them (representation.identifier.increment), so they are not plain integers
 
 Every column is headed `value`, so the measurement shows what the values
-alone separate. The instants fall between 2001-09-09 and 2033-05-18, where
-seconds since 1970 have exactly ten digits (the unix_seconds validation
-pattern); a column covers a window drawn from a minute up to a decade, and
+alone separate. The instants fall between 2001-09-09 (1,000,000,000 s, the
+first ten-digit second, which the unix_seconds validation pattern needs) and
+2033-05-18 (2,000,000,000 s), a sub-range of the ten-digit span that runs to
+2286 and keeps the dates plausible; a column covers a window drawn from a minute up to a decade, and
 each sub-second column carries whole-second values (trailing zeros, as
 exports that upscale seconds do) with probability 1/3.
 

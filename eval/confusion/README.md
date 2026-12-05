@@ -54,7 +54,7 @@ When citing them, say what the fixture is: synthetic columns, one per file, head
 
 `scripts/build_confusion_epoch.py` writes it, seeded, so re-running the script rewrites identical files. Each member has 30 columns of 100 values, one column per CSV under `epoch/data/`, so no column has siblings to borrow context from.
 
-- **Epoch columns** hold instants between 2001-09-09 and 2033-05-18, the span in which seconds since 1970 have exactly ten digits, which is what `unix_seconds` validates. Each column covers a window drawn from a minute up to ten years; half are sorted as a log would be. The generator gives each sub-second column whole-second values with probability 1/3; this seed gave 43 of 90. `epoch/strata.csv` names each column's stratum.
+- **Epoch columns** hold instants between 2001-09-09 (1,000,000,000 seconds, the first ten-digit second, which `unix_seconds` needs) and 2033-05-18 (2,000,000,000 seconds). That is a plausible sub-range of the ten-digit span, which runs to 2286. Each column covers a window drawn from a minute up to ten years; half are sorted as a log would be. The generator gives each sub-second column whole-second values with probability 1/3; this seed gave 43 of 90. `epoch/strata.csv` names each column's stratum.
 - **Integer columns** are 5 columns each of 10-, 13-, 16- and 19-digit random identifiers, 5 columns mixing identifiers of 9 to 19 digits, and 5 columns of counts. Sequential row numbers are left out, because the taxonomy has a type for them (`representation.identifier.increment`) and finetype gives it.
 
 ### What it does not tell us
