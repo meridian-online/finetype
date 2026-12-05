@@ -97,6 +97,19 @@ SELECT finetype_unpack('not json');
 ----
 NULL
 
+# A NULL in a column is NULL out, row by row. The rows around it hold long
+# strings, which is what a NULL row used to come back as: the scalars wrote
+# nothing for it and DuckDB handed back whatever the vector last held.
+query II
+SELECT finetype_cast(v) IS NULL, finetype_unpack(v) IS NULL
+FROM (VALUES (1, '{"first": "2024-01-15", "second": "10.0.0.1"}'), (2, NULL),
+             (3, '{"first": "2023-12-31", "second": "10.0.0.2"}')) t(id, v)
+ORDER BY id;
+----
+false	false
+true	true
+false	false
+
 # finetype_validate_text() checks a value against a JSON Schema fragment and names
 # the failed constraint. It returns a STRUCT, where the finetype_validate scalar
 # removed in 0.6.57 returned a bare VARCHAR.
@@ -145,12 +158,24 @@ SELECT finetype_detail(value, 'value') LIKE '%"samples": 4,%' FROM dates;
 ----
 true
 
-# Registered as an aggregate at both arities, and at no other kind.
+# Registered as one aggregate signature, (col, header), and at no other kind.
+# The header is optional, so finetype_detail(col) above binds the same signature.
 query III
-SELECT function_type, count(*), string_agg(parameter_types::VARCHAR, ' ' ORDER BY len(parameter_types))
-FROM duckdb_functions() WHERE function_name = 'finetype_detail' GROUP BY function_type;
+SELECT function_type, parameters::VARCHAR, parameter_types::VARCHAR
+FROM duckdb_functions() WHERE function_name = 'finetype_detail';
 ----
-aggregate	2	[VARCHAR] [VARCHAR, VARCHAR]
+aggregate	[col, header]	[VARCHAR, VARCHAR]
+
+# The header can be passed by name, and gives the answer the positional form gives.
+query I
+SELECT finetype_detail(value, header := 'value') = finetype_detail(value, 'value') FROM dates;
+----
+true
+
+query I
+SELECT finetype_profile(value, header := 'value').type = finetype_profile(value, 'value').type FROM dates;
+----
+true
 
 # The list() forms are retired. The call as it used to be written fails at
 # bind, because list() is itself an aggregate ...

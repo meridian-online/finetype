@@ -39,6 +39,19 @@ WHAT IS NEVER ASSERTED — and why the gate stays green when the model moves
     away — and the self-test proves it, by moving a confidence digit and a
     predicted label and requiring the gate to stay green.
 
+    The same holds for the catalog's examples below: they must run, and what
+    they return is not read.
+
+THE CATALOG'S OWN EXAMPLES
+    `duckdb_functions()` carries one example per function, written in the
+    extension's DOCS table. A scalar's or an aggregate's is an expression, run
+    as `SELECT <example> FROM people`; a table macro's is a whole statement,
+    run as written. They
+    run against the table CATALOG_FIXTURE creates, `people(email)`, with a
+    `datapackage.json` beside it. An example that errors is a failure, and so
+    is a function with no example. `scripts/check_duckdb_catalog.py` holds the
+    example text to the DOCS table; this holds it to running.
+
     A documented LOAD path IS asserted (LOCAL_LOAD): it must name the artifact
     the build produces, or the bare community extension name. That is a fact
     about this repo, not about the model.
@@ -198,6 +211,90 @@ MACRO_SHAPES: dict[str, tuple[str, list[tuple[str, str]]]] = {
 
 class Fatal(Exception):
     """The extension or duckdb could not be used — nothing downstream is meaningful."""
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# THE CATALOG'S OWN EXAMPLES
+# ══════════════════════════════════════════════════════════════════════════════
+
+# The table every catalog example may name. The DOCS table in
+# crates/finetype-duckdb/src/lib.rs says so beside the examples.
+CATALOG_FIXTURE = (
+    "CREATE TABLE people AS SELECT * FROM (VALUES ('ada@example.com'), "
+    "('grace@example.org'), ('alan@example.net'), ('edsger@example.com')) t(email);\n"
+)
+
+CATALOG_EXAMPLES_SQL = """
+SELECT function_name, function_type, examples
+FROM duckdb_functions()
+WHERE function_name LIKE 'ft\\_%' ESCAPE '\\'
+   OR function_name LIKE 'finetype\\_%' ESCAPE '\\'
+ORDER BY function_name, function_type;
+"""
+
+
+def catalog_examples(extension: Path) -> list[tuple[str, str, list[str]]]:
+    """(name, kind, examples) for every function the loaded build registers."""
+    with tempfile.TemporaryDirectory(prefix="duckdb-examples-") as tmp:
+        code, stdout, stderr = _duckdb(
+            CATALOG_EXAMPLES_SQL, Path(tmp), extension, Path(tmp)
+        )
+    if code != 0:
+        raise Fatal(f"could not read duckdb_functions():\n{stderr.strip()}")
+    rows = _arrays(stdout)
+    if not rows or not rows[-1]:
+        raise Fatal("duckdb_functions() lists no finetype function at all")
+    return [
+        (row["function_name"], row["function_type"], list(row["examples"] or []))
+        for row in rows[-1]
+    ]
+
+
+def example_statement(kind: str, example: str) -> str:
+    """The statement an example stands for: a table macro's is one already."""
+    if kind == "table_macro":
+        return f"{example};"
+    return f"SELECT {example} FROM people;"
+
+
+def check_catalog_examples(
+    root: Path,
+    extension: Path,
+    examples: list[tuple[str, str, list[str]]] | None = None,
+) -> tuple[list[str], int]:
+    """Run every catalog example. Returns the failures and how many ran."""
+    failures: list[str] = []
+    ran = 0
+    listed = examples if examples is not None else catalog_examples(extension)
+    with tempfile.TemporaryDirectory(prefix="duckdb-examples-") as tmp:
+        run_dir = Path(tmp) / "run"
+        run_dir.mkdir()
+        ext_dir = Path(tmp) / "ext"
+        ext_dir.mkdir()
+        prepare_run_dir(run_dir, root, "docs/DEVELOPMENT.md")
+        for name, kind, texts in listed:
+            if not texts:
+                failures.append(
+                    f"duckdb_functions(): `{name}` ({kind}) has no example to run"
+                )
+                continue
+            for text in texts:
+                statement = example_statement(kind, text)
+                code, _, stderr = _duckdb(
+                    CATALOG_FIXTURE + statement,
+                    run_dir,
+                    extension,
+                    ext_dir,
+                    model_env(root),
+                )
+                ran += 1
+                if code != 0:
+                    detail = (stderr.strip().splitlines() or ["no error text"])[0]
+                    failures.append(
+                        f"duckdb_functions(): the example of `{name}` ({kind}) does "
+                        f"not run\n    {statement}\n    {detail[:200]}"
+                    )
+    return failures, ran
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1026,10 +1123,50 @@ def self_test(root: Path, extension: Path) -> int:
             else:
                 print(f"  ok   {name}")
 
+    # The catalog's examples: the real ones run, and the check fires on one
+    # that does not run and on a function with none.
+    example_cases: list[tuple[str, list | None, str | None]] = [
+        ("control: every catalog example runs", None, None),
+        (
+            "a catalog example that does not run",
+            [("finetype_infer", "scalar", ["finetype_infer()"])],
+            "the example of `finetype_infer` (scalar) does not run",
+        ),
+        (
+            "a table macro's example that names a table nobody creates",
+            [("finetype_profile", "table_macro", ["SELECT * FROM finetype_profile('customers')"])],
+            "the example of `finetype_profile` (table_macro) does not run",
+        ),
+        (
+            "a function with no example",
+            [("finetype_cast", "scalar", [])],
+            "`finetype_cast` (scalar) has no example to run",
+        ),
+    ]
+    for name, examples, expected in example_cases:
+        found, _ = check_catalog_examples(root, extension, examples)
+        text = "\n".join(found)
+        if expected is None:
+            if found:
+                print(f"  CONTROL FAILED {name}:")
+                for line in text.splitlines()[:6]:
+                    print(f"      got: {line}")
+                failed += 1
+            else:
+                print(f"  ok   {name}")
+        elif expected not in text:
+            print(f"  MISS {name}: expected to see: {expected}")
+            for line in text.splitlines()[:4]:
+                print(f"      got: {line}")
+            failed += 1
+        else:
+            print(f"  ok   {name}")
+
+    total = len(cases) + len(example_cases)
     if failed:
-        print(f"\nself-test FAILED: {failed} of {len(cases)} cases wrong")
+        print(f"\nself-test FAILED: {failed} of {total} cases wrong")
         return 1
-    print(f"\nself-test passed: {len(cases)} cases, control clean")
+    print(f"\nself-test passed: {total} cases, control clean")
     return 0
 
 
@@ -1093,6 +1230,12 @@ def main(argv: list[str]) -> int:
             return 2
 
     failures = check(root, extension)
+    try:
+        example_failures, examples_run = check_catalog_examples(root, extension)
+    except Fatal as exc:
+        print(f"FATAL: {exc}", file=sys.stderr)
+        return 2
+    failures += example_failures
     if failures:
         print("The documented SQL examples do not run, or do not have the shape the docs claim:\n", file=sys.stderr)
         for failure in failures:
@@ -1104,7 +1247,8 @@ def main(argv: list[str]) -> int:
     total = sum(len(split_statements(fence)) for fence in fences)
     print(
         f"Every documented SQL example runs against the local build and has the "
-        f"shape the docs claim: {len(fences)} fences, {total} statements."
+        f"shape the docs claim: {len(fences)} fences, {total} statements. "
+        f"Every example in duckdb_functions() runs: {examples_run}."
     )
     return 0
 

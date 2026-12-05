@@ -1,5 +1,4 @@
-//! `finetype_profile` and `finetype_detail` as true DuckDB aggregates, registered through
-//! the raw C API.
+//! `finetype_profile` and `finetype_detail` as true DuckDB aggregates.
 //!
 //! `SELECT finetype_profile(email) FROM people` is the call a reader reaches for
 //! first. It is an aggregate: DuckDB pools the column's values into one state
@@ -15,26 +14,22 @@
 //! `confidence`, `duckdb_type`, `samples`, `votes`, and `disambiguation` when a
 //! rule fired) where `finetype_profile`'s writes three fields of it.
 //!
-//! duckdb-rs exposes `vscalar` and `vtab` only, so the registration goes
-//! through `libduckdb_sys` directly — the same raw-FFI route the crate already
-//! uses to read vectors. The entrypoint in `crates/finetype-duckdb/src/lib.rs`
-//! hand-expands the loadable-extension macro to reach a raw connection, because
-//! the wrapper's `Connection` does not expose one.
-//!
 //! ## Registration shape
 //!
-//! Both arities go in through ONE function set. An aggregate registered twice
-//! at the same name fails on the second call: the C API registers with
-//! `ALTER_ON_CONFLICT` and the aggregate's create-info does not implement the
-//! alter path, so the conflict throws and the C API returns `DuckDBError` with
-//! no message. `_set` + `_add_..._to_set` + `_register_..._set` is the route
-//! that overloads a name.
+//! Each aggregate has ONE signature, `(col VARCHAR, header VARCHAR)`, with
+//! `header` optional and defaulting to NULL. DuckDB's v2 C API refuses a second
+//! aggregate registered at a name it already holds (`GetAlterInfo not
+//! implemented for this type`, measured on DuckDB 2.0.1) and has no function
+//! sets, so two arities cannot be two overloads. One signature with an optional
+//! parameter keeps both call shapes, `finetype_profile(col)` and
+//! `finetype_profile(col, header)`, and `update` receives a header vector
+//! either way: all NULL when the caller left it out.
 //!
-//! An aggregate also cannot take a name a SCALAR already holds — same
-//! swallowed conflict — which is why `finetype_profile` no longer registers a scalar
-//! over `LIST`. A table macro at the same name is fine: DuckDB routes by call
-//! position, so `FROM finetype_profile('t')` binds the macro and `finetype_profile(col)` in
-//! a projection binds this aggregate.
+//! An aggregate also cannot take a name a SCALAR already holds, which is why
+//! `finetype_profile` is not a scalar over `LIST`. A table macro at the same
+//! name is fine: DuckDB routes by call position, so `FROM finetype_profile('t')`
+//! binds the macro and `finetype_profile(col)` in a projection binds this
+//! aggregate.
 //!
 //! ## Two things the callbacks must do that are not obvious
 //!
@@ -52,26 +47,32 @@
 //! every value in the group keeps roughly the same chance of reaching the
 //! classifier however DuckDB happened to partition the scan.
 //!
-//! ## An aggregate-level `ORDER BY`: DuckDB 2.0 only
+//! ## An aggregate-level `ORDER BY`
 //!
-//! On DuckDB 1.5, `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY
-//! col)` read out of bounds inside DuckDB and can crash the process or return
-//! a silently wrong answer. The sorted-aggregate
-//! path makes the state vector constant and the C API flattens only the inputs,
-//! so the callback receives a one-element state buffer with a multi-row count.
-//! It is upstream (duckdb/duckdb#21537), it is not specific to this
-//! aggregate, and the callback cannot detect it — the pointer and the count
-//! both arrive from DuckDB and look valid. DuckDB 2.0 fixes it
-//! (duckdb/duckdb#26455, not backported to 1.5), and
-//! `test/sql/finetype_order_by.test` runs both aggregates under one on 2.0.
-//! The `finetype_profile(tbl)` table macro never emits one.
+//! `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)`
+//! work. DuckDB's sorted-aggregate path hands `update` the same state for many
+//! rows, which the v2 API says outright (row `i` belongs to state `i`, and
+//! different rows may share a state) and this `update` reads per row.
+//! `test/sql/finetype_order_by.test` runs both aggregates under one. On
+//! DuckDB 1.5 the same query read out of bounds inside DuckDB
+//! (duckdb/duckdb#21537, fixed in 2.0 by duckdb/duckdb#26455); that is a note
+//! about the builds DuckDB 1.5 users still have, not about this one.
 
+use crate::capi::{
+    self, run_callback, AggregateCallbacks, AggregateFunction, Finalize, Parameter, Registrar,
+    Update,
+};
 use crate::column_fn::{format_column_result_json, PROFILE_SAMPLE_CAP};
-use crate::{get_column_classifier, type_mapping};
+use crate::{for_each_name, get_column_classifier, type_mapping};
 
+use finetype_duckdb_sys::{
+    duckdb_v2_aggregate_function_combine_info_handle,
+    duckdb_v2_aggregate_function_destroy_info_handle,
+    duckdb_v2_aggregate_function_finalize_info_handle,
+    duckdb_v2_aggregate_function_init_info_handle, duckdb_v2_aggregate_function_size_info_handle,
+    duckdb_v2_aggregate_function_update_info_handle, duckdb_v2_error_info_handle,
+};
 use finetype_model::ColumnResult;
-use libduckdb_sys::*;
-use std::ffi::CString;
 use std::panic::AssertUnwindSafe;
 
 /// Stamped into every state by `init` and checked by every other callback, so a
@@ -209,132 +210,128 @@ unsafe fn merge_reservoirs(target: &mut ProfileState, source: &ProfileState) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// VECTOR READING
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Read row `row` of a flat VARCHAR vector. `None` is SQL NULL.
-///
-/// The C API flattens an aggregate's input vectors before calling `update`, so
-/// a flat read is the right one here.
-///
-/// # Safety
-/// `vector` must be a live VARCHAR vector with at least `row + 1` rows.
-unsafe fn read_varchar_row(vector: duckdb_vector, row: usize) -> Option<String> {
-    let validity = duckdb_vector_get_validity(vector);
-    if !validity.is_null() && !duckdb_validity_row_is_valid(validity, row as idx_t) {
-        return None;
-    }
-    let data = duckdb_vector_get_data(vector) as *const duckdb_string_t;
-    let raw = *data.add(row);
-    let (ptr, len) = if duckdb_string_is_inlined(raw) {
-        (
-            raw.value.inlined.inlined.as_ptr() as *const u8,
-            raw.value.inlined.length as usize,
-        )
-    } else {
-        (
-            raw.value.pointer.ptr as *const u8,
-            raw.value.pointer.length as usize,
-        )
-    };
-    if ptr.is_null() || len == 0 {
-        return Some(String::new());
-    }
-    std::str::from_utf8(std::slice::from_raw_parts(ptr, len))
-        .ok()
-        .map(|s| s.to_string())
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // CALLBACKS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-unsafe extern "C" fn profile_state_size(_info: duckdb_function_info) -> idx_t {
-    std::mem::size_of::<ProfileState>() as idx_t
-}
-
-unsafe extern "C" fn profile_init(_info: duckdb_function_info, state: duckdb_aggregate_state) {
-    let state = state as *mut ProfileState;
-    if state.is_null() {
-        return;
-    }
-    (*state).inited = PROFILE_MAGIC;
-    (*state).sample = std::ptr::null_mut();
-    (*state).header = std::ptr::null_mut();
-    (*state).seen = 0;
-    (*state).rng = RNG_SEED;
-}
-
-/// One callback serves both arities. Whether a header argument was passed at
-/// all is read off the chunk's column count rather than assumed — reading
-/// vector 1 in a one-argument call would be a wild read.
-unsafe extern "C" fn profile_update(
-    _info: duckdb_function_info,
-    input: duckdb_data_chunk,
-    states: *mut duckdb_aggregate_state,
+unsafe extern "C" fn profile_state_size(
+    info: duckdb_v2_aggregate_function_size_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
 ) {
-    let columns = duckdb_data_chunk_get_column_count(input) as usize;
-    if columns == 0 {
-        return;
-    }
-    let rows = duckdb_data_chunk_get_size(input) as usize;
-    let values = duckdb_data_chunk_get_vector(input, 0);
-    let headers = if columns >= 2 {
-        Some(duckdb_data_chunk_get_vector(input, 1))
-    } else {
-        None
-    };
+    // SAFETY: `info` and `err` are the handles DuckDB passed this callback.
+    unsafe { run_callback(err, || capi::set_state_size::<ProfileState>(info)) }
+}
 
-    for row in 0..rows {
-        let state = *states.add(row) as *mut ProfileState;
-        if state.is_null() || (*state).inited != PROFILE_MAGIC {
-            continue;
-        }
-        if let Some(text) = read_varchar_row(values, row) {
-            let trimmed = text.trim();
-            if !trimmed.is_empty() {
-                reservoir_push(&mut *state, trimmed.to_string());
+unsafe extern "C" fn profile_init(
+    info: duckdb_v2_aggregate_function_init_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
+) {
+    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
+    // each state points at `size_of::<ProfileState>()` bytes of raw memory,
+    // which is written field by field without reading it first.
+    unsafe {
+        run_callback(err, || {
+            let states = capi::init_states::<ProfileState>(info)?;
+            for i in 0..states.len() {
+                let state = states.get(i);
+                if state.is_null() {
+                    continue;
+                }
+                state.write(ProfileState {
+                    inited: PROFILE_MAGIC,
+                    sample: std::ptr::null_mut(),
+                    header: std::ptr::null_mut(),
+                    seen: 0,
+                    rng: RNG_SEED,
+                });
             }
-        }
-        // First non-empty header a group sees wins. A NULL or empty hint is not
-        // a hint, and a group whose first row carries one is still entitled to
-        // the next row's.
-        if let Some(headers) = headers {
-            if (*state).header.is_null() {
-                if let Some(hint) = read_varchar_row(headers, row) {
-                    if !hint.is_empty() {
-                        (*state).header = Box::into_raw(Box::new(hint));
+            Ok(())
+        })
+    }
+}
+
+/// `header` is declared optional, so DuckDB passes a second vector on every
+/// call, all NULL when the caller left it out. Whether it is there is still
+/// read off the argument count rather than assumed.
+unsafe extern "C" fn profile_update(
+    info: duckdb_v2_aggregate_function_update_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
+) {
+    // SAFETY: `info` and `err` are the handles DuckDB passed this callback;
+    // every non-NULL state was initialised by `profile_init`, which the magic
+    // check confirms before it is used.
+    unsafe {
+        run_callback(err, || {
+            let update = Update::<ProfileState>::new(info)?;
+            let columns = update.arg_count()?;
+            if columns == 0 {
+                return Ok(());
+            }
+            let values = update.varchar_arg(0)?;
+            let headers = if columns >= 2 {
+                Some(update.varchar_arg(1)?)
+            } else {
+                None
+            };
+
+            for (row, value) in values.iter().enumerate() {
+                let state = update.states.get(row);
+                if state.is_null() || (*state).inited != PROFILE_MAGIC {
+                    continue;
+                }
+                if let Some(text) = value {
+                    let trimmed = text.trim();
+                    if !trimmed.is_empty() {
+                        reservoir_push(&mut *state, trimmed.to_string());
+                    }
+                }
+                // First non-empty header a group sees wins. A NULL or empty
+                // hint is not a hint, and a group whose first row carries one
+                // is still entitled to the next row's.
+                if (*state).header.is_null() {
+                    if let Some(Some(hint)) = headers.as_ref().map(|headers| &headers[row]) {
+                        if !hint.is_empty() {
+                            (*state).header = Box::into_raw(Box::new(hint.clone()));
+                        }
                     }
                 }
             }
-        }
+            Ok(())
+        })
     }
 }
 
 unsafe extern "C" fn profile_combine(
-    _info: duckdb_function_info,
-    source: *mut duckdb_aggregate_state,
-    target: *mut duckdb_aggregate_state,
-    count: idx_t,
+    info: duckdb_v2_aggregate_function_combine_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
 ) {
-    for i in 0..count as usize {
-        let source_state = *source.add(i) as *const ProfileState;
-        let target_state = *target.add(i) as *mut ProfileState;
-        if source_state.is_null() || target_state.is_null() {
-            continue;
-        }
-        if (*source_state).inited != PROFILE_MAGIC || (*target_state).inited != PROFILE_MAGIC {
-            continue;
-        }
-        // Copy, never move: the same source may be combined again, and will be
-        // destroyed whether it was or not. A disagreement degrades to the
-        // target's hint rather than throwing — GROUP BY ROLLUP legitimately
-        // merges groups with different headers into a grand-total row.
-        if (*target_state).header.is_null() && !(*source_state).header.is_null() {
-            let carried = (*(*source_state).header).clone();
-            (*target_state).header = Box::into_raw(Box::new(carried));
-        }
-        merge_reservoirs(&mut *target_state, &*source_state);
+    // SAFETY: as for `profile_update`.
+    unsafe {
+        run_callback(err, || {
+            let (sources, targets) = capi::combine_states::<ProfileState>(info)?;
+            for i in 0..sources.len() {
+                let source_state = sources.get(i) as *const ProfileState;
+                let target_state = targets.get(i);
+                if source_state.is_null() || target_state.is_null() {
+                    continue;
+                }
+                if (*source_state).inited != PROFILE_MAGIC
+                    || (*target_state).inited != PROFILE_MAGIC
+                {
+                    continue;
+                }
+                // Copy, never move: the same source may be combined again, and
+                // will be destroyed whether it was or not. A disagreement
+                // degrades to the target's hint rather than throwing — GROUP BY
+                // ROLLUP legitimately merges groups with different headers into
+                // a grand-total row.
+                if (*target_state).header.is_null() && !(*source_state).header.is_null() {
+                    let carried = (*(*source_state).header).clone();
+                    (*target_state).header = Box::into_raw(Box::new(carried));
+                }
+                merge_reservoirs(&mut *target_state, &*source_state);
+            }
+            Ok(())
+        })
     }
 }
 
@@ -415,70 +412,75 @@ fn detail_json(verdict: Verdict) -> String {
 }
 
 unsafe extern "C" fn detail_finalize(
-    _info: duckdb_function_info,
-    source: *mut duckdb_aggregate_state,
-    result: duckdb_vector,
-    count: idx_t,
-    offset: idx_t,
+    info: duckdb_v2_aggregate_function_finalize_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
 ) {
-    for i in 0..count as usize {
-        let row = offset as usize + i;
-        let json = detail_json(classify_state(*source.add(i) as *const ProfileState));
-        let json = CString::new(json).unwrap_or_else(|_| {
-            CString::new(UNKNOWN_DETAIL_JSON).expect("a literal without an interior NUL")
-        });
-        duckdb_vector_assign_string_element(result, row as idx_t, json.as_ptr());
+    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
+    // the result is VARCHAR by the registered return type.
+    unsafe {
+        run_callback(err, || {
+            let finalize = Finalize::<ProfileState>::new(info)?;
+            let mut output = finalize.output();
+            for i in 0..finalize.states.len() {
+                let json = detail_json(classify_state(finalize.states.get(i)));
+                output.set_varchar(i, &json)?;
+            }
+            Ok(())
+        })
     }
 }
 
 unsafe extern "C" fn profile_finalize(
-    _info: duckdb_function_info,
-    source: *mut duckdb_aggregate_state,
-    result: duckdb_vector,
-    count: idx_t,
-    offset: idx_t,
+    info: duckdb_v2_aggregate_function_finalize_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
 ) {
-    let type_child = duckdb_struct_vector_get_child(result, 0);
-    let confidence_child = duckdb_struct_vector_get_child(result, 1);
-    let duckdb_type_child = duckdb_struct_vector_get_child(result, 2);
-    let confidence_data = duckdb_vector_get_data(confidence_child) as *mut f64;
-
-    for i in 0..count as usize {
-        let row = offset as usize + i;
-        let (label, confidence, duckdb_type) =
-            profile_fields(classify_state(*source.add(i) as *const ProfileState));
-        // An interior NUL cannot come out of the taxonomy, but a raw callback
-        // is the wrong place to find out: fall back rather than unwrap.
-        let label = CString::new(label).unwrap_or_else(|_| c_unknown_label());
-        let duckdb_type = CString::new(duckdb_type).unwrap_or_else(|_| c_unknown_type());
-        duckdb_vector_assign_string_element(type_child, row as idx_t, label.as_ptr());
-        *confidence_data.add(row) = confidence;
-        duckdb_vector_assign_string_element(duckdb_type_child, row as idx_t, duckdb_type.as_ptr());
+    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
+    // the result is the STRUCT of `PROFILE_RETURNS` by the registered return
+    // type, whose fields are written in that order.
+    unsafe {
+        run_callback(err, || {
+            let finalize = Finalize::<ProfileState>::new(info)?;
+            let mut type_child = finalize.struct_child(0)?;
+            let mut confidence_child = finalize.struct_child(1)?;
+            let mut duckdb_type_child = finalize.struct_child(2)?;
+            for i in 0..finalize.states.len() {
+                let (label, confidence, duckdb_type) =
+                    profile_fields(classify_state(finalize.states.get(i)));
+                type_child.set_varchar(i, &label)?;
+                confidence_child.set_double(i, confidence)?;
+                duckdb_type_child.set_varchar(i, &duckdb_type)?;
+            }
+            Ok(())
+        })
     }
 }
 
-fn c_unknown_label() -> CString {
-    CString::new(UNKNOWN_LABEL).expect("a literal without an interior NUL")
-}
-
-fn c_unknown_type() -> CString {
-    CString::new(UNKNOWN_DUCKDB_TYPE).expect("a literal without an interior NUL")
-}
-
-unsafe extern "C" fn profile_destroy(states: *mut duckdb_aggregate_state, count: idx_t) {
-    for i in 0..count as usize {
-        let state = *states.add(i) as *mut ProfileState;
-        if state.is_null() || (*state).inited != PROFILE_MAGIC {
-            continue;
-        }
-        if !(*state).sample.is_null() {
-            drop(Box::from_raw((*state).sample));
-            (*state).sample = std::ptr::null_mut();
-        }
-        if !(*state).header.is_null() {
-            drop(Box::from_raw((*state).header));
-            (*state).header = std::ptr::null_mut();
-        }
+/// Frees what each state owns. DuckDB ignores an error reported from here.
+unsafe extern "C" fn profile_destroy(
+    info: duckdb_v2_aggregate_function_destroy_info_handle,
+    err: *mut duckdb_v2_error_info_handle,
+) {
+    // SAFETY: as for `profile_update`; each owning pointer is nulled once
+    // freed, so a state destroyed twice is freed once.
+    unsafe {
+        run_callback(err, || {
+            let states = capi::destroy_states::<ProfileState>(info)?;
+            for i in 0..states.len() {
+                let state = states.get(i);
+                if state.is_null() || (*state).inited != PROFILE_MAGIC {
+                    continue;
+                }
+                if !(*state).sample.is_null() {
+                    drop(Box::from_raw((*state).sample));
+                    (*state).sample = std::ptr::null_mut();
+                }
+                if !(*state).header.is_null() {
+                    drop(Box::from_raw((*state).header));
+                    (*state).header = std::ptr::null_mut();
+                }
+            }
+            Ok(())
+        })
     }
 }
 
@@ -486,171 +488,72 @@ unsafe extern "C" fn profile_destroy(states: *mut duckdb_aggregate_state, count:
 // REGISTRATION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// `STRUCT("type" VARCHAR, confidence DOUBLE, duckdb_type VARCHAR)` — the shape
-/// the finalize callback writes, and the one the table macro projects out of.
-unsafe fn profile_return_type() -> duckdb_logical_type {
-    let mut label = duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR);
-    let mut confidence = duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_DOUBLE);
-    let mut duckdb_type = duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR);
-    let mut member_types = [label, confidence, duckdb_type];
+/// The shape `profile_finalize` writes, and the one the table macro projects
+/// out of.
+const PROFILE_RETURNS: &str =
+    r#"STRUCT("type" VARCHAR, "confidence" DOUBLE, "duckdb_type" VARCHAR)"#;
 
-    let name_label = CString::new("type").expect("a literal without an interior NUL");
-    let name_confidence = CString::new("confidence").expect("a literal without an interior NUL");
-    let name_duckdb_type = CString::new("duckdb_type").expect("a literal without an interior NUL");
-    let mut member_names = [
-        name_label.as_ptr(),
-        name_confidence.as_ptr(),
-        name_duckdb_type.as_ptr(),
-    ];
+/// `finetype_detail`'s JSON string.
+const DETAIL_RETURNS: &str = "VARCHAR";
 
-    let struct_type = duckdb_create_struct_type(
-        member_types.as_mut_ptr(),
-        member_names.as_mut_ptr(),
-        member_names.len() as idx_t,
-    );
-
-    duckdb_destroy_logical_type(&mut label);
-    duckdb_destroy_logical_type(&mut confidence);
-    duckdb_destroy_logical_type(&mut duckdb_type);
-    struct_type
-}
-
-/// `VARCHAR` — `finetype_detail`'s JSON string.
-unsafe fn detail_return_type() -> duckdb_logical_type {
-    duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR)
-}
-
-/// A finalize callback, as the C API takes it.
-type Finalize = unsafe extern "C" fn(
-    duckdb_function_info,
-    *mut duckdb_aggregate_state,
-    duckdb_vector,
-    idx_t,
-    idx_t,
-);
-
-/// One of the aggregates over the shared state: its name, what it returns and
-/// the finalize that writes it. The state, `update`, `combine` and the
-/// destructor are common, which is what makes `finetype_detail` explain the verdict
-/// `finetype_profile` gave rather than one drawn from a different sample.
-struct Aggregate {
-    name: &'static str,
-    /// The deprecated `ft_` name it also answers to, until `ALIASES_REMOVED_IN`.
-    alias: &'static str,
-    return_type: unsafe fn() -> duckdb_logical_type,
-    finalize: Finalize,
-}
-
-const AGGREGATES: [Aggregate; 2] = [
-    Aggregate {
-        name: "finetype_profile",
-        alias: "ft_profile",
-        return_type: profile_return_type,
-        finalize: profile_finalize,
-    },
-    Aggregate {
-        name: "finetype_detail",
-        alias: "ft_detail",
-        return_type: detail_return_type,
-        finalize: detail_finalize,
-    },
+/// The value column, and the header hint a caller may leave out.
+const PARAMETERS: [Parameter; 2] = [
+    Parameter::required("col", "VARCHAR"),
+    Parameter::optional("header", "VARCHAR"),
 ];
 
-/// Build one arity of an aggregate. Every parameter is VARCHAR: the value
-/// column, and for the two-argument form the header hint.
-unsafe fn build_aggregate(
-    aggregate: &Aggregate,
-    name: &CString,
-    arity: usize,
-) -> duckdb_aggregate_function {
-    let function = duckdb_create_aggregate_function();
-    duckdb_aggregate_function_set_name(function, name.as_ptr());
-    for _ in 0..arity {
-        let mut parameter = duckdb_create_logical_type(DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR);
-        duckdb_aggregate_function_add_parameter(function, parameter);
-        duckdb_destroy_logical_type(&mut parameter);
-    }
-    let mut return_type = (aggregate.return_type)();
-    duckdb_aggregate_function_set_return_type(function, return_type);
-    duckdb_destroy_logical_type(&mut return_type);
-
-    duckdb_aggregate_function_set_functions(
-        function,
-        Some(profile_state_size),
-        Some(profile_init),
-        Some(profile_update),
-        Some(profile_combine),
-        Some(aggregate.finalize),
-    );
-    duckdb_aggregate_function_set_destructor(function, Some(profile_destroy));
-
-    // Deliver NULLs to `update` instead of filtering the row out. Without this
-    // DuckDB drops any row where ANY argument is NULL, so `finetype_profile(v, NULL)`
-    // would see no rows at all and every value in the column would be thrown
-    // away because the hint was absent.
-    duckdb_aggregate_function_set_special_handling(function);
-
-    function
-}
-
-/// Register one aggregate at both arities, as one function set.
-///
-/// # Safety
-/// As for `register`.
-unsafe fn register_aggregate(
-    con: duckdb_connection,
-    aggregate: &Aggregate,
-    label: &str,
-) -> Result<(), String> {
-    let name = CString::new(label).map_err(|e| e.to_string())?;
-    let set = duckdb_create_aggregate_function_set(name.as_ptr());
-    if set.is_null() {
-        return Err(format!(
-            "could not create the {label} aggregate function set"
-        ));
-    }
-
-    let mut failure: Option<String> = None;
-    for arity in [1usize, 2usize] {
-        let mut function = build_aggregate(aggregate, &name, arity);
-        let added = duckdb_add_aggregate_function_to_set(set, function);
-        duckdb_destroy_aggregate_function(&mut function);
-        if added != 0 {
-            failure = Some(format!(
-                "could not add the {arity}-argument {label} to its function set"
-            ));
-            break;
-        }
-    }
-
-    if failure.is_none() {
-        let registered = duckdb_register_aggregate_function_set(con, set);
-        if registered != 0 {
-            // The C API swallows the catalog's message, so there is nothing
-            // more specific to report than the state.
-            failure = Some(format!("could not register the {label} aggregate"));
-        }
-    }
-
-    let mut owned = set;
-    duckdb_destroy_aggregate_function_set(&mut owned);
-
-    match failure {
-        Some(message) => Err(message),
-        None => Ok(()),
+/// The callbacks both aggregates share, around the finalize that differs. The
+/// common state, `update`, `combine` and destructor are what make
+/// `finetype_detail` explain the verdict `finetype_profile` gave rather than
+/// one drawn from a different sample.
+fn callbacks(
+    finalize: unsafe extern "C" fn(
+        duckdb_v2_aggregate_function_finalize_info_handle,
+        *mut duckdb_v2_error_info_handle,
+    ),
+) -> AggregateCallbacks {
+    AggregateCallbacks {
+        size: profile_state_size,
+        init: profile_init,
+        update: profile_update,
+        combine: profile_combine,
+        finalize,
+        destroy: profile_destroy,
     }
 }
 
-/// Register `finetype_profile` and `finetype_detail`, each at `(VARCHAR)` and
-/// `(VARCHAR, VARCHAR)`, and each again under its deprecated `ft_` name.
-///
-/// # Safety
-/// `con` must be a live connection, and the extension API table must already be
-/// initialised.
-pub unsafe fn register(con: duckdb_connection) -> Result<(), String> {
-    for aggregate in &AGGREGATES {
-        register_aggregate(con, aggregate, aggregate.name)?;
-        register_aggregate(con, aggregate, aggregate.alias)?;
+/// Register `finetype_profile` and `finetype_detail`, each as
+/// `(col VARCHAR, header VARCHAR)` with `header` optional, and each again
+/// under its deprecated `ft_` name.
+pub fn register(registrar: &Registrar) -> Result<(), String> {
+    let aggregates = [
+        (
+            "finetype_profile",
+            PROFILE_RETURNS,
+            callbacks(profile_finalize),
+        ),
+        (
+            "finetype_detail",
+            DETAIL_RETURNS,
+            callbacks(detail_finalize),
+        ),
+    ];
+    for (name, returns, callbacks) in aggregates {
+        for_each_name(name, "aggregate", |name, docs| {
+            AggregateFunction {
+                name,
+                parameters: &PARAMETERS,
+                returns,
+                docs,
+                // Deliver NULLs to `update` instead of filtering the row out.
+                // Without this DuckDB drops any row where ANY argument is
+                // NULL, so `finetype_profile(v)`, whose header defaults to
+                // NULL, would see no rows at all.
+                receives_nulls: true,
+                callbacks,
+            }
+            .register(registrar)
+        })?;
     }
     Ok(())
 }

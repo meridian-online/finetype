@@ -343,7 +343,7 @@ gh pr list -R duckdb/community-extensions --search finetype --state merged -L 1
 
 **Resubmit only when it earns an external PR — batch, don't PR per patch:**
 - extension users should get materially newer finetype (new/renamed types or `finetype_` functions), or
-- a DuckDB bump broke the pinned build and needs a new `ref` (see `weekly-duckdb-compat.yml`).
+- DuckDB shipped a release the extension has since moved to ("Moving to a new DuckDB release" in `docs/RELEASE.md`; `weekly-duckdb-compat.yml` opens the issue), which needs a new `ref`.
 
 If **yes** — in the `community-extensions` repo (a fork of `duckdb/community-extensions`):
 1. Edit `extensions/finetype/description.yml`: bump `version` → `{new_version}`, repoint

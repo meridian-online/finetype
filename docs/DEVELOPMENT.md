@@ -8,7 +8,7 @@
 could not invoke duckdb CLI (is duckdb on PATH?): … Install it from https://duckdb.org/docs/installation
 ```
 
-Install it via your platform package manager (`brew install duckdb`, etc.) or from <https://duckdb.org/docs/installation>. This is a *shell-out*, not a link — the cross-platform release build is unchanged (no `libduckdb` compile/link), so the Windows/MSVC amalgamation issue that sank choice 0099 cannot occur. Tested against duckdb v2.0.0.
+Install it via your platform package manager (`brew install duckdb`, etc.) or from <https://duckdb.org/docs/installation>. This is a *shell-out*, not a link — the cross-platform release build is unchanged (no `libduckdb` compile/link), so the Windows/MSVC amalgamation issue that sank choice 0099 cannot occur. Tested against duckdb v2.0.0 (the CLI smoke job; on 2.0.1 `profile` misreads one single-column CSV fixture as three columns, which is open).
 
 ## Training (Pure Rust)
 
@@ -121,7 +121,7 @@ There are two build paths, both producing a `finetype.duckdb_extension` that loa
 make build-release
 ```
 
-This builds the cdylib, then appends metadata with the `finetype-build-tools` crate. It detects the platform (`.dylib` on macOS, `.so` on Linux) and stamps the **stable** C API (`--abi-type C_STRUCT`) at the `v1.2.0` floor, so one artifact loads on DuckDB 1.2 through 1.5+. The artifact lands at `target/release/finetype.duckdb_extension`. The metadata tool can also be run standalone:
+This builds the cdylib, then appends metadata with the `finetype-build-tools` crate. It detects the platform (`.dylib` on macOS, `.so` on Linux) and stamps the unstable C API (`--abi-type C_STRUCT_UNSTABLE`) at `v2.0.1`, so the artifact loads on DuckDB 2.0.1 and on no other release. The artifact lands at `target/release/finetype.duckdb_extension`. `make build-extension` builds and stamps the extension alone. The metadata tool can also be run standalone:
 
 ```bash
 cargo run -p finetype-build-tools --bin append-duckdb-metadata -- \
@@ -129,16 +129,16 @@ cargo run -p finetype-build-tools --bin append-duckdb-metadata -- \
     -n finetype \
     -o target/release/finetype.duckdb_extension \
     -p osx_arm64 \
-    --duckdb-version v1.2.0 \
-    --extension-version 0.6.23 \
-    --abi-type C_STRUCT
+    --duckdb-version v2.0.1 \
+    --extension-version 0.6.68 \
+    --abi-type C_STRUCT_UNSTABLE
 ```
 
 The metadata format follows DuckDB's extension specification: a custom section (`duckdb_signature`) carrying platform, version, and ABI type fields, plus 256 bytes reserved for signing.
 
 ### 2. Community-extensions build contract (extension-ci-tools)
 
-This is the path `duckdb/community-extensions` CI uses when it rebuilds the registered extension. It is driven by the vendored `extension-ci-tools` submodule (pinned to the head of its `v2.0-cyanoptera` branch on 2026-10-22, since it has no `v2.0.0` tag yet) plus the `configure/` directory and the contract targets in the root `Makefile`. It needs Python 3 (for the venv + metadata script) and a Rust toolchain.
+This is the path `duckdb/community-extensions` CI uses when it rebuilds the registered extension. It is driven by the vendored `extension-ci-tools` submodule (pinned to the head of its `v2.0-cyanoptera` branch on 2026-10-22, since it has no tag for DuckDB 2.0) plus the `configure/` directory and the contract targets in the root `Makefile`. It needs Python 3 (for the venv + metadata script) and a Rust toolchain.
 
 ```bash
 git submodule update --init --recursive   # first time only
@@ -150,13 +150,35 @@ make test_release                         # runs test/sql/*.test via the DuckDB 
 
 The contract targets (`configure`, `release`, `debug`, `test_release`, `test_debug`) build the single workspace member `finetype_duckdb` — not the whole workspace — and copy the cdylib into `build/release/`. They include `extension-ci-tools/makefiles/c_api_extensions/base.Makefile` but **not** its `rust.Makefile`, because the stock rust.Makefile runs a whole-workspace `cargo build` that would pull in the heavy `finetype-train`/`finetype-eval` deps (bundled DuckDB, candle).
 
-**Stable C API is the whole point.** `USE_UNSTABLE_C_API` is deliberately left unset, so metadata stamps the stable `C_STRUCT` ABI at `TARGET_DUCKDB_VERSION = v1.2.0`. The standalone repo used the *unstable* C API, which version-locks each artifact to one exact DuckDB release — that was the root cause of the community-channel 404 when DuckDB shipped 1.5.2/1.5.3. See choice 0063 (pin-strategy addendum).
+### One DuckDB release per build
+
+The extension registers through DuckDB 2.0's v2 C API. It is the API that lets a function carry its parameter names, a description, an example and a category into `duckdb_functions()`, and DuckDB ships it as unstable: its function table changed between 2.0.0 and 2.0.1. So `USE_UNSTABLE_C_API := 1` in the `Makefile`, the metadata is stamped `C_STRUCT_UNSTABLE` at `TARGET_DUCKDB_VERSION := v2.0.1`, and DuckDB loads the artifact on 2.0.1 only. Builds up to 0.6.68 used the stable C API and loaded on DuckDB 1.2 and later; DuckDB 1.x and 2.0.0 keep those builds. The cost is that a new DuckDB release has no finetype build until this repository moves to it: `weekly-duckdb-compat.yml` opens an issue when DuckDB's newest release is not the pinned one, and "Moving to a new DuckDB release" in [RELEASE.md](RELEASE.md) is the checklist.
+
+The bindings are the repository's own. `crates/finetype-duckdb-sys` vendors DuckDB's two v2 headers at the pinned tag (`vendor/SOURCE.txt` records the tag and commit) and commits the bindings generated from them, so no ordinary build needs libclang; the published DuckDB wrapper crates carry no v2 extension function table. `scripts/regenerate_duckdb_v2_bindings.sh` regenerates them with a pinned `bindgen`, and with `--check` fails when the committed file differs, which the `duckdb-bindings` CI job runs.
+
+Four things were measured on DuckDB 2.0.1 before the extension moved, and the design rests on them:
+
+| Question | Result |
+|---|---|
+| Can an aggregate be registered twice under one name, once per arity? | No. The second registration fails with `GetAlterInfo not implemented for this type`, and the API has no function sets. |
+| Can one aggregate signature carry an optional second parameter? | Yes. A `header VARCHAR` parameter whose default is NULL accepts `f(col)`, `f(col, NULL)`, `f(col, 'h')` and `f(col, header := 'h')`, and `update` receives both vectors every time. |
+| Can a table macro share a name with an aggregate? | Yes. `FROM f('t')` binds the macro and `f(col)` in a projection binds the aggregate, and the macro's body may call the aggregate of the same name. |
+| Do macros registered through the API need a writable database? | No. They are built-in entries (`database_name = 'system'`), present on a read-only open, and nothing is written to the database file. |
+
+What follows from them:
+
+- **`finetype_profile` and `finetype_detail` have one signature each**, `(col VARCHAR, header VARCHAR)`, with `header` optional. Both are registered to receive NULLs, because DuckDB otherwise drops any row where an argument is NULL, and a call without a header has a NULL header on every row.
+- **The table macros are built in.** Builds up to 0.6.68 created them with `CREATE OR REPLACE MACRO` on the database being opened: a read-only open had none, and a read-write open stored a copy in the file.
+- **A database file an older build was loaded into keeps its stored macros**, named `ft_validate` and `ft_profile`, and DuckDB finds a stored macro before the built-in one. They call the `ft_` functions, so they keep working until 0.6.70 removes those names. `DROP MACRO TABLE ft_validate; DROP MACRO TABLE ft_profile;` removes the stored copies, after which the built-in ones answer.
+- **The scalars keep DuckDB's default NULL handling**, as they had before: a NULL constant argument gives NULL without the function being called. A NULL row in a column reaches `finetype_cast`, `finetype_unpack` and `finetype_infer`, which return NULL for it.
+
+The descriptions and examples are in the `DOCS` table of `crates/finetype-duckdb/src/lib.rs`, and the parameter names (`value`, `json`, `schema`, `col`, `header`, `tbl`, `path`) in its registration code. Every function is in the one category, `finetype`. An alias is described only as a deprecated alias of its twin. `test/sql/finetype_function_docs.test` fails when a function has no description, example or category, or a parameter DuckDB had to name (`col0`).
 
 ## DuckDB Extension SQL Surface (`finetype_` functions)
 
 The extension exposes a `profile → schema → validate` flow that mirrors the CLI, so an analyst answers "what type is this column?" and "is this table valid?" in SQL — not just "what type is this one value?". Every function is `finetype_`-prefixed.
 
-**Deprecated: the `ft_` names.** Each function also answers to its `ft_` name (`ft_infer`, `ft_profile`, `ft_detail`, `ft_validate`, `ft_validate_text`, `ft_cast`, `ft_unpack`, `ft_version`), the surface from 0.6.23 to 0.6.68. Each alias is the same implementation registered under the other name, so a query written against the DuckDB 1.x line runs unchanged. **0.6.70 stops registering them.** `scripts/check_duckdb_catalog.py` fails when an `ft_` name has no `finetype_` twin of the same kind, return type and overloads, and `test/sql/finetype.test` runs each function under both names and compares the results.
+**Deprecated: the `ft_` names.** Each function also answers to its `ft_` name (`ft_infer`, `ft_profile`, `ft_detail`, `ft_validate`, `ft_validate_text`, `ft_cast`, `ft_unpack`, `ft_version`), the surface from 0.6.23 to 0.6.68. Each alias is the same implementation registered under the other name, so a query written against the DuckDB 1.x line runs unchanged. **0.6.70 stops registering them.** `scripts/check_duckdb_catalog.py` fails when an `ft_` name has no `finetype_` twin of the same kind, return type and parameters, and `test/sql/finetype.test` runs each function under both names and compares the results.
 
 **Two names were used before, with other shapes.** Scalars called `finetype_validate` and `finetype_detail` shipped until 0.6.56. `finetype_validate` is now the table macro over a whole table, so a call written for the old scalar fails at bind; the per-value check is `finetype_validate_text`, which returns a `STRUCT` where the old scalar returned a `VARCHAR`. `finetype_detail` is now an aggregate on `finetype_profile`'s state: `finetype_detail(list(col))` fails with `Binder Error: aggregate function calls cannot be nested`, and `SELECT finetype_detail(col) FROM t` returns one row for the column where the old scalar returned one per input row. The mapping is in [CHANGELOG.md](../CHANGELOG.md).
 
@@ -170,7 +192,7 @@ The extension exposes a `profile → schema → validate` flow that mirrors the 
 | `finetype_cast` / `finetype_unpack` / `finetype_version` | one value | scalar | utilities |
 | `finetype_package_labels(path)` | a `datapackage.json` | SQL table macro | reads back `profile -o datapackage` |
 
-The two table verbs are symmetric — both take a table name: `finetype_profile('t')` and `finetype_validate('t', schema)`. Each is a SQL table macro registered at `LOAD`, so it reaches the catalog via `query_table(name)` past the `BindInfo` wall that blocks Rust table functions on this pin (choice 0064).
+The two table verbs are symmetric — both take a table name: `finetype_profile('t')` and `finetype_validate('t', schema)`. Each is a SQL table macro registered at `LOAD`, because a macro expands into SQL that reads the table through `query_table(name)`, which a table function written in Rust cannot do.
 
 ### One name per granularity
 
@@ -187,11 +209,11 @@ The surface is organised by *what you hand it*, not by how it is implemented:
 
 `finetype_detail(col)` answers the question asked straight after it: why the column typed as it did. It is a second aggregate on `finetype_profile`'s state, reservoir and seed, so over the same rows in one statement its `type` is `finetype_profile`'s and its `samples`, `votes` and `disambiguation` describe that verdict. It returns a JSON string, one row per column or per group. The per-value *why* is `finetype_validate_text`'s, which names the constraint a value fails.
 
-The header hint is the second argument. It feeds the model's header branch, which is why the table macro passes each column's own name: profiling a column called `email` is a different question from profiling the same values with no name attached.
+The header hint is the second argument, `header`, passed by position or by name (`finetype_profile(val, header := 'email')`). It feeds the model's header branch, which is why the table macro passes each column's own name: profiling a column called `email` is a different question from profiling the same values with no name attached.
 
-**An aggregate-level `ORDER BY` works on DuckDB 2.0 and crashes on 1.5.** On DuckDB 1.5, `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)` read out of bounds inside DuckDB. The fault is in the C API's shared update path, not in either aggregate: the sorted path makes the state vector constant, and `CAPIAggregateUpdate` flattens the input vectors without flattening the state — its `combine` and `finalize` siblings both do. DuckDB 2.0 fixes it (duckdb/duckdb#26455), and the fix is not backported to 1.5, so on 1.5 order the statement instead. `test/sql/finetype_order_by.test` runs both aggregates under an aggregate `ORDER BY` on 2.0 in every distribution build. It is a file of its own, but the test runner reads all of `test/sql`, so what keeps it off 1.5 is that nothing builds 1.5 from a commit that carries it: CI builds only for 2.0, and the community registry's 1.5 builds stay pinned to an earlier commit.
+**An aggregate-level `ORDER BY` works.** `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)` run, and `test/sql/finetype_order_by.test` runs both in every distribution build. On DuckDB 1.5, with the builds the registry still serves there, the same query reads out of bounds inside DuckDB (fixed in 2.0 by duckdb/duckdb#26455 and not backported), so on 1.5 order the statement instead.
 
-`finetype_profile` reached this shape by giving up a scalar. It was `finetype_profile(list(col))`, a scalar over an assembled `LIST`, because duckdb-rs exposes no aggregate-UDF registration API. DuckDB's C API does, and the extension already talks to it directly — but an aggregate cannot be registered at a name a scalar already holds, so the `list()` forms retired to free the name. `finetype_profile(list(col))` becomes `finetype_profile(col)`, and `finetype_profile(list(col), h)` becomes `finetype_profile(col, h)`.
+`finetype_profile` reached this shape by giving up a scalar. It was `finetype_profile(list(col))`, a scalar over an assembled `LIST`, because the DuckDB wrapper crate it was first built on exposed no aggregate registration. DuckDB's C API does — but an aggregate cannot be registered at a name a scalar already holds, so the `list()` forms retired to free the name. `finetype_profile(list(col))` becomes `finetype_profile(col)`, and `finetype_profile(list(col), h)` becomes `finetype_profile(col, h)`.
 
 ### Why `finetype_profile`, not `finetype_infer`, is the accurate path
 
@@ -459,8 +481,8 @@ known to pass is not known to detect.
 | Gate | Derives from | Catches | CI job |
 |---|---|---|---|
 | `scripts/check_doc_taxonomy_counts.py` | `labels/definitions_*.yaml`, via the `include_str!` list the build embeds | Every documented type, domain and locale count, headline and table row alike | `evidence` |
-| `scripts/check_duckdb_catalog.py` | `duckdb_functions()` of a **loaded local build** | Function names, kinds and return types — the STRUCT-documented-as-VARCHAR family, and any documented call to a function nobody registered | `doc-surface` |
-| `scripts/check_sql_examples.py` | running every ```sql fence against that build | An example that does not run, a result box naming a column the query does not return, a JSON key that is never emitted, a `LOAD` of an artifact no build produces | `doc-surface` |
+| `scripts/check_duckdb_catalog.py` | `duckdb_functions()` of a **loaded local build** | Function names, kinds and return types — the STRUCT-documented-as-VARCHAR family, and any documented call to a function nobody registered — and each function's parameter names, description, example and category against the `DOCS` table | `doc-surface` |
+| `scripts/check_sql_examples.py` | running every ```sql fence against that build | An example that does not run, in the docs or in `duckdb_functions()`; a result box naming a column the query does not return, a JSON key that is never emitted, a `LOAD` of an artifact no build produces | `doc-surface` |
 
 `tests/doc_tests.sh` is **not** one of them — it exits 0 unconditionally and its
 own banner says so.

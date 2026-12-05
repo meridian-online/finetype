@@ -1398,27 +1398,13 @@ dependencies = [
  "arrow 58.3.0",
  "cast",
  "comfy-table",
- "duckdb-loadable-macros",
  "fallible-iterator",
  "fallible-streaming-iterator",
  "hashlink",
  "libduckdb-sys",
- "num",
  "num-integer",
  "rust_decimal",
  "strum 0.27.2",
-]
-
-[[package]]
-name = "duckdb-loadable-macros"
-version = "1.10503.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a84e99ae9908b599625b82a8e557acef31bd153cefd84eb9cf7b3fc28975ca2a"
-dependencies = [
- "darling 0.20.11",
- "proc-macro2",
- "quote",
- "syn 2.0.117",
 ]
 
 [[package]]
@@ -1661,6 +1647,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "finetype-duckdb-sys"
+version = "0.6.68"
+
+[[package]]
 name = "finetype-eval"
 version = "0.6.68"
 dependencies = [
@@ -1729,11 +1719,10 @@ dependencies = [
 name = "finetype_duckdb"
 version = "0.6.68"
 dependencies = [
- "duckdb",
  "finetype-core",
+ "finetype-duckdb-sys",
  "finetype-model",
  "hf-hub",
- "libduckdb-sys",
  "openssl",
  "serde_json",
  "tracing",
@@ -2893,12 +2882,9 @@ dependencies = [
  "cc",
  "flate2",
  "pkg-config",
- "prettyplease",
- "quote",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
- "syn 2.0.117",
  "tar",
  "vcpkg",
  "zip 6.0.0",

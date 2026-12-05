@@ -435,9 +435,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install duckdb CLI
         # Both gates below read the catalog / run the examples through this CLI.
-        # Same pin as the smoke job.
+        # It has to be the DuckDB release the extension is built for: the artifact is stamped C_STRUCT_UNSTABLE at
+        # that version and no other DuckDB loads it.
         run: |
-          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-linux-amd64.tar.gz
+          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
           tar xzf duckdb.tar.gz
           sudo mv duckdb /usr/local/bin/duckdb
           duckdb --version
@@ -459,13 +460,11 @@ jobs:
         # proves it is this extension.
         run: scripts/check_extension_stamp.py --artifact target/release/finetype.duckdb_extension --load
 
-      - name: The extension loads on a database opened read-only
-        # LOAD registers the finetype_validate and finetype_profile table macros on the
-        # database being opened. On a read-only database that CREATE fails, and
-        # it used to panic in a function that cannot unwind, aborting the
-        # process. The entry point now skips a macro DuckDB refuses; this opens
-        # a read-only database, loads, runs a scalar, and checks a read-write
-        # open still registers both macros.
+      - name: The table macros are built in, on a read-only database too
+        # The table macros are registered through DuckDB's C API, which makes
+        # them system catalog entries. This opens a read-only database, loads,
+        # runs a scalar and finds all three macros; then checks a read-write
+        # open has them and leaves none stored in the database file.
         run: scripts/check_extension_readonly.sh target/release/finetype.duckdb_extension
 
       # UNGUARDED, like --release-wiring above and for a stronger reason. This
@@ -497,17 +496,6 @@ jobs:
 
         if: steps.route.outputs.extension_stamp == 'true'
         run: scripts/check_extension_stamp.py --self-test --artifact target/release/finetype.duckdb_extension
-
-      - name: The spike still compiles, off the default build
-        # crates/finetype-duckdb/src/spike.rs is a trivial VTab kept as living
-        # evidence that `vtab` is active under `loadable-extension` and that a
-        # table function and the scalars coexist (choice 0064, findings a/b).
-        # It is behind the non-default `spike` feature so no released artifact
-        # carries `finetype_spike` in its catalog — which means nothing else in
-        # this file compiles it, and evidence nobody compiles is a memory. Here
-        # rather than in its own job because `make build-extension` above has
-        # already built this crate's dependency graph.
-        run: cargo check -p finetype_duckdb --features spike
 
       - name: The documented DuckDB surface matches duckdb_functions()
         # Which functions exist, what kind each is and what each returns are
@@ -765,6 +753,31 @@ jobs:
           tool: cargo-machete
       - run: cargo machete
 
+  duckdb-bindings:
+    # crates/finetype-duckdb-sys/src/bindings.rs is generated from the two
+    # DuckDB headers vendored beside it and committed, so that no ordinary
+    # build needs libclang. This regenerates it and fails if the committed file
+    # differs: a header changed without regenerating, or bindings edited by
+    # hand. The script names the bindgen and libclang versions it expects; both
+    # installs below read them from it.
+    name: DuckDB bindings match the vendored headers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show
+      - run: rustup component add rustfmt
+      - name: Read the pinned tool versions from the script
+        id: pins
+        run: |
+          echo "bindgen=$(sed -n 's/^BINDGEN_VERSION="\(.*\)"$/\1/p' scripts/regenerate_duckdb_v2_bindings.sh)" >> "$GITHUB_OUTPUT"
+          echo "libclang=$(sed -n 's/^LIBCLANG_MAJOR="\(.*\)"$/\1/p' scripts/regenerate_duckdb_v2_bindings.sh)" >> "$GITHUB_OUTPUT"
+      - name: Install libclang
+        run: sudo apt-get update && sudo apt-get install -y "libclang-${{ steps.pins.outputs.libclang }}-dev"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: bindgen-cli@${{ steps.pins.outputs.bindgen }}
+      - run: scripts/regenerate_duckdb_v2_bindings.sh --check
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
@@ -794,7 +807,7 @@ jobs:
     # `cargo test` and `cargo clippy` above are BARE, so they build
     # `default-members` — finetype-checksum, finetype-checksum-wasm,
     # finetype-core, finetype-model, finetype-cli. That is five of the
-    # workspace's nine crates.
+    # workspace's ten crates.
     #
     # A SEPARATE JOB, not a `--workspace` flag on the two above, because the
     # broad build pulls candle and a bundled duckdb into the fast path. Its own
@@ -975,6 +988,13 @@ jobs:
         # duckdb is a hard runtime dependency (choice 0100): `profile` and
         # `validate` shell out to it for CSV/Parquet ingestion. smoke.sh exercises
         # `profile`, so the CLI must be on PATH.
+        #
+        # v2.0.0, one release behind the extension's jobs, and on purpose: on
+        # DuckDB 2.0.1 `profile` reads tests/fixtures/naics_description_window2.csv
+        # as three columns where it must read one (sniff_csv picks `;` and
+        # skips 100 rows), which fails smoke.sh. That is a fault in how the
+        # CLI reads a CSV on 2.0.1, not in the extension, and this job loads no
+        # extension. Move this pin to 2.0.1 with the fix for that read.
         run: |
           curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-linux-amd64.tar.gz
           tar xzf duckdb.tar.gz
@@ -1026,7 +1046,7 @@ jobs:
         # A hard runtime dependency (choice 0100): `profile` shells out to it to
         # read a CSV, so every window this job draws goes through it.
         run: |
-          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.0/duckdb-cli-linux-amd64.tar.gz
+          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
           tar xzf duckdb.tar.gz
           sudo mv duckdb /usr/local/bin/duckdb
           duckdb --version

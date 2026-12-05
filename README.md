@@ -137,8 +137,13 @@ LOAD finetype;
 > on a build that predates the `ft_` names) rather than assuming. The table names `ft_version()`
 > because every build in it was published before the `finetype_` names; a build from 0.6.69
 > onwards answers `SELECT finetype_version()`.
-> To run the latest, build from source with `make build-release` and load it unsigned — see
+> To run the latest, build from source with `make build-extension` and load it unsigned — see
 > [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-build).
+>
+> **From 0.6.69 a build is for one DuckDB release: 2.0.1.** That is the release whose C API lets
+> an extension describe its functions in `duckdb_functions()`, and DuckDB ships that API as
+> unstable, so a build loads on exactly the release it was made for. DuckDB 1.x and 2.0.0 keep
+> the builds in the table above.
 
 ```sql
 -- Load a locally-built extension (DuckDB started with -unsigned)
@@ -177,10 +182,10 @@ SELECT * FROM finetype_profile('my_table');
 -- shape: DuckDB pools the column into one sample and hands it over once.
 SELECT finetype_profile(value) FROM my_table;
 -- {'type': datetime.date.mdy_slash, 'confidence': 0.833, 'duckdb_type': DATE}
--- A second argument is a header hint, fed to the model's header branch:
--- finetype_profile(value, 'value'). GROUP BY, FILTER and DISTINCT all work. An
--- aggregate-level ORDER BY inside the call works on DuckDB 2.0 and crashes
--- DuckDB 1.5 — see docs/DEVELOPMENT.md.
+-- A second argument is a header hint, fed to the model's header branch. Pass
+-- it by position or by name. GROUP BY, FILTER, DISTINCT and an aggregate-level
+-- ORDER BY inside the call all work.
+SELECT finetype_profile(value, header := 'value') FROM my_table;
 
 -- Ask WHY it typed the column that way. finetype_detail is the same aggregate with the
 -- full answer, drawn from the same sample, so over the same rows it explains the
@@ -189,9 +194,9 @@ SELECT finetype_profile(value) FROM my_table;
 -- fired, that settled the type. One row per column, or per group under GROUP BY.
 SELECT finetype_detail(value) FROM my_table;
 -- → {"type": "datetime.date.mdy_slash", "confidence": 0.833, "duckdb_type": "DATE", "samples": 4, "disambiguation": "date_slash_disambiguation", "votes": {"datetime.date.mdy_slash": 0.833}}
--- finetype_detail(value, 'value') takes the same header hint, and finetype_detail shares
--- finetype_profile's ORDER BY caveat. LIMIT on the statement does not change
--- `samples`: the aggregate has read the column before the limit applies.
+-- finetype_detail(value, 'value') takes the same header hint. LIMIT on the
+-- statement does not change `samples`: the aggregate has read the column
+-- before the limit applies.
 
 -- Validate a table against a JSON Schema (inline literal, variable, or file path)
 SELECT * FROM finetype_validate('my_table', 'schema.json');
@@ -206,6 +211,13 @@ SELECT finetype_cast(value) FROM my_table;
 
 -- Recursively classify JSON fields
 SELECT finetype_unpack(json_col) FROM my_table;
+
+-- Every function describes itself in DuckDB's catalog: its parameter names,
+-- what it does, an example and a category.
+SELECT function_name, function_type, parameters, description, examples
+FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+ORDER BY function_name, function_type;
 ```
 
 > **The model is column-oriented**, so `finetype_profile` over a column is the accurate

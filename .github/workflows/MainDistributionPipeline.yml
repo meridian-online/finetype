@@ -21,7 +21,7 @@ on:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
   # A pull request builds the five binaries only when it changes something the
   # build reads; every push to main and every release tag still builds all five.
-  # The build compiles finetype_duckdb and the two crates it depends on, embeds
+  # The build compiles finetype_duckdb and the crates it depends on, embeds
   # the taxonomy and membership sets from labels/, runs the SQL tests in
   # test/sql, and the stamp job runs scripts/check_extension_stamp.py. Model
   # weights are fetched at first use, not embedded, so models/ is not an input.
@@ -31,6 +31,7 @@ on:
     branches: [main]
     paths:
       - 'crates/finetype-duckdb/**'
+      - 'crates/finetype-duckdb-sys/**'
       - 'crates/finetype-checksum/**'
       - 'crates/finetype-core/**'
       - 'crates/finetype-model/**'
@@ -55,14 +56,16 @@ concurrency:
 jobs:
   duckdb-stable-build:
     name: Build extension binaries
-    # extension-ci-tools has no v2.0.0 tag yet: pinned to the head of its
-    # v2.0-cyanoptera branch on 2026-10-22. Move to the tag once one exists.
+    # extension-ci-tools has no tag for DuckDB 2.0: pinned to the head of its
+    # v2.0-cyanoptera branch on 2026-10-22. Move to a tag once one exists.
     uses: duckdb/extension-ci-tools/.github/workflows/_extension_distribution.yml@78bd1e4abbd543822166d5b07644751ba1fc6e8d
     with:
-      # DuckDB 2.0.0, the latest stable. The artifact is stamped with the stable C API
-      # (C_STRUCT) at the v1.2.0 floor by the in-tree Makefile, so one binary
-      # loads on DuckDB 1.2 and later, 2.0 included, regardless of this build target.
-      duckdb_version: v2.0.0
+      # The one DuckDB release the extension is built for. It registers through
+      # DuckDB's v2 C API, which is unstable, so the in-tree Makefile stamps the
+      # artifact C_STRUCT_UNSTABLE at this version and DuckDB loads it on this
+      # release only. Must equal TARGET_DUCKDB_VERSION in the Makefile; "Moving
+      # to a new DuckDB release" in docs/RELEASE.md lists what changes together.
+      duckdb_version: v2.0.1
       ci_tools_version: 78bd1e4abbd543822166d5b07644751ba1fc6e8d
       extension_name: finetype
       # The Rust toolchain builds the cdylib; python3 backs the metadata-stamp
@@ -117,7 +120,7 @@ jobs:
       # artifacts/<artifact-name>/ and the glob below reads them back out.
       - uses: actions/download-artifact@v4
         with:
-          pattern: finetype-v2.0.0-extension-*
+          pattern: finetype-v2.0.1-extension-*
           path: artifacts
 
       - name: Read the stamp off each binary

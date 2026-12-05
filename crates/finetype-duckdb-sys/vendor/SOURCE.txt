@@ -1,0 +1,11 @@
+duckdb_v2.h and duckdb_extension_v2.h are vendored byte for byte from
+src/include/ in the DuckDB source repository (github.com/duckdb/duckdb), and
+LICENSE is that repository's LICENSE at the same tag (DuckDB is MIT licensed;
+the notice has to travel with the copied headers).
+
+tag:    v2.0.1
+commit: 8d78114e90a53823803660bf821f6073ac87da8c
+date:   2026-11-19
+
+To move to another DuckDB release, follow "Moving to a new DuckDB release" in
+docs/RELEASE.md.
