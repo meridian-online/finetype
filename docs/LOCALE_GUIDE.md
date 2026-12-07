@@ -74,16 +74,13 @@ When profiling a CSV file, FineType detects locale per column:
 ```bash
 $ finetype profile -f data.csv
 
-Column: phone_numbers
-  Type: identity.person.phone_number (98% confidence)
-  Locale: US
-  Sample values: +1 202 555 0100, +1 415 555 0100
-
-Column: order_dates
-  Type: datetime.date.iso_8601
-  Locale: (not applicable — ISO 8601 is universal)
-  Sample values: 2024-01-15, 2024-02-20
+  COLUMN                    TYPE                                      BROAD   CONF
+  ──────────────────────────────────────────────────────────────────────────────
+  phone_numbers             identity.person.phone_number            VARCHAR  76.8% locale:EN_GB ~ medium
+  order_dates               datetime.date.iso                          DATE 100.0%
 ```
+
+A `locale:` suffix appears when one locale uniquely wins above 50% (for example, `+44 20 7946 0958` phone numbers resolve to `EN_GB`). Universal types such as ISO dates, nominated columns, and tied patterns (such as `+1` NANP numbers shared by `EN_US` and `EN_CA`) omit `locale:`.
 
 ### DuckDB Extension
 
@@ -270,12 +267,13 @@ finetype infer -f phones.txt --output json \
 Ensure all postal codes are from expected region(s):
 
 ```bash
-# Generate report: are all postal codes from CA/US?
+# Generate report: inspect detected locale on postal code columns
 finetype profile -f data.csv --output json \
   | jq '.columns[] | select(.type == "geography.address.postal_code")'
 
-# Output shows detected locale
-# If locale is not CA/US, investigate data quality issue
+# Output includes `"locale"` when one locale uniquely wins (e.g. EN_CA or EN_GB,
+# or EN_US for ZIP+4). Bare 5-digit US ZIP codes tie across several countries,
+# so an absent `locale` is expected there and is not a data quality issue.
 ```
 
 ### Pattern 3: Normalize by Locale
@@ -448,11 +446,12 @@ finetype profile -f customers.csv --output json > profile.json
 # Step 2: Extract phone locale
 phone_locale=$(jq -r '.columns[] | select(.column == "phone_number") | .locale // empty' profile.json)
 
-# Step 3: Transform based on locale
+# Step 3: Transform based on uniquely detected locale
 case $phone_locale in
-  EN_US) sed 's/^\+1//' customers.csv > normalized.csv ;;
-  EN_GB) sed 's/^0/+440/' customers.csv > normalized.csv ;;
+  EN_GB) sed 's/^0/+44/' customers.csv > normalized.csv ;;
   DE) sed 's/^0/+49/' customers.csv > normalized.csv ;;
+  FR) sed 's/^0/+33/' customers.csv > normalized.csv ;;
+  "") cp customers.csv normalized.csv ;; # Tied (e.g. +1 NANP) or no locale >50%
   *) cp customers.csv normalized.csv ;;
 esac
 
