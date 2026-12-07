@@ -93,6 +93,12 @@ fn plain_shows_confidence_only_with_the_flag() {
 }
 
 #[test]
+fn help_says_batch_ignores_the_output_format() {
+    let help = infer_help();
+    assert!(help.contains("`--batch` ignores this option"), "{help}");
+}
+
+#[test]
 fn table_formats_are_rejected_on_infer() {
     for format in ["markdown", "arrow", "json-schema", "datapackage", "ossie"] {
         let out = finetype(&["infer", "-i", "john@example.com", "-o", format]);

@@ -83,7 +83,8 @@ enum Commands {
         file: Option<PathBuf>,
 
         /// Output format: plain, json or csv. The other formats describe a whole
-        /// table and belong to `profile`; `infer` rejects them.
+        /// table and belong to `profile`; `infer` rejects them. `--batch` ignores
+        /// this option and always writes JSON lines.
         #[arg(short, long, default_value = "plain")]
         output: OutputFormat,
 
