@@ -63,12 +63,8 @@ pub(crate) fn cmd_mcp() -> Result<()> {
 /// `runner_up` are computed with the same two functions `profile` uses, so this
 /// line is the profile record minus the fields Sharpen cannot touch.
 ///
-/// `detected_locale` is deliberately NOT emitted: it is not run-to-run stable
-/// (the same binary over `eval/datasets/csv/ecommerce_orders.csv` produced
-/// `ZH_TW`, `AR_SA` and `HE` on three consecutive runs), so including it would
-/// make every diff report spurious transitions. That nondeterminism is a real
-/// defect and is tracked separately; until it is fixed, locale is out of scope
-/// for any byte-identity claim.
+/// `detected_locale` is omitted to keep the 6-column TSV contract parsed by
+/// `scripts/compare_composed_records.py` stable.
 pub(crate) fn cmd_resharpen(input: PathBuf, output: PathBuf, model: PathBuf) -> Result<()> {
     use finetype_model::{ColumnClassifier, ColumnConfig};
     use std::io::{BufRead, BufReader, BufWriter, Write};

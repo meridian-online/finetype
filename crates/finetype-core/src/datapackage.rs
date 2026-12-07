@@ -46,6 +46,11 @@ pub struct DatapackageColumn<'a> {
     pub confidence: Option<f32>,
     /// Detected locale for locale-specific types, surfaced as
     /// `x-finetype-locale`. `None` / `UNIVERSAL` is omitted.
+    ///
+    /// **Ignored when `nominated`.** A declared type was not inferred, so a
+    /// locale detected against the discarded classifier label does not apply.
+    /// Suppressed here for the same reason `confidence` is: a caller that
+    /// passes an inferred locale alongside a nomination cannot publish it.
     pub locale: Option<&'a str>,
     /// Whether `label` was **declared** by the caller rather than inferred,
     /// surfaced as `x-finetype-nominated`. A reader that cannot tell a
@@ -279,9 +284,11 @@ fn field_object(col: &DatapackageColumn<'_>, taxonomy: &Taxonomy, enum_threshold
     if def.and_then(|d| d.pii).unwrap_or(false) {
         field.insert("x-finetype-pii".into(), json!(true));
     }
-    if let Some(loc) = col.locale {
-        if !loc.is_empty() && loc != "UNIVERSAL" {
-            field.insert("x-finetype-locale".into(), json!(loc));
+    if !col.nominated {
+        if let Some(loc) = col.locale {
+            if !loc.is_empty() && loc != "UNIVERSAL" {
+                field.insert("x-finetype-locale".into(), json!(loc));
+            }
         }
     }
     // The OPEN observed domain — distinct from the constraining `enum`.
@@ -763,10 +770,10 @@ test.display.shown:
             label: "representation.text.plain_text",
             values: &values,
             // Deliberately Some: the emitter, not the caller, decides that a
-            // declared type publishes no confidence. A caller that forgets
-            // must not be able to publish one.
+            // declared type publishes no confidence and no inferred locale. A
+            // caller that forgets must not be able to publish either.
             confidence: Some(0.42),
-            locale: None,
+            locale: Some("EN_US"),
             nominated: true,
         }];
         let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
@@ -780,6 +787,55 @@ test.display.shown:
         assert!(
             field.get("x-finetype-confidence").is_none(),
             "a declared type published a confidence: {field}"
+        );
+        assert!(
+            field.get("x-finetype-locale").is_none(),
+            "a declared type published an inferred locale: {field}"
+        );
+    }
+
+    #[test]
+    fn an_inferred_field_still_publishes_its_locale_while_a_nominated_one_drops_it() {
+        let taxonomy = test_taxonomy();
+        let values: Vec<String> = vec!["10001".into(), "90210".into()];
+
+        let inferred = emit_datapackage(
+            &[DatapackageColumn {
+                name: "sitc",
+                label: "representation.text.plain_text",
+                values: &values,
+                confidence: Some(0.95),
+                locale: Some("EN_US"),
+                nominated: false,
+            }],
+            &meta(),
+            &taxonomy,
+            32,
+        );
+        assert_eq!(
+            inferred["resources"][0]["schema"]["fields"][0]["x-finetype-locale"],
+            "EN_US"
+        );
+
+        let nominated = emit_datapackage(
+            &[DatapackageColumn {
+                name: "sitc",
+                label: "representation.text.plain_text",
+                values: &values,
+                confidence: Some(0.95),
+                locale: Some("EN_US"),
+                nominated: true,
+            }],
+            &meta(),
+            &taxonomy,
+            32,
+        );
+        assert!(
+            nominated["resources"][0]["schema"]["fields"][0]
+                .get("x-finetype-locale")
+                .is_none(),
+            "a nominated field must carry no x-finetype-locale: {}",
+            nominated["resources"][0]["schema"]["fields"][0]
         );
     }
 

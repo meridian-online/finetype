@@ -537,7 +537,9 @@ fn values_form_increment(values: &[String]) -> Option<bool> {
 }
 
 /// Returns the locale code with the highest pass rate above 50%, or None if
-/// no locale patterns exist or none reach the threshold.
+/// no locale patterns exist or none reach the threshold. Ties on pass count
+/// break lexicographically on the locale code so the result is independent of
+/// `HashMap` iteration order.
 ///
 /// This implements post-hoc locale detection (decision-002, Option B):
 /// the type classifier determines WHAT the data is (phone_number, postal_code),
@@ -559,28 +561,45 @@ fn detect_locale_from_validation(
         return None;
     }
 
-    let mut best_locale: Option<String> = None;
-    let mut best_pass_rate: f32 = 0.0;
+    let mut best_locale: Option<&str> = None;
+    let mut best_pass_count: usize = 0;
 
     for (locale, validator) in locale_validators {
         let pass_count = non_empty
             .iter()
             .filter(|v| validator.validate(v).is_valid)
             .count();
-        let pass_rate = pass_count as f32 / non_empty.len() as f32;
 
-        if pass_rate > best_pass_rate {
-            best_pass_rate = pass_rate;
-            best_locale = Some(locale.clone());
+        if pass_count > best_pass_count
+            || (pass_count == best_pass_count
+                && best_locale.is_some_and(|best| locale.as_str() < best))
+        {
+            best_pass_count = pass_count;
+            best_locale = Some(locale.as_str());
         }
     }
 
     // Only report locale if >50% of values match the pattern
-    if best_pass_rate > 0.5 {
-        best_locale
+    if best_pass_count > non_empty.len() / 2 {
+        best_locale.map(str::to_string)
     } else {
         None
     }
+}
+
+/// Pick the highest-vote locale for `label`, breaking count ties
+/// lexicographically so `HashMap` iteration order cannot change the result.
+fn dominant_locale(
+    locale_votes: &HashMap<String, HashMap<String, usize>>,
+    label: &str,
+) -> Option<String> {
+    locale_votes.get(label).and_then(|locales| {
+        locales
+            .iter()
+            .max_by(|(la, ca), (lb, cb)| ca.cmp(cb).then_with(|| lb.cmp(la)))
+            .map(|(locale, _)| locale.clone())
+            .filter(|l| l != "UNIVERSAL") // Don't report UNIVERSAL as a locale
+    })
 }
 
 /// Configuration for column-mode inference.
@@ -807,9 +826,9 @@ impl ColumnClassifier {
             }
         }
 
-        // Sort by count descending (3-level labels)
+        // Sort by count descending, breaking ties lexicographically on label
         let mut votes: Vec<(String, usize)> = vote_counts_3level.into_iter().collect();
-        votes.sort_by_key(|b| std::cmp::Reverse(b.1));
+        votes.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
         // Validation-based candidate elimination: reject candidates
         // whose JSON Schema validation contract is violated by >50% of sample
@@ -850,13 +869,7 @@ impl ColumnClassifier {
         let majority_fraction = majority_count as f32 / n_samples as f32;
 
         // Determine dominant locale for the winning type
-        let detected_locale = locale_votes.get(&majority_label).and_then(|locales| {
-            locales
-                .iter()
-                .max_by_key(|(_, count)| *count)
-                .map(|(locale, _)| locale.clone())
-                .filter(|l| l != "UNIVERSAL") // Don't report UNIVERSAL as a locale
-        });
+        let detected_locale = dominant_locale(&locale_votes, &majority_label);
 
         // Step 4: Apply disambiguation rules (operates on 3-level labels)
         let disambiguation =
@@ -864,13 +877,7 @@ impl ColumnClassifier {
 
         let mut result = if let Some((label, rule_name)) = disambiguation {
             // Disambiguation may change the winning label — re-derive locale if needed
-            let disambig_locale = locale_votes.get(&label).and_then(|locales| {
-                locales
-                    .iter()
-                    .max_by_key(|(_, count)| *count)
-                    .map(|(locale, _)| locale.clone())
-                    .filter(|l| l != "UNIVERSAL")
-            });
+            let disambig_locale = dominant_locale(&locale_votes, &label);
             // Attractor demotion rules get moderate confidence; all others get high confidence
             let confidence = if rule_name.starts_with("attractor_demotion") {
                 majority_fraction.max(0.5)
@@ -1397,9 +1404,7 @@ impl ColumnClassifier {
 
         // Step 6: Post-hoc locale detection
         if let Some(taxonomy) = self.taxonomy.as_ref() {
-            if let Some(locale) = detect_locale_from_validation(sample, &result.label, taxonomy) {
-                result.detected_locale = Some(locale);
-            }
+            result.detected_locale = detect_locale_from_validation(sample, &result.label, taxonomy);
         }
 
         self.finalize_is_generic(result);

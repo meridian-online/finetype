@@ -849,6 +849,128 @@ geography.contact.calling_code:
 }
 
 #[test]
+fn test_detect_locale_tie_is_deterministic() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+    KO:
+      type: string
+      pattern: "^\\d{5}$"
+    EN_US:
+      type: string
+      pattern: "^(\\d{5})(?:[ \\-](\\d{4}))?$"
+    DE:
+      type: string
+      pattern: "^\\d{5}$"
+    AR_SA:
+      type: string
+      pattern: "^\\d{5}$"
+    ZH_TW:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    let values: Vec<String> = vec!["10001", "81482", "38893", "59797", "35203"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    // Fresh Taxonomy per iteration gets a fresh HashMap seed; tie-breaking must
+    // still pick the lexicographically first locale every time.
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(
+            locale,
+            Some("AR_SA".to_string()),
+            "tied 5-digit postal locales must pick the lexicographically smallest code"
+        );
+    }
+}
+
+#[test]
+fn test_detect_locale_higher_pass_rate_beats_lexicographic_order() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    AR_SA:
+      type: string
+      pattern: "^1\\d{4}$"
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+    taxonomy.compile_locale_validators();
+
+    // AR_SA matches 3/5 (60%), VI matches 5/5 (100%): higher pass rate wins.
+    let values: Vec<String> = vec!["10001", "10002", "10003", "20004", "30005"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+    let locale = detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+    assert_eq!(locale, Some("VI".to_string()));
+}
+
+#[test]
+fn test_detect_locale_partial_tie_above_threshold_is_deterministic() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+    KO:
+      type: string
+      pattern: "^\\d{5}$"
+    DE:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    // 3/4 (75%) pass across all three locales.
+    let values: Vec<String> = vec!["10001", "81482", "38893", "792XX"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(locale, Some("DE".to_string()));
+    }
+}
+
+#[test]
 fn test_geography_protection_person_name_hints() {
     // Fix 2: Geography protection should fire for last_name and first_name,
     // not just full_name. Verifies PERSON_NAME_HINTS covers all three.
