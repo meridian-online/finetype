@@ -297,15 +297,17 @@ finetype infer -f customer_postal_codes.txt --output json \
 Classify a multi-country customer database:
 
 ```bash
-finetype profile customers.csv \
+finetype profile -f customers.csv \
   --output json > profile.json
 
-# Extract locale info
+# Extract locale info (emitted only when one locale uniquely wins above 50%)
 jq '.columns[] | {name, detected_locale: .locale}' profile.json
-# → {"name":"phone_number","detected_locale":"US"}
-#   {"name":"address","detected_locale":"DE"}
-#   {"name":"postal_code","detected_locale":"FR"}
+# → {"name":"phone_number","detected_locale":"EN_GB"}
+#   {"name":"state_code","detected_locale":"EN_US"}
+#   {"name":"postal_code","detected_locale":null}
 ```
+
+Values that match several locale patterns equally (such as bare 5-digit postal codes) omit `locale` rather than picking one arbitrarily. Columns whose type was declared via `--nominations` also carry no inferred `locale` or `x-finetype-locale`.
 
 ## Locale Coverage Expansion
 
@@ -394,28 +396,26 @@ FineType continuously expands locale support. The expansion roadmap includes:
 
 ## Troubleshooting Locale Detection
 
-### "FineType returns wrong locale"
+### "FineType omits locale or returns an unexpected locale"
 
-This can happen when data is ambiguous or doesn't match expected patterns. Examples:
+When two or more locale patterns tie for the top validation pass count, FineType omits `locale` (and `x-finetype-locale`) rather than picking an arbitrary winner:
 
 ```bash
-# A phone number that looks like US but is actually GB
-$ finetype infer -i "020 7946 0958"
-# Returns: identity.person.phone_number.US
-# Reason: 10-digit number matches both US and GB patterns
-# Solution: Provide +44 prefix if available, or check region-specific validation rules
+# Bare 5-digit postal codes match DE, ES, IT, EN_US, FR, and other locales equally,
+# so profiling them emits no locale rather than guessing one country.
+# Distinct formats such as UK postcodes ("SW1A 1AA" -> EN_GB) or US ZIP+4
+# ("10001-1234" -> EN_US) have a unique winner and emit that locale.
 
-# A postal code that's ambiguous
-$ finetype infer -i "10115"
-# Returns: geography.address.postal_code.DE
-# Could also be valid in other regions
-# Solution: Include region context (headers, related columns) for disambiguation
+# A phone number with a country prefix disambiguates its locale:
+# "+44 20 7946 0958" -> EN_GB
+# "+49 30 1234567"   -> DE
 ```
 
+Columns whose type was declared with `--nominations` also omit `locale` and `x-finetype-locale`, because any locale detected against the discarded classifier prediction does not describe the declared type.
+
 **How to fix:**
-1. Check column headers — FineType uses header text for disambiguation
-2. Provide full international format (e.g., +33 for France, +49 for Germany)
-3. Use column context — if other columns confirm region, use Sense & Sharpen mode (`finetype profile --mode column`)
+1. Include disambiguating formatting where available (for example, `+44` or `+49` prefixes on phone numbers, or ZIP+4 on US postal codes).
+2. Expect `locale` to be absent when column values cannot distinguish between locales (such as bare 5-digit postal codes or `+1` NANP numbers shared by `EN_US` and `EN_CA`) or when the column is nominated.
 
 ### "All my postal codes show as different locales"
 
