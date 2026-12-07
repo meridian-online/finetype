@@ -150,18 +150,20 @@ pub(crate) fn cmd_infer(
         return cmd_infer_explain_batch(&taxonomy);
     }
 
-    // `infer` classifies one column; the table formats (markdown, arrow,
-    // json-schema, datapackage, ossie) describe a whole table and belong to
-    // `profile` or `taxonomy`. Reject them rather than print plain output.
-    if !batch
-        && !matches!(
-            output,
-            OutputFormat::Plain | OutputFormat::Json | OutputFormat::Csv
-        )
-    {
-        anyhow::bail!(
-            "infer writes plain, json or csv output; use `finetype profile` for a table format"
-        );
+    // `infer` classifies one column. markdown, arrow, json-schema and
+    // datapackage describe a whole table and belong to `profile`; ossie
+    // describes the taxonomy and belongs to `taxonomy`. Reject them rather
+    // than print plain output.
+    if !batch {
+        match output {
+            OutputFormat::Plain | OutputFormat::Json | OutputFormat::Csv => {}
+            OutputFormat::Ossie => anyhow::bail!(
+                "infer writes plain, json or csv output; `-o ossie` describes the taxonomy, run `finetype taxonomy -o ossie`"
+            ),
+            _ => anyhow::bail!(
+                "infer writes plain, json or csv output; use `finetype profile` for a table format"
+            ),
+        }
     }
 
     let model = resolve_model_path();

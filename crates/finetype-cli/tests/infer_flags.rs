@@ -99,8 +99,8 @@ fn help_says_batch_ignores_the_output_format() {
 }
 
 #[test]
-fn table_formats_are_rejected_on_infer() {
-    for format in ["markdown", "arrow", "json-schema", "datapackage", "ossie"] {
+fn table_formats_are_rejected_on_infer_and_point_at_profile() {
+    for format in ["markdown", "arrow", "json-schema", "datapackage"] {
         let out = finetype(&["infer", "-i", "john@example.com", "-o", format]);
         assert!(!out.status.success(), "-o {format} succeeded");
         let stderr = String::from_utf8(out.stderr).unwrap();
@@ -108,5 +108,18 @@ fn table_formats_are_rejected_on_infer() {
             stderr.contains("plain, json or csv"),
             "-o {format}: {stderr}"
         );
+        assert!(
+            stderr.contains("`finetype profile`"),
+            "-o {format}: {stderr}"
+        );
     }
+}
+
+#[test]
+fn ossie_is_rejected_on_infer_and_points_at_taxonomy() {
+    let out = finetype(&["infer", "-i", "john@example.com", "-o", "ossie"]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("plain, json or csv"), "{stderr}");
+    assert!(stderr.contains("`finetype taxonomy -o ossie`"), "{stderr}");
 }

@@ -82,9 +82,10 @@ enum Commands {
         #[arg(short, long)]
         file: Option<PathBuf>,
 
-        /// Output format: plain, json or csv. The other formats describe a whole
-        /// table and belong to `profile`; `infer` rejects them. `--batch` ignores
-        /// this option and always writes JSON lines.
+        /// Output format: plain, json or csv. `infer` rejects the others: markdown,
+        /// arrow, json-schema and datapackage describe a whole table (use
+        /// `profile`), and ossie describes the taxonomy (use `taxonomy`).
+        /// `--batch` ignores this option and always writes JSON lines.
         #[arg(short, long, default_value = "plain")]
         output: OutputFormat,
 
