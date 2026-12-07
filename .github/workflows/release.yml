@@ -500,7 +500,7 @@ jobs:
           cat > homebrew-tap/Formula/finetype.rb << FORMULA
           class Finetype < Formula
             desc "Semantic type classifier for data profiling — detects data types from raw strings"
-            homepage "https://meridian.online/projects/finetype/"
+            homepage "https://meridian.online/docs/finetype"
             license "MIT"
             version "${VERSION}"
 
