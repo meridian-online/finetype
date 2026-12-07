@@ -15,8 +15,7 @@ surfacing a runner-up, and rewriting the disambiguation rule — all of which
 An inert-rule claim has to be made over the record the user is shown.
 
 `detected_locale` is not part of the record `resharpen` emits and so is not
-compared: it is not run-to-run stable on the same binary. Any locale claim needs
-that fixed first.
+compared: `resharpen` keeps its fixed 6-column TSV contract.
 
 Usage:
   compare_composed_records.py BASELINE.tsv CANDIDATE.tsv [--label NAME] [--top N]

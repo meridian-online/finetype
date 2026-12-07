@@ -52,18 +52,28 @@ When you classify a column, FineType returns both the **type** and the **locale*
 ### CLI Output
 
 ```bash
-$ finetype infer -i "+33 1 42 68 53 00" --output json
+$ printf '+33 1 42 68 53 00\n+33 4 72 10 30 30\n+33 6 12 34 56 78\n' \
+  | finetype infer --mode column --header phone_number --output json
 {
+  "confidence": 0.5106609463691711,
+  "disambiguation_applied": true,
+  "disambiguation_rule": "header_hint_cross_domain:phone_number",
   "label": "identity.person.phone_number",
   "locale": "FR",
-  "broad_type": "VARCHAR"
+  "samples_used": 3,
+  ...
 }
 
-$ finetype infer -i "M5V 3A8" --output json
+$ printf 'M5V 3A8\nK1A 0B1\nV6B 4Y8\n' \
+  | finetype infer --mode column --header postal_code --output json
 {
+  "confidence": 0.6174901723861694,
+  "disambiguation_applied": true,
+  "disambiguation_rule": "header_hint_cross_domain:postal_code",
   "label": "geography.address.postal_code",
   "locale": "EN_CA",
-  "broad_type": "VARCHAR"
+  "samples_used": 3,
+  ...
 }
 ```
 
@@ -72,18 +82,19 @@ $ finetype infer -i "M5V 3A8" --output json
 When profiling a CSV file, FineType detects locale per column:
 
 ```bash
-$ finetype profile data.csv
+$ finetype profile -f data.csv
+FineType Column Profile — "data.csv" (5 rows, 2 columns)
+════════════════════════════════════════════════════════════════════════════════
 
-Column: phone_numbers
-  Type: identity.person.phone_number (98% confidence)
-  Locale: US
-  Sample values: +1 202 555 0100, +1 415 555 0100
+  COLUMN                    TYPE                                      BROAD   CONF
+  ──────────────────────────────────────────────────────────────────────────────
+  phone_numbers             identity.person.phone_number            VARCHAR  76.8% locale:EN_GB ~ medium
+  order_dates               datetime.date.iso                          DATE 100.0%
 
-Column: order_dates
-  Type: datetime.date.iso_8601
-  Locale: (not applicable — ISO 8601 is universal)
-  Sample values: 2024-01-15, 2024-02-20
+2/2 columns typed, 5 rows analyzed
 ```
+
+A `locale:` suffix appears when one locale uniquely wins above 50% (for example, `+44 20 7946 0958` phone numbers resolve to `EN_GB`). Universal types such as ISO dates, nominated columns, and tied patterns (such as `+1` NANP numbers shared by `EN_US` and `EN_CA`) omit `locale:`.
 
 ### DuckDB Extension
 
@@ -143,17 +154,32 @@ Each locale has strict formatting rules:
 | **FR** | +33 1 XX XX XX XX or 01 XX XX XX XX | +33 1 42 68 53 00 | +33 142 685300 (wrong spacing) |
 | **JP** | +81-XX-XXXX-XXXX or 09X-XXXX-XXXX | +81-90-1234-5678 | 090-1234-5678 (missing + for international) |
 
-When you classify a value, FineType returns the matching locale:
+When you classify a column, FineType prints the 3-level label and, when one locale uniquely wins above 50%, an indented `locale:` line:
 
 ```bash
-$ finetype infer -i "(202) 555-0100"
-identity.person.phone_number.EN_US
+$ printf '+44 20 7946 0958\n+44 20 7946 0123\n+44 121 496 0987\n' \
+  | finetype infer --mode column --header phone_number
+identity.person.phone_number
+  locale: EN_GB
+  disambiguation: header_hint_cross_domain:phone_number
 
-$ finetype infer -i "030 12345678"
-identity.person.phone_number.DE
+$ printf '+49 30 12345678\n+49 89 76543210\n+49 40 23456789\n' \
+  | finetype infer --mode column --header phone_number
+identity.person.phone_number
+  locale: DE
+  disambiguation: header_hint_cross_domain:phone_number
 
-$ finetype infer -i "+33 1 42 68 53 00"
-identity.person.phone_number.FR
+$ printf '+33 1 42 68 53 00\n+33 4 72 10 30 30\n+33 6 12 34 56 78\n' \
+  | finetype infer --mode column --header phone_number
+identity.person.phone_number
+  locale: FR
+  disambiguation: header_hint_cross_domain:phone_number
+
+# NANP (+1) numbers match EN_US and EN_CA identically, so no locale line is printed:
+$ printf '(202) 555-0100\n(415) 555-0199\n(312) 555-0142\n' \
+  | finetype infer --mode column --header phone_number
+identity.person.phone_number
+  disambiguation: header_hint_cross_domain:phone_number
 ```
 
 ### Postal Codes
@@ -171,17 +197,26 @@ identity.person.phone_number.FR
 | **IN** | 6 digits | 110001 | Numeric only |
 | **AU** | 4 digits | 2000 | Numeric only |
 
-FineType validates against all 65 patterns:
+FineType validates against all 65 patterns and prints `locale:` when one locale uniquely wins:
 
 ```bash
-$ finetype infer -i "M5V 3A8"
-geography.address.postal_code.EN_CA
+$ printf 'M5V 3A8\nK1A 0B1\nV6B 4Y8\n' \
+  | finetype infer --mode column --header postal_code
+geography.address.postal_code
+  locale: EN_CA
+  disambiguation: header_hint_cross_domain:postal_code
 
-$ finetype infer -i "10115"
-geography.address.postal_code.DE
+$ printf '01310-100\n20040-020\n30130-010\n' \
+  | finetype infer --mode column --header postal_code
+geography.address.postal_code
+  locale: PT_BR
+  disambiguation: header_hint_cross_domain:postal_code
 
-$ finetype infer -i "01310-100"
-geography.address.postal_code.PT_BR
+# Bare 5-digit postal codes tie across DE, ES, IT, EN_US, FR, and others, so no locale is printed:
+$ printf '10115\n80331\n20095\n' \
+  | finetype infer --mode column --header postal_code
+geography.address.postal_code
+  disambiguation: numeric_postal_code_detection
 ```
 
 ### Month Names
@@ -189,17 +224,16 @@ geography.address.postal_code.PT_BR
 27 locales with full month names in that language:
 
 ```bash
-$ finetype infer -i "janvier"
-datetime.component.month_name.FR
+$ printf 'Januar\nFebruar\nMärz\n' \
+  | finetype infer --mode column --header month
+datetime.component.month_name
+  locale: DE
 
-$ finetype infer -i "Januar"
-datetime.component.month_name.DE
-
-$ finetype infer -i "enero"
-datetime.component.month_name.ES
-
-$ finetype infer -i "January"
-datetime.component.month_name.EN
+$ printf 'January\nFebruary\nMarch\n' \
+  | finetype infer --mode column --header month
+datetime.component.month_name
+  locale: EN
+  disambiguation: month_name_detection
 ```
 
 Useful for datasets with non-English date text:
@@ -270,12 +304,13 @@ finetype infer -f phones.txt --output json \
 Ensure all postal codes are from expected region(s):
 
 ```bash
-# Generate report: are all postal codes from CA/US?
-finetype profile data.csv --output json \
+# Generate report: inspect detected locale on postal code columns
+finetype profile -f data.csv --output json \
   | jq '.columns[] | select(.type == "geography.address.postal_code")'
 
-# Output shows detected locale
-# If locale is not CA/US, investigate data quality issue
+# Output includes `"locale"` when one locale uniquely wins (e.g. EN_CA or EN_GB,
+# or EN_US for ZIP+4). Bare 5-digit US ZIP codes tie across several countries,
+# so an absent `locale` is expected there and is not a data quality issue.
 ```
 
 ### Pattern 3: Normalize by Locale
@@ -297,15 +332,17 @@ finetype infer -f customer_postal_codes.txt --output json \
 Classify a multi-country customer database:
 
 ```bash
-finetype profile customers.csv \
+finetype profile -f customers.csv \
   --output json > profile.json
 
-# Extract locale info
-jq '.columns[] | {name, detected_locale: .locale}' profile.json
-# → {"name":"phone_number","detected_locale":"US"}
-#   {"name":"address","detected_locale":"DE"}
-#   {"name":"postal_code","detected_locale":"FR"}
+# Extract locale info (emitted only when one locale uniquely wins above 50%)
+jq '.columns[] | {column, detected_locale: .locale}' profile.json
+# → {"column":"phone_number","detected_locale":"EN_GB"}
+#   {"column":"state_code","detected_locale":"EN_US"}
+#   {"column":"postal_code","detected_locale":null}
 ```
+
+Values that match several locale patterns equally (such as bare 5-digit postal codes) omit `locale` rather than picking one arbitrarily. Columns whose type was declared via `--nominations` also carry no inferred `locale` or `x-finetype-locale`.
 
 ## Locale Coverage Expansion
 
@@ -394,45 +431,43 @@ FineType continuously expands locale support. The expansion roadmap includes:
 
 ## Troubleshooting Locale Detection
 
-### "FineType returns wrong locale"
+### "FineType omits locale or returns an unexpected locale"
 
-This can happen when data is ambiguous or doesn't match expected patterns. Examples:
+When two or more locale patterns tie for the top validation pass count, FineType omits `locale` (and `x-finetype-locale`) rather than picking an arbitrary winner:
 
 ```bash
-# A phone number that looks like US but is actually GB
-$ finetype infer -i "020 7946 0958"
-# Returns: identity.person.phone_number.US
-# Reason: 10-digit number matches both US and GB patterns
-# Solution: Provide +44 prefix if available, or check region-specific validation rules
+# Bare 5-digit postal codes match DE, ES, IT, EN_US, FR, and other locales equally,
+# so profiling them emits no locale rather than guessing one country.
+# Distinct formats such as UK postcodes ("SW1A 1AA" -> EN_GB) or US ZIP+4
+# ("10001-1234" -> EN_US) have a unique winner and emit that locale.
 
-# A postal code that's ambiguous
-$ finetype infer -i "10115"
-# Returns: geography.address.postal_code.DE
-# Could also be valid in other regions
-# Solution: Include region context (headers, related columns) for disambiguation
+# A phone number with a country prefix disambiguates its locale:
+# "+44 20 7946 0958" -> EN_GB
+# "+49 30 1234567"   -> DE
 ```
 
+Columns whose type was declared with `--nominations` also omit `locale` and `x-finetype-locale`, because any locale detected against the discarded classifier prediction does not describe the declared type.
+
 **How to fix:**
-1. Check column headers — FineType uses header text for disambiguation
-2. Provide full international format (e.g., +33 for France, +49 for Germany)
-3. Use column context — if other columns confirm region, use Sense & Sharpen mode (`finetype profile --mode column`)
+1. Include disambiguating formatting where available (for example, `+44` or `+49` prefixes on phone numbers, or ZIP+4 on US postal codes).
+2. Expect `locale` to be absent when column values cannot distinguish between locales (such as bare 5-digit postal codes or `+1` NANP numbers shared by `EN_US` and `EN_CA`) or when the column is nominated.
 
-### "All my postal codes show as different locales"
+### "My multi-region postal codes have no detected locale"
 
-This usually means the data is genuinely multi-region:
+`finetype profile` emits at most one `locale` per column, and only when a single locale uniquely wins with >50% pass rate:
 
 ```bash
-# Example: a global retailer with postal codes from 15 countries
-finetype profile customers.csv
+# Example: a global retailer mixing postal codes from 15 countries
+finetype profile -f customers.csv
 
-# Output shows mixed locales per column:
-# postal_code: detected locales: US (600), CA (200), GB (100), FR (50), ...
+# No single locale clears 50% uniquely, so `postal_code` prints no `locale:` suffix
+# (and `-o json` omits `"locale"`).
 ```
 
 **What to do:**
-- This is correct behavior — your data *is* multi-locale
+- This is expected when a column mixes multiple regions or ties across locales
 - Use `finetype_detail(col)` with a `GROUP BY` in DuckDB to check each partition's type; the extension reports no locale, so separating by locale is the CLI's job
-- Or filter/validate by expected region using locale information
+- Partition by country or region before running `finetype profile -f` if you need a per-region locale
 
 ## Advanced: Using Locale in ETL Pipelines
 
@@ -443,16 +478,17 @@ finetype profile customers.csv
 # Input: customers.csv with phone_number column (mixed formats)
 
 # Step 1: Detect locales
-finetype profile customers.csv --output json > profile.json
+finetype profile -f customers.csv --output json > profile.json
 
 # Step 2: Extract phone locale
-phone_locale=$(jq -r '.columns[] | select(.name == "phone_number") | .locale' profile.json)
+phone_locale=$(jq -r '.columns[] | select(.column == "phone_number") | .locale // empty' profile.json)
 
-# Step 3: Transform based on locale
+# Step 3: Transform based on uniquely detected locale
 case $phone_locale in
-  US) sed 's/^\+1//' customers.csv > normalized.csv ;;
-  GB) sed 's/^0/+440/' customers.csv > normalized.csv ;;
+  EN_GB) sed 's/^0/+44/' customers.csv > normalized.csv ;;
   DE) sed 's/^0/+49/' customers.csv > normalized.csv ;;
+  FR) sed 's/^0/+33/' customers.csv > normalized.csv ;;
+  "") cp customers.csv normalized.csv ;; # Tied (e.g. +1 NANP) or no locale >50%
   *) cp customers.csv normalized.csv ;;
 esac
 

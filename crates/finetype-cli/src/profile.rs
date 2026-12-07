@@ -48,13 +48,14 @@ pub(crate) fn low_band_runner_up(
 /// One column's object in the `-o json` output.
 ///
 /// A **nominated** column publishes `"nominated": true` and none of
-/// `confidence`, `quality_band`, `runner_up`: each of those describes the
-/// classifier's answer, and for a nominated column that answer was discarded.
-/// It keeps every per-column statistic — `samples_used`, `non_null`, `null`,
-/// `locale` — because those are facts about the data, computed on the same pass
-/// and true whoever chose the label. `broad_type`, `format_string` and
-/// `transform` are read off the nominated label, not off the discarded answer,
-/// because the whole loop looks them up from the final label.
+/// `confidence`, `quality_band`, `runner_up`, `locale`: each of those
+/// describes the classifier's answer, and for a nominated column that answer
+/// was discarded. It keeps every per-column statistic — `samples_used`,
+/// `non_null`, `null` — because those are facts about the data, computed on
+/// the same pass and true whoever chose the label. `broad_type`,
+/// `format_string` and `transform` are read off the nominated label, not off
+/// the discarded answer, because the whole loop looks them up from the final
+/// label.
 ///
 /// The validation keys are absent for a different reason: they were never
 /// computed. See [`decide_label`].
@@ -89,8 +90,10 @@ fn json_column_object(p: &ColProfile, verbose: bool) -> serde_json::Value {
             obj.insert("disambiguation_rule".to_string(), json!(rule));
         }
     }
-    if let Some(locale) = &p.detected_locale {
-        obj.insert("locale".to_string(), json!(locale));
+    if !p.nominated {
+        if let Some(locale) = &p.detected_locale {
+            obj.insert("locale".to_string(), json!(locale));
+        }
     }
     // ac-06: validation-as-veto signals. pass_rate is
     // emitted whenever the predicted type had an applicable
@@ -192,7 +195,9 @@ fn plain_row(p: &ColProfile) -> String {
     } else {
         String::new()
     };
-    let locale_str = if let Some(locale) = &p.detected_locale {
+    let locale_str = if p.nominated {
+        String::new()
+    } else if let Some(locale) = &p.detected_locale {
         format!(" locale:{}", locale)
     } else {
         String::new()
@@ -236,6 +241,7 @@ fn plain_row(p: &ColProfile) -> String {
 struct LabelOutcome {
     label: String,
     nominated: bool,
+    detected_locale: Option<String>,
     validation_pass_rate: Option<f64>,
     validation_vetoed: bool,
     validation_advisory_low: bool,
@@ -251,6 +257,8 @@ struct LabelOutcome {
 /// to stop. A person who declares a column's type has said what it IS; data
 /// that has drifted from it is a `finetype_validate` finding against the schema, not
 /// grounds for FineType to publish a different type than the one it was told.
+/// Any locale inferred against the discarded classifier label is dropped for
+/// the same reason, and likewise when the veto overturns a prediction.
 ///
 /// Without one, this is exactly the path it always was: evaluate the veto
 /// against the predicted label, and resolve a hard veto into a residual.
@@ -263,6 +271,7 @@ struct LabelOutcome {
 fn decide_label(
     nomination: Option<&str>,
     predicted: &str,
+    predicted_locale: Option<String>,
     values: &[String],
     taxonomy: Option<&finetype_core::Taxonomy>,
     veto_safe: &std::collections::HashSet<String>,
@@ -272,6 +281,7 @@ fn decide_label(
         return LabelOutcome {
             label: label.to_string(),
             nominated: true,
+            detected_locale: None,
             validation_pass_rate: None,
             validation_vetoed: false,
             validation_advisory_low: false,
@@ -284,9 +294,15 @@ fn decide_label(
         col_validation_veto(predicted, values, taxonomy, veto_safe, veto_enabled);
     let (label, vetoed_type, fallback_rule) =
         resolve_veto_outcome(validation_vetoed, predicted, values);
+    let detected_locale = if validation_vetoed {
+        None
+    } else {
+        predicted_locale
+    };
     LabelOutcome {
         label,
         nominated: false,
+        detected_locale,
         validation_pass_rate,
         validation_vetoed,
         validation_advisory_low,
@@ -696,7 +712,7 @@ pub(crate) fn cmd_profile(
                     name.clone()
                 };
 
-                let result = if no_header_hint {
+                let mut result = if no_header_hint {
                     column_classifier.classify_column(col_values)?
                 } else {
                     column_classifier.classify_column_with_header(col_values, &header_hint)?
@@ -707,6 +723,7 @@ pub(crate) fn cmd_profile(
                         .and_then(|n| n.get(stem, &name))
                         .map(|d| d.label.as_str()),
                     &result.label,
+                    result.detected_locale.take(),
                     col_values,
                     enrichment_taxonomy.as_ref(),
                     &veto_safe,
@@ -715,13 +732,13 @@ pub(crate) fn cmd_profile(
                 let LabelOutcome {
                     label: final_label,
                     nominated,
+                    detected_locale,
                     validation_pass_rate: vp_rate,
                     validation_vetoed: vetoed,
                     validation_advisory_low: advisory_low,
                     vetoed_type,
                     fallback_rule,
                 } = outcome;
-                let mut result = result;
                 if let Some(rule) = fallback_rule {
                     result.disambiguation_applied = true;
                     result.disambiguation_rule = Some(rule.to_string());
@@ -762,7 +779,7 @@ pub(crate) fn cmd_profile(
                     null_count,
                     disambiguation_applied: result.disambiguation_applied,
                     disambiguation_rule: result.disambiguation_rule,
-                    detected_locale: result.detected_locale,
+                    detected_locale,
                     broad_type,
                     format_string,
                     transform,
@@ -906,7 +923,11 @@ pub(crate) fn cmd_profile(
                         p.non_null_count,
                         p.null_count,
                         p.disambiguation_rule.as_deref().unwrap_or(""),
-                        p.detected_locale.as_deref().unwrap_or("")
+                        if p.nominated {
+                            ""
+                        } else {
+                            p.detected_locale.as_deref().unwrap_or("")
+                        }
                     );
                 }
             }
@@ -1176,7 +1197,9 @@ identity.person.email:
             null_count: 1,
             disambiguation_applied: false,
             disambiguation_rule: None,
-            detected_locale: None,
+            // Deliberately Some: a nominated column must not print or publish
+            // a locale computed against the discarded classifier label.
+            detected_locale: Some("EN_US".to_string()),
             broad_type: Some("VARCHAR".to_string()),
             format_string: Some("%s".to_string()),
             transform: Some("CAST({col} AS VARCHAR)".to_string()),
@@ -1205,7 +1228,13 @@ identity.person.email:
             !row.contains('%'),
             "a declared type printed a percentage: {row}"
         );
-        for absent in [" ⚑ low", " ~ medium", " ⊘ vetoed:", " ⚠ low-pass"] {
+        for absent in [
+            " ⚑ low",
+            " ~ medium",
+            " ⊘ vetoed:",
+            " ⚠ low-pass",
+            " locale:",
+        ] {
             assert!(!row.contains(absent), "row carried `{absent}`: {row}");
         }
 
@@ -1213,6 +1242,7 @@ identity.person.email:
         let row = plain_row(&profile("representation.text.plain_text", false));
         assert!(row.contains("42.1%"), "{row}");
         assert!(row.contains(" ⚑ low"), "{row}");
+        assert!(row.contains(" locale:EN_US"), "{row}");
         assert!(!row.contains("decl"), "{row}");
     }
 
@@ -1227,6 +1257,7 @@ identity.person.email:
             "confidence",
             "quality_band",
             "runner_up",
+            "locale",
             "validation_pass_rate",
             "validation_vetoed",
             "vetoed_type",
@@ -1251,6 +1282,7 @@ identity.person.email:
         let obj = obj.as_object().expect("column object");
         assert!(!obj.contains_key("nominated"), "{obj:?}");
         assert_eq!(obj["quality_band"], "low");
+        assert_eq!(obj["locale"], "EN_US");
         assert!(obj.contains_key("confidence"), "{obj:?}");
         assert!(obj.contains_key("runner_up"), "{obj:?}");
     }
@@ -1278,10 +1310,12 @@ identity.person.email:
             .map(|i| format!("not an address at all {i}"))
             .collect();
 
-        // The premise: inferred, this column really is hard-vetoed.
+        // The premise: inferred, this column really is hard-vetoed (and any
+        // locale attached to the rejected prediction is dropped with it).
         let inferred = decide_label(
             None,
             "identity.person.email",
+            Some("EN_US".to_string()),
             &values,
             Some(&taxonomy),
             &safe,
@@ -1293,11 +1327,14 @@ identity.person.email:
              the nominated case below proves nothing"
         );
         assert_ne!(inferred.label, "identity.person.email");
+        assert_eq!(inferred.detected_locale, None);
 
-        // Nominated, the same column and the same values keep the label.
+        // Nominated, the same column and the same values keep the label,
+        // and drop any locale inferred against the discarded prediction.
         let nominated = decide_label(
             Some("identity.person.email"),
             "identity.person.email",
+            Some("EN_US".to_string()),
             &values,
             Some(&taxonomy),
             &safe,
@@ -1305,6 +1342,7 @@ identity.person.email:
         );
         assert_eq!(nominated.label, "identity.person.email");
         assert!(nominated.nominated);
+        assert_eq!(nominated.detected_locale, None);
         assert!(!nominated.validation_vetoed);
         assert!(!nominated.validation_advisory_low);
         assert_eq!(nominated.validation_pass_rate, None);
@@ -1337,6 +1375,7 @@ identity.person.email:
         let out = decide_label(
             Some("representation.text.plain_text"),
             "identity.person.email",
+            Some("EN_US".to_string()),
             &values,
             Some(&taxonomy),
             &safe,
@@ -1344,17 +1383,20 @@ identity.person.email:
         );
         assert_eq!(out.label, "representation.text.plain_text");
         assert!(out.nominated);
+        assert_eq!(out.detected_locale, None);
         // …and the classifier's answer really was the other one, so the
         // assertion above is about the choice and not about the fixture.
         let inferred = decide_label(
             None,
             "identity.person.email",
+            Some("EN_US".to_string()),
             &values,
             Some(&taxonomy),
             &safe,
             true,
         );
         assert_eq!(inferred.label, "identity.person.email");
+        assert_eq!(inferred.detected_locale.as_deref(), Some("EN_US"));
     }
 
     #[test]
@@ -1365,6 +1407,7 @@ identity.person.email:
         let out = decide_label(
             None,
             "identity.person.email",
+            Some("EN_US".to_string()),
             &values,
             Some(&taxonomy),
             &safe,
@@ -1372,5 +1415,6 @@ identity.person.email:
         );
         assert_eq!(out.label, "identity.person.email");
         assert!(!out.nominated);
+        assert_eq!(out.detected_locale.as_deref(), Some("EN_US"));
     }
 }

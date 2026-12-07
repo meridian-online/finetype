@@ -849,6 +849,162 @@ geography.contact.calling_code:
 }
 
 #[test]
+fn test_detect_locale_tie_returns_none() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+    KO:
+      type: string
+      pattern: "^\\d{5}$"
+    EN_US:
+      type: string
+      pattern: "^(\\d{5})(?:[ \\-](\\d{4}))?$"
+    DE:
+      type: string
+      pattern: "^\\d{5}$"
+    AR_SA:
+      type: string
+      pattern: "^\\d{5}$"
+    ZH_TW:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    let values: Vec<String> = vec!["10001", "81482", "38893", "59797", "35203"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    // Fresh Taxonomy per iteration gets a fresh HashMap seed; when multiple
+    // locales tie at the top pass rate, no arbitrary locale is claimed.
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(
+            locale, None,
+            "tied 5-digit postal locales must return None rather than an arbitrary locale"
+        );
+        assert!(
+            any_locale_matches(&values, "geography.address.postal_code", &taxonomy),
+            "tied 5-digit postal codes still match a concrete postal locale pattern"
+        );
+    }
+}
+
+#[test]
+fn test_detect_locale_clear_winner_beats_lower_tie() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    AR_SA:
+      type: string
+      pattern: "^1\\d{4}$"
+    DE:
+      type: string
+      pattern: "^1\\d{4}$"
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    let values: Vec<String> = vec!["10001", "10002", "10003", "20004", "30005"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    // AR_SA and DE tie at 3/5 (60%), but VI uniquely wins at 5/5 (100%).
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(locale, Some("VI".to_string()));
+    }
+}
+
+#[test]
+fn test_detect_locale_partial_tie_above_threshold_returns_none() {
+    let yaml = r#"
+geography.address.postal_code:
+  title: Postal Code
+  designation: locale_specific
+  tier: [VARCHAR, address]
+  samples: ["10001"]
+  validation:
+    type: string
+    minLength: 3
+    maxLength: 10
+  validation_by_locale:
+    VI:
+      type: string
+      pattern: "^\\d{5}$"
+    KO:
+      type: string
+      pattern: "^\\d{5}$"
+    DE:
+      type: string
+      pattern: "^\\d{5}$"
+"#;
+    // 3/4 (75%) pass across all three locales: tied above threshold -> None.
+    let values: Vec<String> = vec!["10001", "81482", "38893", "792XX"]
+        .into_iter()
+        .map(String::from)
+        .collect();
+
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(locale, None);
+    }
+}
+
+#[test]
+fn test_dominant_locale_returns_none_on_tie_and_winner_when_unique() {
+    use std::collections::HashMap;
+    let label = "geography.address.postal_code";
+
+    let mut tied_counts = HashMap::new();
+    tied_counts.insert("VI".to_string(), 5);
+    tied_counts.insert("KO".to_string(), 5);
+    tied_counts.insert("DE".to_string(), 5);
+    let mut tied_votes = HashMap::new();
+    tied_votes.insert(label.to_string(), tied_counts);
+    assert_eq!(dominant_locale(&tied_votes, label), None);
+
+    let mut winner_counts = HashMap::new();
+    winner_counts.insert("VI".to_string(), 3);
+    winner_counts.insert("KO".to_string(), 3);
+    winner_counts.insert("EN_GB".to_string(), 6);
+    let mut winner_votes = HashMap::new();
+    winner_votes.insert(label.to_string(), winner_counts);
+    assert_eq!(
+        dominant_locale(&winner_votes, label),
+        Some("EN_GB".to_string())
+    );
+}
+
+#[test]
 fn test_geography_protection_person_name_hints() {
     // Fix 2: Geography protection should fire for last_name and first_name,
     // not just full_name. Verifies PERSON_NAME_HINTS covers all three.

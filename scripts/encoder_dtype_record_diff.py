@@ -17,14 +17,15 @@ gold column, one single-column CSV per invocation — the same reconstruction
 `score_gold_anchor._profile_column` uses, so the comparison runs through the path
 a user actually runs — and then diffs two such runs field by field.
 
-`detected_locale` is not run-to-run stable
-------------------------------------------
-It is nondeterministic on a *fixed* binary and a *fixed* model directory; see
-`crates/finetype-cli/src/cmd_run.rs:107`, which declines to emit it for that
-reason.  `diff` reports it like any other field but also reports it separately as
-`unstable_fields`, and `--noise-floor` names the fields a same-binary/same-model
-repeat already showed moving, so a reader is never handed locale churn as if it
-were an effect of the change under test.
+Noise floor for unstable fields
+-------------------------------
+`diff` reports every emitted field and separates any field named by
+`--noise-floor` into `declared_unstable_fields`, so a reader is never handed
+run-to-run churn from a same-binary/same-model repeat as if it were an
+effect of the change under test. (Earlier builds exhibited run-to-run
+churn on `detected_locale` when locale patterns tied; locale detection now
+omits locale on ties, while `--noise-floor` remains general for any field a
+repeat flags.)
 
 Usage
 -----
