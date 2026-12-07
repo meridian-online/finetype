@@ -1251,12 +1251,17 @@ impl ColumnClassifier {
             return;
         }
         // Route ONLY on a concrete locale match, NOT the permissive universal postal
-        // block; otherwise demote to unknown.
-        let locale = detect_locale_from_validation(sample, "geography.address.postal_code", tax);
-        let target = if locale.is_some() {
-            "geography.address.postal_code"
+        // block; otherwise demote to unknown. `any_locale_matches` accepts tied
+        // concrete locales (e.g. 5-digit postcodes) while `detect_locale_from_validation`
+        // only attaches a specific locale when one uniquely wins.
+        let matched = any_locale_matches(sample, "geography.address.postal_code", tax);
+        let (target, locale) = if matched {
+            (
+                "geography.address.postal_code",
+                detect_locale_from_validation(sample, "geography.address.postal_code", tax),
+            )
         } else {
-            "unknown"
+            ("unknown", None)
         };
         result.label = target.to_string();
         result.detected_locale = locale;

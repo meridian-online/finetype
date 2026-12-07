@@ -849,7 +849,7 @@ geography.contact.calling_code:
 }
 
 #[test]
-fn test_detect_locale_tie_is_deterministic() {
+fn test_detect_locale_tie_returns_none() {
     let yaml = r#"
 geography.address.postal_code:
   title: Postal Code
@@ -885,23 +885,26 @@ geography.address.postal_code:
         .map(String::from)
         .collect();
 
-    // Fresh Taxonomy per iteration gets a fresh HashMap seed; tie-breaking must
-    // still pick the lexicographically first locale every time.
+    // Fresh Taxonomy per iteration gets a fresh HashMap seed; when multiple
+    // locales tie at the top pass rate, no arbitrary locale is claimed.
     for _ in 0..30 {
         let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
         taxonomy.compile_locale_validators();
         let locale =
             detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
         assert_eq!(
-            locale,
-            Some("AR_SA".to_string()),
-            "tied 5-digit postal locales must pick the lexicographically smallest code"
+            locale, None,
+            "tied 5-digit postal locales must return None rather than an arbitrary locale"
+        );
+        assert!(
+            any_locale_matches(&values, "geography.address.postal_code", &taxonomy),
+            "tied 5-digit postal codes still match a concrete postal locale pattern"
         );
     }
 }
 
 #[test]
-fn test_detect_locale_higher_pass_rate_beats_lexicographic_order() {
+fn test_detect_locale_clear_winner_beats_lower_tie() {
     let yaml = r#"
 geography.address.postal_code:
   title: Postal Code
@@ -916,24 +919,30 @@ geography.address.postal_code:
     AR_SA:
       type: string
       pattern: "^1\\d{4}$"
+    DE:
+      type: string
+      pattern: "^1\\d{4}$"
     VI:
       type: string
       pattern: "^\\d{5}$"
 "#;
-    let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
-    taxonomy.compile_locale_validators();
-
-    // AR_SA matches 3/5 (60%), VI matches 5/5 (100%): higher pass rate wins.
     let values: Vec<String> = vec!["10001", "10002", "10003", "20004", "30005"]
         .into_iter()
         .map(String::from)
         .collect();
-    let locale = detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
-    assert_eq!(locale, Some("VI".to_string()));
+
+    // AR_SA and DE tie at 3/5 (60%), but VI uniquely wins at 5/5 (100%).
+    for _ in 0..30 {
+        let mut taxonomy = Taxonomy::from_yaml(yaml).unwrap();
+        taxonomy.compile_locale_validators();
+        let locale =
+            detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
+        assert_eq!(locale, Some("VI".to_string()));
+    }
 }
 
 #[test]
-fn test_detect_locale_partial_tie_above_threshold_is_deterministic() {
+fn test_detect_locale_partial_tie_above_threshold_returns_none() {
     let yaml = r#"
 geography.address.postal_code:
   title: Postal Code
@@ -955,7 +964,7 @@ geography.address.postal_code:
       type: string
       pattern: "^\\d{5}$"
 "#;
-    // 3/4 (75%) pass across all three locales.
+    // 3/4 (75%) pass across all three locales: tied above threshold -> None.
     let values: Vec<String> = vec!["10001", "81482", "38893", "792XX"]
         .into_iter()
         .map(String::from)
@@ -966,8 +975,33 @@ geography.address.postal_code:
         taxonomy.compile_locale_validators();
         let locale =
             detect_locale_from_validation(&values, "geography.address.postal_code", &taxonomy);
-        assert_eq!(locale, Some("DE".to_string()));
+        assert_eq!(locale, None);
     }
+}
+
+#[test]
+fn test_dominant_locale_returns_none_on_tie_and_winner_when_unique() {
+    use std::collections::HashMap;
+    let label = "geography.address.postal_code";
+
+    let mut tied_counts = HashMap::new();
+    tied_counts.insert("VI".to_string(), 5);
+    tied_counts.insert("KO".to_string(), 5);
+    tied_counts.insert("DE".to_string(), 5);
+    let mut tied_votes = HashMap::new();
+    tied_votes.insert(label.to_string(), tied_counts);
+    assert_eq!(dominant_locale(&tied_votes, label), None);
+
+    let mut winner_counts = HashMap::new();
+    winner_counts.insert("VI".to_string(), 3);
+    winner_counts.insert("KO".to_string(), 3);
+    winner_counts.insert("EN_GB".to_string(), 6);
+    let mut winner_votes = HashMap::new();
+    winner_votes.insert(label.to_string(), winner_counts);
+    assert_eq!(
+        dominant_locale(&winner_votes, label),
+        Some("EN_GB".to_string())
+    );
 }
 
 #[test]

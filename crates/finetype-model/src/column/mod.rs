@@ -536,10 +536,12 @@ fn values_form_increment(values: &[String]) -> Option<bool> {
     Some(all_int && min >= 0 && distinct >= 5 && contiguous && near_unique)
 }
 
-/// Returns the locale code with the highest pass rate above 50%, or None if
-/// no locale patterns exist or none reach the threshold. Ties on pass count
-/// break lexicographically on the locale code so the result is independent of
-/// `HashMap` iteration order.
+/// Returns the unique locale code with the highest pass rate above 50%, or
+/// `None` if no locale patterns exist, none reach the threshold, or two or
+/// more locales tie for the highest pass count. Refusing to pick a winner on a
+/// tie keeps the output independent of `HashMap` iteration order and avoids
+/// claiming an arbitrary locale (such as `AR_EG` for 5-digit US ZIP codes)
+/// when the values cannot distinguish the tied locales.
 ///
 /// This implements post-hoc locale detection (decision-002, Option B):
 /// the type classifier determines WHAT the data is (phone_number, postal_code),
@@ -563,6 +565,7 @@ fn detect_locale_from_validation(
 
     let mut best_locale: Option<&str> = None;
     let mut best_pass_count: usize = 0;
+    let mut tied = false;
 
     for (locale, validator) in locale_validators {
         let pass_count = non_empty
@@ -570,36 +573,78 @@ fn detect_locale_from_validation(
             .filter(|v| validator.validate(v).is_valid)
             .count();
 
-        if pass_count > best_pass_count
-            || (pass_count == best_pass_count
-                && best_locale.is_some_and(|best| locale.as_str() < best))
-        {
+        if pass_count > best_pass_count {
             best_pass_count = pass_count;
             best_locale = Some(locale.as_str());
+            tied = false;
+        } else if pass_count == best_pass_count && best_pass_count > 0 {
+            tied = true;
         }
     }
 
-    // Only report locale if >50% of values match the pattern
-    if best_pass_count > non_empty.len() / 2 {
+    // Only report locale if a single locale uniquely wins with >50% pass rate
+    if !tied && best_pass_count > non_empty.len() / 2 {
         best_locale.map(str::to_string)
     } else {
         None
     }
 }
 
-/// Pick the highest-vote locale for `label`, breaking count ties
-/// lexicographically so `HashMap` iteration order cannot change the result.
+/// Returns true if at least one concrete `validation_by_locale` pattern for
+/// `label` validates strictly more than 50% of non-empty values, regardless of
+/// whether multiple locales tie. Used by shape-routing guards that only need
+/// to know whether the values match a concrete locale pattern (not which
+/// specific locale they come from).
+fn any_locale_matches(values: &[String], label: &str, taxonomy: &Taxonomy) -> bool {
+    let Some(locale_validators) = taxonomy.get_locale_validators(label) else {
+        return false;
+    };
+    let non_empty: Vec<&str> = values
+        .iter()
+        .map(|s| s.as_str())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if non_empty.is_empty() {
+        return false;
+    }
+    let threshold = non_empty.len() / 2;
+    locale_validators.values().any(|validator| {
+        non_empty
+            .iter()
+            .filter(|v| validator.validate(v).is_valid)
+            .count()
+            > threshold
+    })
+}
+
+/// Pick the unique highest-vote locale for `label`, or `None` on a tie so
+/// `HashMap` iteration order cannot pick an arbitrary locale.
 fn dominant_locale(
     locale_votes: &HashMap<String, HashMap<String, usize>>,
     label: &str,
 ) -> Option<String> {
-    locale_votes.get(label).and_then(|locales| {
-        locales
-            .iter()
-            .max_by(|(la, ca), (lb, cb)| ca.cmp(cb).then_with(|| lb.cmp(la)))
-            .map(|(locale, _)| locale.clone())
-            .filter(|l| l != "UNIVERSAL") // Don't report UNIVERSAL as a locale
-    })
+    let locales = locale_votes.get(label)?;
+    let mut best_locale: Option<&str> = None;
+    let mut best_count: usize = 0;
+    let mut tied = false;
+
+    for (locale, &count) in locales {
+        if count > best_count {
+            best_count = count;
+            best_locale = Some(locale.as_str());
+            tied = false;
+        } else if count == best_count && best_count > 0 {
+            tied = true;
+        }
+    }
+
+    if tied {
+        None
+    } else {
+        best_locale
+            .filter(|&l| l != "UNIVERSAL") // Don't report UNIVERSAL as a locale
+            .map(str::to_string)
+    }
 }
 
 /// Configuration for column-mode inference.
