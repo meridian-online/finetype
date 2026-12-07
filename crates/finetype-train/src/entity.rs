@@ -11,7 +11,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use candle_core::{DType, Device, Tensor};
-use candle_nn::{linear, Linear, Module, Optimizer, VarBuilder, VarMap};
+use candle_nn::{linear, Linear, Module, Optimizer, VarMap};
 
 use crate::sense::{EMBED_DIM, N_ENTITY};
 use crate::training::{
@@ -112,7 +112,7 @@ pub struct EntityClassifierTrainable {
 impl EntityClassifierTrainable {
     /// Create a new trainable entity classifier.
     pub fn new(varmap: &VarMap, device: &Device) -> Result<Self> {
-        let vb = VarBuilder::from_varmap(varmap, DType::F32, device);
+        let vb = crate::seeded_rng::seeded_var_builder(varmap, DType::F32, device);
 
         let fc1 = linear(INPUT_DIM, HIDDEN_DIM, vb.pp("ec_fc1"))?;
         let fc2 = linear(HIDDEN_DIM, HIDDEN_DIM, vb.pp("ec_fc2"))?;
@@ -153,7 +153,10 @@ impl EntityClassifierTrainable {
         if !self.training || self.dropout_rate == 0.0 {
             return Ok(tensor.clone());
         }
-        Ok(candle_nn::ops::dropout(tensor, self.dropout_rate as f32)?)
+        Ok(crate::seeded_rng::dropout(
+            tensor,
+            self.dropout_rate as f32,
+        )?)
     }
 }
 
@@ -763,6 +766,9 @@ pub fn train_entity(
 ) -> Result<(TrainingSummary, VarMap)> {
     let (device, device_name) = crate::get_device();
     eprintln!("Using {device_name} device");
+    // Parameter init and dropout masks are candle device draws; on CPU only
+    // `seeded_rng` lets `config.seed` reach them.
+    let _seed_guard = crate::seeded_rng::seed_thread(config.seed);
     let varmap = VarMap::new();
     let mut model = EntityClassifierTrainable::new(&varmap, &device)?;
 
@@ -1251,16 +1257,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_train_entity_synthetic() {
-        // Training cannot be made bit-for-bit reproducible here: candle's CPU
-        // backend refuses `set_seed`, so weight init and dropout masks draw
-        // from an unseeded RNG. The test therefore uses data a working
-        // trainer learns by a wide margin, and asserts on that margin.
-        //
-        // Each class lights up its own block of feature dims (value 1.0) over
-        // small noise, so inputs stay near unit scale. Samples interleave the
-        // classes, so the 90/10 split leaves every class in both halves.
+    /// Class-separable synthetic features, interleaved by class.
+    ///
+    /// Each class lights up its own block of feature dims (value 1.0) over
+    /// small noise, so inputs stay near unit scale. Samples interleave the
+    /// classes, so a 90/10 split leaves every class in both halves.
+    fn synthetic_entity_fixture() -> (Vec<Vec<f32>>, Vec<usize>) {
         use rand::{Rng, SeedableRng};
         let mut rng = rand::rngs::StdRng::seed_from_u64(42);
 
@@ -1285,9 +1287,29 @@ mod tests {
             features.push(feat);
             labels.push(class_idx);
         }
+        (features, labels)
+    }
+
+    fn synthetic_entity_config() -> EntityTrainConfig {
+        EntityTrainConfig {
+            epochs: 10,
+            batch_size: 16,
+            lr: 1e-3,
+            min_lr: 1e-5,
+            patience: 15,
+            demotion_threshold: 0.6,
+            seed: 42,
+        }
+    }
+
+    #[test]
+    fn test_train_entity_synthetic() {
+        // The data is learnt by a wide margin, so the assertions below hold at
+        // any seed, not only the one this test runs.
+        let (features, labels) = synthetic_entity_fixture();
 
         // 90/10 split
-        let split = (n_total as f32 * 0.9) as usize;
+        let split = (features.len() as f32 * 0.9) as usize;
         let train_features = &features[..split];
         let train_labels = &labels[..split];
         let val_features = &features[split..];
@@ -1296,15 +1318,7 @@ mod tests {
             assert!(val_labels.contains(&class_idx));
         }
 
-        let config = EntityTrainConfig {
-            epochs: 10,
-            batch_size: 16,
-            lr: 1e-3,
-            min_lr: 1e-5,
-            patience: 15,
-            demotion_threshold: 0.6,
-            seed: 42,
-        };
+        let config = synthetic_entity_config();
 
         let (summary, _varmap) = train_entity(
             &config,
@@ -1332,6 +1346,45 @@ mod tests {
             "Loss should fall below 0.5 and below the first epoch: first={:.4}, last={:.4}",
             first_loss,
             last.train_loss,
+        );
+    }
+
+    /// Two runs of the same seed on the same machine produce the same numbers:
+    /// `seed` reaches parameter init and dropout masks, not only batch order.
+    #[test]
+    fn test_train_entity_is_reproducible_at_one_seed() {
+        let (features, labels) = synthetic_entity_fixture();
+        let split = (features.len() as f32 * 0.9) as usize;
+        let config = EntityTrainConfig {
+            epochs: 2,
+            ..synthetic_entity_config()
+        };
+
+        let run = || {
+            let (summary, _varmap) = train_entity(
+                &config,
+                &features[..split],
+                &labels[..split],
+                &features[split..],
+                &labels[split..],
+            )
+            .expect("Training should succeed");
+            summary
+                .epoch_metrics
+                .iter()
+                .map(|m| (m.train_loss, m.val_loss, m.val_accuracy))
+                .collect::<Vec<_>>()
+        };
+
+        let first = run();
+        let second = run();
+        assert_eq!(
+            first, second,
+            "same seed, same machine, different numbers: {first:?} then {second:?}"
+        );
+        assert!(
+            first.iter().any(|(train, _, _)| *train > 0.0),
+            "no train loss was recorded: {first:?}"
         );
     }
 
