@@ -1253,25 +1253,37 @@ mod tests {
 
     #[test]
     fn test_train_entity_synthetic() {
-        // Create synthetic 300-dim features: 50 samples, 4 classes
+        // Training cannot be made bit-for-bit reproducible here: candle's CPU
+        // backend refuses `set_seed`, so weight init and dropout masks draw
+        // from an unseeded RNG. The test therefore uses data a working
+        // trainer learns by a wide margin, and asserts on that margin.
+        //
+        // Each class lights up its own block of feature dims (value 1.0) over
+        // small noise, so inputs stay near unit scale. Samples interleave the
+        // classes, so the 90/10 split leaves every class in both halves.
         use rand::{Rng, SeedableRng};
         let mut rng = rand::rngs::StdRng::seed_from_u64(42);
 
-        let n_per_class = 13; // ~52 total
+        let n_per_class = 40;
         let n_total = n_per_class * N_ENTITY;
+        let block = INPUT_DIM / N_ENTITY;
         let mut features = Vec::with_capacity(n_total);
         let mut labels = Vec::with_capacity(n_total);
 
-        for class_idx in 0..N_ENTITY {
-            for _ in 0..n_per_class {
-                let mut feat = vec![0.0f32; INPUT_DIM];
-                // Create class-separable features: offset by class index
-                for f in feat.iter_mut() {
-                    *f = rng.gen::<f32>() * 0.5 + class_idx as f32;
-                }
-                features.push(feat);
-                labels.push(class_idx);
-            }
+        for i in 0..n_total {
+            let class_idx = i % N_ENTITY;
+            let feat: Vec<f32> = (0..INPUT_DIM)
+                .map(|d| {
+                    let noise = rng.gen::<f32>() * 0.2 - 0.1;
+                    if d / block == class_idx {
+                        1.0 + noise
+                    } else {
+                        noise
+                    }
+                })
+                .collect();
+            features.push(feat);
+            labels.push(class_idx);
         }
 
         // 90/10 split
@@ -1280,6 +1292,9 @@ mod tests {
         let train_labels = &labels[..split];
         let val_features = &features[split..];
         let val_labels = &labels[split..];
+        for class_idx in 0..N_ENTITY {
+            assert!(val_labels.contains(&class_idx));
+        }
 
         let config = EntityTrainConfig {
             epochs: 10,
@@ -1300,18 +1315,24 @@ mod tests {
         )
         .expect("Training should succeed");
 
-        // Assert loss decreases: first epoch loss > last epoch loss
-        let first_loss = summary.epoch_metrics[0].train_loss;
-        let last_loss = summary.epoch_metrics.last().unwrap().train_loss;
+        assert_eq!(summary.total_epochs, 10);
+
+        // The trained model separates the classes: chance is 1 in 4.
+        let last = summary.epoch_metrics.last().unwrap();
         assert!(
-            last_loss < first_loss,
-            "Loss should decrease: first={:.4}, last={:.4}",
-            first_loss,
-            last_loss,
+            last.val_accuracy >= 0.9,
+            "Validation accuracy should reach 0.9 (chance 0.25), got {:.3}",
+            last.val_accuracy,
         );
 
-        // Assert we completed the expected number of epochs
-        assert_eq!(summary.total_epochs, 10);
+        // Loss falls well below chance (ln 4 = 1.386) and below the first epoch.
+        let first_loss = summary.epoch_metrics[0].train_loss;
+        assert!(
+            last.train_loss < first_loss && last.train_loss < 0.5,
+            "Loss should fall below 0.5 and below the first epoch: first={:.4}, last={:.4}",
+            first_loss,
+            last.train_loss,
+        );
     }
 
     #[test]
