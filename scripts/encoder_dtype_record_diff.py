@@ -20,7 +20,7 @@ a user actually runs — and then diffs two such runs field by field.
 Noise floor for unstable fields
 -------------------------------
 `diff` reports every emitted field and separates any field named by
-`--noise-floor` into `unstable_fields`, so a reader is never handed
+`--noise-floor` into `declared_unstable_fields`, so a reader is never handed
 run-to-run churn from a same-binary/same-model repeat as if it were an
 effect of the change under test. (Earlier builds exhibited run-to-run
 churn on `detected_locale` when locale patterns tied; locale detection now

@@ -72,7 +72,7 @@ $ finetype infer -i "M5V 3A8" --output json
 When profiling a CSV file, FineType detects locale per column:
 
 ```bash
-$ finetype profile data.csv
+$ finetype profile -f data.csv
 
 Column: phone_numbers
   Type: identity.person.phone_number (98% confidence)
@@ -271,7 +271,7 @@ Ensure all postal codes are from expected region(s):
 
 ```bash
 # Generate report: are all postal codes from CA/US?
-finetype profile data.csv --output json \
+finetype profile -f data.csv --output json \
   | jq '.columns[] | select(.type == "geography.address.postal_code")'
 
 # Output shows detected locale
@@ -301,10 +301,10 @@ finetype profile -f customers.csv \
   --output json > profile.json
 
 # Extract locale info (emitted only when one locale uniquely wins above 50%)
-jq '.columns[] | {name, detected_locale: .locale}' profile.json
-# → {"name":"phone_number","detected_locale":"EN_GB"}
-#   {"name":"state_code","detected_locale":"EN_US"}
-#   {"name":"postal_code","detected_locale":null}
+jq '.columns[] | {column, detected_locale: .locale}' profile.json
+# → {"column":"phone_number","detected_locale":"EN_GB"}
+#   {"column":"state_code","detected_locale":"EN_US"}
+#   {"column":"postal_code","detected_locale":null}
 ```
 
 Values that match several locale patterns equally (such as bare 5-digit postal codes) omit `locale` rather than picking one arbitrarily. Columns whose type was declared via `--nominations` also carry no inferred `locale` or `x-finetype-locale`.
@@ -417,22 +417,22 @@ Columns whose type was declared with `--nominations` also omit `locale` and `x-f
 1. Include disambiguating formatting where available (for example, `+44` or `+49` prefixes on phone numbers, or ZIP+4 on US postal codes).
 2. Expect `locale` to be absent when column values cannot distinguish between locales (such as bare 5-digit postal codes or `+1` NANP numbers shared by `EN_US` and `EN_CA`) or when the column is nominated.
 
-### "All my postal codes show as different locales"
+### "My multi-region postal codes have no detected locale"
 
-This usually means the data is genuinely multi-region:
+`finetype profile` emits at most one `locale` per column, and only when a single locale uniquely wins with >50% pass rate:
 
 ```bash
-# Example: a global retailer with postal codes from 15 countries
-finetype profile customers.csv
+# Example: a global retailer mixing postal codes from 15 countries
+finetype profile -f customers.csv
 
-# Output shows mixed locales per column:
-# postal_code: detected locales: US (600), CA (200), GB (100), FR (50), ...
+# No single locale clears 50% uniquely, so `postal_code` prints no `locale:` suffix
+# (and `-o json` omits `"locale"`).
 ```
 
 **What to do:**
-- This is correct behavior — your data *is* multi-locale
+- This is expected when a column mixes multiple regions or ties across locales
 - Use `finetype_detail(col)` with a `GROUP BY` in DuckDB to check each partition's type; the extension reports no locale, so separating by locale is the CLI's job
-- Or filter/validate by expected region using locale information
+- Partition by country or region before running `finetype profile -f` if you need a per-region locale
 
 ## Advanced: Using Locale in ETL Pipelines
 
@@ -443,15 +443,15 @@ finetype profile customers.csv
 # Input: customers.csv with phone_number column (mixed formats)
 
 # Step 1: Detect locales
-finetype profile customers.csv --output json > profile.json
+finetype profile -f customers.csv --output json > profile.json
 
 # Step 2: Extract phone locale
-phone_locale=$(jq -r '.columns[] | select(.name == "phone_number") | .locale' profile.json)
+phone_locale=$(jq -r '.columns[] | select(.column == "phone_number") | .locale // empty' profile.json)
 
 # Step 3: Transform based on locale
 case $phone_locale in
-  US) sed 's/^\+1//' customers.csv > normalized.csv ;;
-  GB) sed 's/^0/+440/' customers.csv > normalized.csv ;;
+  EN_US) sed 's/^\+1//' customers.csv > normalized.csv ;;
+  EN_GB) sed 's/^0/+440/' customers.csv > normalized.csv ;;
   DE) sed 's/^0/+49/' customers.csv > normalized.csv ;;
   *) cp customers.csv normalized.csv ;;
 esac
