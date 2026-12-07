@@ -131,7 +131,6 @@ pub(crate) fn cmd_infer(
     file: Option<PathBuf>,
     output: OutputFormat,
     show_confidence: bool,
-    show_value: bool,
     mode: InferenceMode,
     sample_size: usize,
     header: Option<String>,
@@ -149,6 +148,20 @@ pub(crate) fn cmd_infer(
             anyhow::bail!("--explain requires --mode column --batch");
         }
         return cmd_infer_explain_batch(&taxonomy);
+    }
+
+    // `infer` classifies one column; the table formats (markdown, arrow,
+    // json-schema, datapackage, ossie) describe a whole table and belong to
+    // `profile` or `taxonomy`. Reject them rather than print plain output.
+    if !batch
+        && !matches!(
+            output,
+            OutputFormat::Plain | OutputFormat::Json | OutputFormat::Csv
+        )
+    {
+        anyhow::bail!(
+            "infer writes plain, json or csv output; use `finetype profile` for a table format"
+        );
     }
 
     let model = resolve_model_path();
@@ -253,14 +266,7 @@ pub(crate) fn cmd_infer(
         };
 
         match output {
-            // datapackage is a profile-only table format; for single-value
-            // `infer` it degrades to plain output.
-            OutputFormat::Plain
-            | OutputFormat::Markdown
-            | OutputFormat::Arrow
-            | OutputFormat::JsonSchema
-            | OutputFormat::Datapackage
-            | OutputFormat::Ossie => {
+            OutputFormat::Plain => {
                 println!("{}", result.label);
                 if show_confidence {
                     println!(
@@ -276,14 +282,6 @@ pub(crate) fn cmd_infer(
                         "  disambiguation: {}",
                         result.disambiguation_rule.as_deref().unwrap_or("unknown")
                     );
-                }
-                if show_value {
-                    println!("  vote distribution:");
-                    for (label, frac) in &result.vote_distribution {
-                        if *frac >= 0.01 {
-                            println!("    {:.1}%  {}", frac * 100.0, label);
-                        }
-                    }
                 }
             }
             OutputFormat::Json => {
@@ -319,6 +317,7 @@ pub(crate) fn cmd_infer(
                     result.label, result.confidence, result.samples_used
                 );
             }
+            _ => unreachable!("table formats are rejected before classification"),
         }
         return Ok(());
     }

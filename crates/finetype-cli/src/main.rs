@@ -82,20 +82,18 @@ enum Commands {
         #[arg(short, long)]
         file: Option<PathBuf>,
 
-        /// Output format (plain, json, csv)
+        /// Output format: plain, json or csv. The other formats describe a whole
+        /// table and belong to `profile`; `infer` rejects them.
         #[arg(short, long, default_value = "plain")]
         output: OutputFormat,
 
-        /// Include confidence score
+        /// Show the confidence score in plain output. JSON and CSV output always
+        /// include it.
         #[arg(long)]
         confidence: bool,
 
-        /// Include input value in output
-        #[arg(short, long)]
-        value: bool,
-
-        /// Inference mode: column (distribution-based disambiguation, default) or
-        /// row. The shipped model is column-level, so row mode is unsupported.
+        /// Inference mode: column (distribution-based disambiguation, the default)
+        /// or row. The shipped model is column-level, so row mode is unsupported.
         #[arg(long, default_value = "column")]
         mode: InferenceMode,
 
@@ -498,7 +496,8 @@ enum OutputFormat {
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 enum InferenceMode {
-    /// Classify each value independently (default)
+    /// Classify each value independently (unsupported: the shipped model is
+    /// column-level)
     Row,
     /// Treat all inputs as one column, use distribution to disambiguate
     Column,
@@ -534,7 +533,6 @@ fn main() -> Result<()> {
             file,
             output,
             confidence,
-            value,
             mode,
             sample_size,
             header,
@@ -546,7 +544,6 @@ fn main() -> Result<()> {
             file,
             output,
             confidence,
-            value,
             mode,
             sample_size,
             header,
