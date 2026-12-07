@@ -368,7 +368,7 @@ kinds of claim that go stale on a release and that nothing in this repo can see:
    `web/scripts/build-taxonomy.py` from `finetype taxonomy` output, and every type page plus
    every "N semantic types" sentence is rendered from it. The script resolves `finetype` on
    `PATH`, so it stamps whatever binary happened to be installed.
-2. **The accuracy figures.** `content/docs/projects/finetype/index.mdx` and `faq.mdx` publish
+2. **The accuracy figures.** `content/docs/finetype/index.mdx` and `faq.mdx` publish
    label / domain / actionability percentages. These do **not** move with a release unless the
    eval behind them is re-run, and they are the numbers a prospective user reads.
 
