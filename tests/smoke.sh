@@ -405,6 +405,17 @@ assert_contains "a 100-value sample that used to widen profiles as one column" \
 assert_contains "and keeps all 100 of its rows, not the one a skipped read would leave" \
     "$NAICS_W2_ERR" 'Read 100 rows'
 
+# ── A single quote in a column name or in the file path. duckdb's sniffer
+# writes both into the `read_csv(...)` call it renders without doubling the
+# quote, so before the fix the whole read failed with a parser error.
+QUOTEDIR=$(mktemp -d /tmp/finetype-smoke-quote-XXXXXX)
+QUOTECSV="$QUOTEDIR/o'brien.csv"
+printf '"it'"'"'s",b\n1,2\n3,4\n' > "$QUOTECSV"
+QUOTE_ERR=$("$FINETYPE" profile -f "$QUOTECSV" -o json 2>&1 >/dev/null) || true
+assert_contains "a quote in a header and the path still profiles" \
+    "$QUOTE_ERR" "Found 2 columns: [\"it's\", \"b\"]"
+rm -rf "$QUOTEDIR"
+
 
 # ── Error Handling ────────────────────────────────────────────────────────────
 

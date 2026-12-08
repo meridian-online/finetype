@@ -639,3 +639,105 @@ pub(crate) fn insert_path(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cols(names: &[&str]) -> Vec<(String, String)> {
+        names
+            .iter()
+            .map(|n| (n.to_string(), "VARCHAR".to_string()))
+            .collect()
+    }
+
+    // The call as duckdb 2.0.1 renders it, with `path` and `names` written raw.
+    fn rendered(path: &str, names: &[&str]) -> String {
+        let fields: Vec<String> = names.iter().map(|n| format!("'{n}': 'VARCHAR'")).collect();
+        format!(
+            "read_csv('{path}', auto_detect=false, delim=',', quote='\"', escape='', \
+             skip=0, header=true, columns={{{}}}, all_varchar=true)",
+            fields.join(", ")
+        )
+    }
+
+    #[test]
+    fn escape_leaves_a_call_without_quotes_unchanged() {
+        let call = rendered("q.csv", &["a", "b"]);
+        assert_eq!(
+            escape_rendered_call(&call, "q.csv", &cols(&["a", "b"])),
+            Some(call)
+        );
+    }
+
+    #[test]
+    fn escape_doubles_quotes_in_column_names() {
+        let names = ["it's", "b", "c': 'X"];
+        let call = rendered("q.csv", &names);
+        let fixed = escape_rendered_call(&call, "q.csv", &cols(&names)).unwrap();
+        assert_eq!(
+            fixed,
+            "read_csv('q.csv', auto_detect=false, delim=',', quote='\"', escape='', \
+             skip=0, header=true, columns={'it''s': 'VARCHAR', 'b': 'VARCHAR', \
+             'c'': ''X': 'VARCHAR'}, all_varchar=true)"
+        );
+    }
+
+    #[test]
+    fn escape_doubles_quotes_in_the_path() {
+        let call = rendered("o'brien.csv", &["a"]);
+        let fixed = escape_rendered_call(&call, "o'brien.csv", &cols(&["a"])).unwrap();
+        assert!(fixed.starts_with("read_csv('o''brien.csv', auto_detect=false"));
+        assert!(fixed.contains("columns={'a': 'VARCHAR'}"));
+    }
+
+    #[test]
+    fn escape_doubles_quotes_in_path_and_names_together() {
+        let call = rendered("it's/o'q.csv", &["it's"]);
+        let fixed = escape_rendered_call(&call, "it's/o'q.csv", &cols(&["it's"])).unwrap();
+        assert!(fixed.starts_with("read_csv('it''s/o''q.csv', "));
+        assert!(fixed.contains("columns={'it''s': 'VARCHAR'}"));
+    }
+
+    #[test]
+    fn escape_refuses_a_rendering_it_cannot_find() {
+        // A quote needs escaping, but the struct is not where duckdb puts it.
+        let call = rendered("q.csv", &["it's"]);
+        assert_eq!(
+            escape_rendered_call(&call, "q.csv", &cols(&["it's", "b"])),
+            None,
+            "a columns struct that does not match is not silently passed through"
+        );
+        assert_eq!(
+            escape_rendered_call(&call, "other.csv", &cols(&["it's"])),
+            None,
+            "a path that does not match is not silently passed through"
+        );
+    }
+
+    #[test]
+    fn sniff_survives_quotes_in_header_and_path() {
+        let available = std::process::Command::new("duckdb")
+            .arg("--version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        if !available {
+            eprintln!("duckdb not on PATH — skipping sniff test");
+            return;
+        }
+        // Without the escaping every sniff is refused and the read falls back
+        // to unpinned auto-detection, which reads these files the same way:
+        // only the sniff itself can tell the two apart.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("o'brien.csv");
+        std::fs::write(&path, "\"it's\",b\n1,2\n3,4\n").unwrap();
+        for null_padding in [false, true] {
+            let sniff = sniff_csv(&path, None, null_padding, false)
+                .expect("duckdb's sniff of a quoted header and path is usable");
+            assert_eq!(sniff.ncols, 2);
+            assert!(sniff.call.contains("o''brien.csv"));
+            assert!(sniff.call.contains("'it''s': 'VARCHAR'"));
+        }
+    }
+}
