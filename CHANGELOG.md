@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A date or time label goes when not one of a column's values parses as it.** A column of `hello`, `world`, `hello-world`, `test_123` was profiled as `datetime.date.short_dmy` at 77% confidence with a validation pass rate of 0, shown as an advisory warning, because the hard veto covered only the types a corpus sweep had measured. A type with a parse format (every date and time type) that no value in the column matches is now vetoed whether or not it was measured, since its transform would turn every value into NULL; the column then falls back as any vetoed column does (`unknown` here). A pass rate above 0 and below one half on an unmeasured type is still advisory.
+- **A two-digit-year date is read in an order that parses every value.** A column of `24-01-15`, `99-12-31` was profiled as day-first `short_dmy`, because a first field over 12 can only be a day, though 99 is no day. The short-date rule now keeps the day-first or month-first reading only when it parses every `NN-NN-NN` value, and otherwise takes the first reading that does, which here is year-first `short_ymd`.
+
 ## [0.6.69] - 2026-12-08
 
 ### Added
