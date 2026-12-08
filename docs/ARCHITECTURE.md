@@ -146,7 +146,12 @@ Each of the 253 types is defined in YAML under `labels/`:
 ```yaml
 datetime.timestamp.iso_8601:
   title: "ISO 8601"
-  description: "Full ISO 8601 timestamp with T separator and Z suffix"
+  description: >
+    A date and time in ISO 8601 form, ending in Z for UTC, such as
+    2024-01-15T10:30:00Z. You'll meet it in APIs, logs and data passed
+    between systems.
+
+    Standard international datetime format with UTC indicator.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -161,6 +166,8 @@ datetime.timestamp.iso_8601:
 ```
 
 Key fields: `broad_type` (target DuckDB type), `transform` (DuckDB SQL expression using `{col}` placeholder), `validation` (JSON Schema fragment for data quality).
+
+**A description opens for a reader.** The first paragraph of every `description` is a plain sentence or two saying what the type is and where you would meet it, with an example value, in at most 160 characters. It is the description's first line once YAML folds it, and it is what the type's page on meridian.online shows first and uses as its search description, so a rewrite here reaches the site on its next taxonomy refresh with no change there. The opening claims nothing the type's rule does not check: it never calls a value valid, registered or real. The technical detail (format, standard, check digit, how it is told apart) follows in later paragraphs. `crates/finetype-core/tests/description_openings.rs` holds every opening to the length, a closing full stop and the banned words.
 
 ### The four roles of a type's rule
 

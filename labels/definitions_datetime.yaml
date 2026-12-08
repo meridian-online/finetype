@@ -26,6 +26,10 @@
 datetime.timestamp.iso_8601:
   title: ISO 8601
   description: >
+    A date and time in ISO 8601 form, ending in Z for UTC, such as
+    2024-01-15T10:30:00Z. You'll meet it in APIs, logs and data passed between
+    systems.
+
     Standard international datetime format with UTC indicator.
     The most widely used machine-readable datetime format.
   designation: universal
@@ -64,6 +68,9 @@ datetime.timestamp.iso_8601:
 datetime.timestamp.iso_8601_compact:
   title: ISO 8601 Compact
   description: >
+    A date and time in ISO 8601 form with no separators, such as
+    20240115T103000. You'll meet it in file names and log identifiers.
+
     Compact ISO 8601 without separators. Common in filenames,
     log identifiers, and systems with character constraints.
   designation: universal
@@ -98,6 +105,9 @@ datetime.timestamp.iso_8601_compact:
 datetime.timestamp.iso_8601_microseconds:
   title: ISO 8601 with Microseconds
   description: >
+    An ISO 8601 date and time to the microsecond, ending in Z, such as
+    2024-01-15T10:30:00.123456Z. You'll meet it in high-precision logs.
+
     Extended ISO 8601 with microsecond precision and UTC indicator.
     Common in high-precision logging and scientific data.
   designation: universal
@@ -132,6 +142,10 @@ datetime.timestamp.iso_8601_microseconds:
 datetime.timestamp.iso_8601_offset:
   title: ISO 8601 with Timezone Offset
   description: >
+    An ISO 8601 date and time with its offset from UTC, such as
+    2024-01-15T10:30:00+05:00. You'll meet it in APIs and logs that keep the
+    local time zone.
+
     ISO 8601 datetime with explicit timezone offset instead of Z.
     Preserves the original timezone information. The offset is a sign,
     an hour and optional minutes. The colon form (+05:30) or the hour
@@ -179,6 +193,9 @@ datetime.timestamp.iso_8601_offset:
 datetime.timestamp.rfc_2822:
   title: RFC 2822
   description: >
+    A date and time in email-header form, such as Mon, 15 Jan 2024 10:30:00
+    +0000. You'll meet it in email, HTTP headers and RSS feeds.
+
     Email header datetime format. Used in SMTP, HTTP headers,
     and RSS feeds. Includes abbreviated weekday and month names.
   designation: universal
@@ -211,6 +228,10 @@ datetime.timestamp.rfc_2822:
 datetime.timestamp.rfc_3339:
   title: RFC 3339 (Space Separator)
   description: >
+    A date and time with a space before the time and a UTC offset after it, such
+    as 2024-01-15 10:30:00+00:00. You'll meet it in JSON APIs and database
+    exports.
+
     Internet datetime format, a profile of ISO 8601 that allows a space
     separator between date and time (RFC 3339 §5.6). Used in Atom feeds,
     JSON APIs, and modern web services. Distinguished from iso_8601_offset
@@ -266,6 +287,9 @@ datetime.timestamp.rfc_3339:
 datetime.timestamp.sql_standard:
   title: SQL Standard
   description: >
+    A date and time to the second, with a space between them and no time zone,
+    such as 2024-01-15 10:30:00. You'll meet it in SQL database exports.
+
     Common SQL datetime format used in PostgreSQL, MySQL, and DuckDB.
     Space-separated date and time without timezone.
   designation: universal
@@ -300,6 +324,9 @@ datetime.timestamp.sql_standard:
 datetime.timestamp.sql_minutes:
   title: SQL Minute-Precision Datetime
   description: >
+    A date and time to the minute, with a space between them, such as 2024-01-15
+    10:30. You'll meet it in bookings, schedules and database exports.
+
     Space-separated date and time to minute precision, without seconds or
     timezone (e.g. 2024-01-15 10:30). The minute-precision sibling of
     sql_standard; DuckDB parses it natively as a TIMESTAMP (padding :00).
@@ -342,6 +369,9 @@ datetime.timestamp.sql_minutes:
 datetime.timestamp.mdy_12h:
   title: MDY 12-Hour Datetime
   description: >
+    A US-style date with a 12-hour time, month first, such as 01/15/2024 10:30
+    AM. You'll meet it in exports from US business software.
+
     Month/Day/Year datetime with 12-hour clock and AM/PM indicator.
     Month-first ordering (MM/DD/YYYY).
   designation: universal
@@ -373,6 +403,9 @@ datetime.timestamp.mdy_12h:
 datetime.timestamp.mdy_24h:
   title: MDY 24-Hour Datetime
   description: >
+    A US-style date with a 24-hour time, month first, such as 01/15/2024
+    10:30:00. You'll meet it in US healthcare, technical and system exports.
+
     Month/Day/Year date ordering (MM/DD/YYYY) with 24-hour time.
     Common in US military, healthcare, and technical systems.
   designation: universal
@@ -402,6 +435,9 @@ datetime.timestamp.mdy_24h:
 datetime.timestamp.dmy_hm:
   title: DMY Hour-Minute Datetime
   description: >
+    A day-first date with a 24-hour time to the minute, such as 15/01/2024
+    10:30. You'll meet it in European and Commonwealth exports.
+
     Day/Month/Year datetime with 24-hour clock. Day-first ordering
     (DD/MM/YYYY). Used across the EU and many Commonwealth countries.
   designation: universal
@@ -433,6 +469,9 @@ datetime.timestamp.dmy_hm:
 datetime.timestamp.iso_microseconds:
   title: ISO Datetime with Microseconds (no timezone)
   description: >
+    An ISO-style date and time to the microsecond with no time zone, such as
+    2024-01-15T10:30:00.123456. You'll meet it in database exports and logs.
+
     ISO 8601-like format with microsecond precision but no timezone
     indicator. Common in database exports and log files.
   designation: universal
@@ -465,6 +504,9 @@ datetime.timestamp.iso_microseconds:
 datetime.timestamp.iso_seconds:
   title: ISO Datetime, second precision (no timezone)
   description: >
+    An ISO-style date and time to the second with no time zone, such as
+    2024-01-15T10:30:00. You'll meet it in database exports and logs.
+
     ISO 8601-like format with second precision and no timezone indicator
     (e.g. 2013-06-04T01:02:03). Common in database exports and log files.
     The zoneless sibling of iso_8601 (which requires a trailing Z).
@@ -503,6 +545,9 @@ datetime.timestamp.iso_seconds:
 datetime.timestamp.iso_minutes:
   title: ISO Datetime, minute precision (no timezone)
   description: >
+    An ISO-style date and time to the minute with no time zone, such as
+    2024-01-15T10:30. You'll meet it in exports, web forms and calendar data.
+
     ISO 8601-like format with minute precision (T separator) and no timezone
     indicator (e.g. 2013-06-04T01:02). The minute-precision sibling of
     iso_seconds; common in exports that drop the seconds field.
@@ -541,6 +586,9 @@ datetime.timestamp.iso_minutes:
 datetime.timestamp.iso_milliseconds:
   title: ISO Datetime with Milliseconds (no timezone)
   description: >
+    An ISO-style date and time to the millisecond with no time zone, such as
+    2024-01-15T10:30:00.500. You'll meet it in database exports and logs.
+
     ISO 8601-like format with millisecond precision but no timezone
     indicator (e.g. 2013-06-04T01:02:03.123). Common in database exports
     and log files. The zoneless sibling of iso_8601_milliseconds.
@@ -577,6 +625,10 @@ datetime.timestamp.iso_milliseconds:
 datetime.timestamp.rfc_2822_ordinal:
   title: RFC 2822 with Ordinal Indicators
   description: >
+    An email-header-style date and time with an ordinal day, such as 15th Jan
+    2024 10:30:00 +0000. You'll meet it in older systems and hand-written
+    headers.
+
     RFC 2822 variant with ordinal day suffixes (1st, 2nd, 3rd, 4th).
     Non-standard but encountered in human-readable email headers
     and legacy systems.
@@ -621,6 +673,9 @@ datetime.timestamp.rfc_2822_ordinal:
 datetime.date.iso:
   title: ISO Date
   description: >
+    A date written year-month-day, such as 2024-01-15. You'll meet it in
+    databases, APIs and almost any modern data file.
+
     ISO 8601 date format. The universal default for date representation
     in databases, APIs, and data interchange.
   designation: universal
@@ -656,6 +711,9 @@ datetime.date.iso:
 datetime.date.mdy_slash:
   title: MDY Date (slash-separated)
   description: >
+    A US-style date, month first with slashes, such as 01/15/2024. You'll meet
+    it in US spreadsheets and business exports.
+
     Month/Day/Year with slash separators. Standard US date format.
     Ambiguous with DMY format for days 1-12 — column-mode inference
     uses value distribution to disambiguate.
@@ -688,6 +746,9 @@ datetime.date.mdy_slash:
 datetime.date.dmy_slash:
   title: DMY Date (slash-separated)
   description: >
+    A day-first date with slashes, such as 15/01/2024. You'll meet it in
+    British, European, Australian and Asian spreadsheets and exports.
+
     Day/Month/Year with slash separators. Standard format across
     Europe, Australia, and much of Asia. Ambiguous with MDY format
     for days 1-12.
@@ -723,6 +784,9 @@ datetime.date.dmy_slash:
 datetime.date.dmy_dot:
   title: DMY Date (dot-separated)
   description: >
+    A day-first date with dots, such as 15.01.2024. You'll meet it in German,
+    Swiss, Austrian and Eastern European data.
+
     Day.Month.Year with dot separators. Common in Germany, Austria,
     Switzerland, and Eastern European countries.
   designation: universal
@@ -754,6 +818,9 @@ datetime.date.dmy_dot:
 datetime.date.short_dmy:
   title: Short Date (Day-Month-Year, 2-digit year)
   description: >
+    A day-first date with dashes and a two-digit year, such as 15-01-24. You'll
+    meet it in older systems and short-form data entry.
+
     Two-digit year, day-first. Dash-separated. Common in legacy
     systems and short-form data entry.
   designation: universal
@@ -788,6 +855,9 @@ datetime.date.short_dmy:
 datetime.date.short_mdy:
   title: Short Date (Month-Day-Year, 2-digit year)
   description: >
+    A month-first date with dashes and a two-digit year, such as 01-15-24.
+    You'll meet it in older US systems and short-form data entry.
+
     Two-digit year, month-first (US ordering). Dash-separated.
   designation: universal
   locales: [UNIVERSAL]
@@ -820,6 +890,9 @@ datetime.date.short_mdy:
 datetime.date.short_ymd:
   title: Short Date (Year-Month-Day, 2-digit year)
   description: >
+    A year-first date with dashes and a two-digit year, such as 24-01-15. You'll
+    meet it in older systems and compact logs.
+
     Two-digit year, year-first (ISO-like ordering). Dash-separated.
   designation: universal
   locales: [UNIVERSAL]
@@ -850,6 +923,9 @@ datetime.date.short_ymd:
 datetime.date.compact_ymd:
   title: Compact Date (YYYYMMDD)
   description: >
+    A date as eight digits, year first, such as 20240115. You'll meet it in file
+    names, partition keys and data warehouses.
+
     Eight-digit date with no separators, year-first. Common in
     file naming, partition keys, and data warehousing (e.g. 20240115).
   designation: universal
@@ -897,6 +973,9 @@ datetime.date.compact_ymd:
 datetime.date.compact_dmy:
   title: Compact Date (DDMMYYYY)
   description: >
+    A date as eight digits, day first, such as 15012024. You'll meet it in
+    fixed-width files and exports from older systems.
+
     Eight-digit date with no separators, day-first.
   designation: universal
   locales: [UNIVERSAL]
@@ -956,6 +1035,9 @@ datetime.date.compact_dmy:
 datetime.date.compact_mdy:
   title: Compact Date (MMDDYYYY)
   description: >
+    A date as eight digits, month first, such as 01152024. You'll meet it in
+    fixed-width files and exports from older US systems.
+
     Eight-digit date with no separators, month-first (US ordering).
   designation: universal
   locales: [UNIVERSAL]
@@ -988,6 +1070,9 @@ datetime.date.compact_mdy:
 datetime.date.abbreviated_month:
   title: Abbreviated Month Date
   description: >
+    A date with a short month name, such as Jan 15, 2024 or 15 Jan 2024. You'll
+    meet it in reports, articles and exports meant for people to read.
+
     Date with an abbreviated month name, month-first (Feb 4, 2023) or
     day-first (4 Feb 2023, 4 Feb 23). Locale-specific because month
     abbreviations vary by language (Jan vs janv. vs ene). The month token is
@@ -1058,6 +1143,9 @@ datetime.date.abbreviated_month:
 datetime.date.long_full_month:
   title: Long Date with Full Month Name
   description: >
+    A date with the month written in full, such as January 15, 2024. You'll meet
+    it in documents, reports and exports meant for people to read.
+
     Date with full month name. Locale-specific because month names
     vary by language (January vs janvier vs Januar).
   designation: locale_specific
@@ -1101,6 +1189,9 @@ datetime.date.long_full_month:
 datetime.date.weekday_abbreviated_month:
   title: Full Weekday with Abbreviated Month
   description: >
+    A date with the weekday and a short month name, such as Monday, Jan 15,
+    2024. You'll meet it in calendars, schedules and event listings.
+
     Full weekday name followed by abbreviated month. Locale-specific
     for both weekday names and month abbreviations.
   designation: locale_specific
@@ -1136,6 +1227,9 @@ datetime.date.weekday_abbreviated_month:
 datetime.date.weekday_full_month:
   title: Full Weekday with Full Month Name
   description: >
+    A date with the weekday and month in full, such as Monday, January 15, 2024.
+    You'll meet it in invitations, letters and event listings.
+
     Full weekday name followed by full month name. The most
     human-readable date format. Locale-specific.
   designation: locale_specific
@@ -1171,6 +1265,9 @@ datetime.date.weekday_full_month:
 datetime.date.ordinal:
   title: Ordinal Date
   description: >
+    A date as a year and a day of the year, such as 2024-015 for 15 January.
+    You'll meet it in astronomy, military and industrial systems.
+
     ISO 8601 ordinal date: year and day-of-year (1-366).
     Used in astronomy, military, and some industrial systems.
   designation: universal
@@ -1205,6 +1302,9 @@ datetime.date.ordinal:
 datetime.date.julian:
   title: Julian Date
   description: >
+    A short Julian date: a two-digit year and the day of the year, such as
+    24-015. You'll meet it in manufacturing, logistics and food expiry codes.
+
     Short-form Julian date with 2-digit year and 3-digit day-of-year.
     Common in manufacturing, logistics, and food expiration dates.
   designation: universal
@@ -1239,6 +1339,9 @@ datetime.date.julian:
 datetime.date.iso_week:
   title: ISO Week Date
   description: >
+    An ISO week, such as 2024-W03 for the third week of 2024. You'll meet it in
+    business planning, retail and fiscal calendars.
+
     ISO 8601 week date format (YYYY-Www). Used in business planning,
     fiscal calendars, and European retail analytics.
   designation: universal
@@ -1290,6 +1393,9 @@ datetime.date.iso_week:
 datetime.time.iso:
   title: ISO Time with Microseconds
   description: >
+    A 24-hour time to the microsecond, such as 10:30:00.123456. You'll meet it
+    in high-frequency data, scientific instruments and logs.
+
     24-hour time with microsecond precision. Common in high-frequency
     data, scientific instruments, and log files.
   designation: universal
@@ -1322,6 +1428,9 @@ datetime.time.iso:
 datetime.time.hms_24h:
   title: 24-Hour Time (HH:MM:SS)
   description: >
+    A 24-hour time with seconds, such as 23:59:59. You'll meet it in logs,
+    timetables and most system exports.
+
     Standard 24-hour time without fractional seconds. The most
     common time representation in data systems.
   designation: universal
@@ -1354,6 +1463,9 @@ datetime.time.hms_24h:
 datetime.time.hm_24h:
   title: 24-Hour Time (HH:MM)
   description: >
+    A 24-hour time to the minute, such as 10:30. You'll meet it in schedules,
+    timetables and opening hours.
+
     Hours and minutes only, no seconds. Common in schedules,
     timetables, and user-facing applications.
   designation: universal
@@ -1386,6 +1498,9 @@ datetime.time.hm_24h:
 datetime.time.hms_12h:
   title: 12-Hour Time with AM/PM
   description: >
+    A 12-hour time with seconds and AM or PM, such as 11:59:59 PM. You'll meet
+    it in US exports and records meant for people to read.
+
     12-hour time with AM/PM indicator. Standard in US and
     some Commonwealth countries.
   designation: universal
@@ -1418,6 +1533,9 @@ datetime.time.hms_12h:
 datetime.time.hm_12h:
   title: 12-Hour Time (HH:MM AM/PM)
   description: >
+    A 12-hour time to the minute with AM or PM, such as 10:30 AM. You'll meet it
+    in US schedules, bookings and calendars.
+
     Hours and minutes with AM/PM, no seconds. Common in US
     scheduling applications and user interfaces.
   designation: universal
@@ -1456,6 +1574,9 @@ datetime.time.hm_12h:
 datetime.epoch.unix_seconds:
   title: Unix Timestamp (seconds)
   description: >
+    A moment in time counted in seconds since 1 January 1970 UTC, such as
+    1705312200. You'll meet it in logs, APIs and database columns.
+
     Seconds since 1970-01-01 00:00:00 UTC. The standard epoch
     representation used in most programming languages and systems.
   designation: universal
@@ -1493,6 +1614,9 @@ datetime.epoch.unix_seconds:
 datetime.epoch.unix_milliseconds:
   title: Unix Timestamp (milliseconds)
   description: >
+    A moment in time counted in milliseconds since 1 January 1970 UTC, such as
+    1705312200000. You'll meet it in JavaScript and Java output and many APIs.
+
     Milliseconds since epoch. Common in JavaScript (Date.now()),
     Java (System.currentTimeMillis()), and many APIs.
   designation: universal
@@ -1526,6 +1650,10 @@ datetime.epoch.unix_milliseconds:
 datetime.epoch.unix_microseconds:
   title: Unix Timestamp (microseconds)
   description: >
+    A moment in time counted in microseconds since 1 January 1970 UTC, such as
+    1705312200000000. You'll meet it in tracing systems and time-series
+    databases.
+
     Microseconds since epoch. Used in high-frequency trading,
     distributed tracing (Jaeger, Zipkin), and InfluxDB.
   designation: universal
@@ -1564,6 +1692,10 @@ datetime.epoch.unix_microseconds:
 datetime.offset.iana:
   title: IANA Timezone Name
   description: >
+    A time zone name from the IANA database, such as America/New_York or
+    Europe/London. You'll meet it in user settings, event data and system
+    configuration.
+
     Timezone identifier from the IANA Time Zone Database (tz database).
     Used in most programming languages and operating systems.
   designation: universal
@@ -1606,6 +1738,9 @@ datetime.offset.iana:
 datetime.offset.timezone_abbreviation:
   title: Timezone Abbreviation
   description: >
+    A short time zone abbreviation, such as EST, CEST or GMT. You'll meet it
+    beside times in reports, flight data and logs.
+
     Short alphabetic timezone abbreviation (EST, EDT, CEST, GMT, UTC, …) — the
     human-readable shorthand distinct from a full IANA zone name
     (America/New_York) or an explicit UTC offset (UTC +05:00).
@@ -1648,6 +1783,9 @@ datetime.offset.timezone_abbreviation:
 datetime.offset.utc:
   title: UTC Offset
   description: >
+    A time zone written as an offset from UTC, such as UTC +05:00. You'll meet
+    it in settings and displays that show which zone a time is in.
+
     Explicit UTC offset string (e.g., "UTC +05:00"). Used in
     configuration files and human-readable timezone displays.
   designation: universal
@@ -1682,6 +1820,9 @@ datetime.offset.utc:
 datetime.duration.iso_8601:
   title: ISO 8601 Duration
   description: >
+    A length of time in ISO 8601 form, such as PT30M or PT1H30M. You'll meet it
+    in calendars, video metadata and APIs.
+
     Duration in ISO 8601 format (PnYnMnDTnHnMnS or PnW for weeks). Used in
     iCalendar, XML Schema, YouTube API, Google Calendar, and many APIs.
     Covers both compact (PT30M) and verbose (P1Y2M3DT4H5M6S) forms, a decimal
@@ -1758,6 +1899,9 @@ datetime.duration.iso_8601:
 datetime.component.year:
   title: Calendar Year
   description: >
+    A four-digit year, such as 2024 or 1999. You'll meet it in date parts, model
+    years, publication years and other yearly data.
+
     Four-digit year. Ambiguous as a standalone value — could be
     any integer. Column-mode inference checks range and distribution.
   designation: broad_numbers
@@ -1789,6 +1933,9 @@ datetime.component.year:
 datetime.component.day_of_week:
   title: Day of Week Name
   description: >
+    The name of a weekday, such as Monday or Friday. You'll meet it in
+    schedules, opening hours and data broken down by day.
+
     Full weekday name. Locale-specific (Monday vs lundi vs Montag).
   designation: locale_specific
   locales:
@@ -1944,6 +2091,9 @@ datetime.component.day_of_week:
 datetime.component.month_name:
   title: Full Month Name
   description: >
+    The name of a month in full, such as January or June. You'll meet it in date
+    parts and data broken down by month.
+
     Full month name. Locale-specific (January vs janvier vs Januar).
   designation: locale_specific
   locales:
@@ -2098,6 +2248,9 @@ datetime.component.month_name:
 datetime.component.periodicity:
   title: Periodicity
   description: >
+    How often something happens, such as Daily, Weekly or Monthly. You'll meet
+    it in subscriptions, reporting schedules and time-series metadata.
+
     Frequency or recurrence label. Used in scheduling, reporting
     cadence, and time-series metadata.
   designation: broad_words
@@ -2143,6 +2296,10 @@ datetime.component.periodicity:
 datetime.timestamp.sql_microseconds:
   title: SQL Timestamp with Microseconds
   description: >
+    A date and time to the microsecond, with a space between them, such as
+    2024-01-15 14:30:00.123456. You'll meet it in Python output and PostgreSQL
+    exports.
+
     Space-separated date and time with 6-digit microsecond precision.
     Default output of Python str(datetime.now()) and PostgreSQL TIMESTAMP.
     Distinct from iso_8601_microseconds by space (not T) separator.
@@ -2178,6 +2335,9 @@ datetime.timestamp.sql_microseconds:
 datetime.timestamp.sql_milliseconds:
   title: SQL Timestamp with Milliseconds
   description: >
+    A date and time to the millisecond, with a space between them, such as
+    2024-01-15 14:30:00.123. You'll meet it in MySQL and Java exports.
+
     Space-separated date and time with 3-digit millisecond precision.
     MySQL DATETIME(3), Java Timestamp.toString() output. DuckDB uses
     %g specifier for 3-digit milliseconds.
@@ -2213,6 +2373,9 @@ datetime.timestamp.sql_milliseconds:
 datetime.timestamp.iso_8601_milliseconds:
   title: ISO 8601 with Milliseconds
   description: >
+    An ISO 8601 date and time to the millisecond, ending in Z, such as
+    2024-01-15T14:30:00.123Z. You'll meet it in JavaScript output and JSON APIs.
+
     ISO 8601 datetime with 3-digit millisecond precision and UTC indicator.
     The exact output of JavaScript Date.toISOString() — arguably the most
     common timestamp format in JSON REST APIs worldwide.
@@ -2252,6 +2415,9 @@ datetime.timestamp.iso_8601_milliseconds:
 datetime.timestamp.iso_8601_millis_offset:
   title: ISO 8601 with Milliseconds and Offset
   description: >
+    An ISO 8601 date and time to the millisecond with a UTC offset, such as
+    2024-01-15T14:30:00.123+05:30. You'll meet it in Java and API output.
+
     ISO 8601 datetime with 3-digit milliseconds and numeric timezone offset.
     Java OffsetDateTime.toString() with ms precision.
   designation: universal
@@ -2286,6 +2452,10 @@ datetime.timestamp.iso_8601_millis_offset:
 datetime.timestamp.iso_8601_micros_offset:
   title: ISO 8601 with Microseconds and Offset
   description: >
+    An ISO 8601 date and time to the microsecond with a UTC offset, such as
+    2024-01-15T14:30:00.123456+00:00. You'll meet it in Python output and
+    syslog.
+
     ISO 8601 datetime with 6-digit microsecond precision and numeric timezone
     offset. Python datetime.now(tz).isoformat() output, RFC 5424 syslog.
     Neither iso_8601_microseconds nor iso_8601_offset covers this combination.
@@ -2324,6 +2494,9 @@ datetime.timestamp.iso_8601_micros_offset:
 datetime.timestamp.clf:
   title: Common Log Format (Apache/Nginx)
   description: >
+    A web-server log timestamp with a colon between date and time, such as
+    15/Jan/2024:14:30:00 +0000. You'll meet it in Apache and Nginx access logs.
+
     Apache and Nginx Common Log Format timestamp. Note the distinctive
     colon between date and time with no space, and abbreviated month.
     Billions of log lines generated daily in this format worldwide.
@@ -2365,6 +2538,9 @@ datetime.timestamp.clf:
 datetime.timestamp.syslog_bsd:
   title: BSD Syslog (RFC 3164)
   description: >
+    A classic syslog timestamp with no year, such as Jan 15 14:30:00. You'll
+    meet it at the start of lines in Linux and BSD system logs.
+
     Legacy syslog format from RFC 3164. No year component — year must
     be inferred from context. Day is space-padded. Extremely widespread
     in /var/log/syslog on Linux/BSD systems.
@@ -2402,6 +2578,9 @@ datetime.timestamp.syslog_bsd:
 datetime.timestamp.sql_microseconds_offset:
   title: SQL Timestamp with Microseconds and Offset
   description: >
+    A date and time to the microsecond with a full UTC offset, such as
+    2024-01-15 14:30:00.123456+00:00. You'll meet it in PostgreSQL output.
+
     PostgreSQL TIMESTAMPTZ output format. Space-separated date and time
     with 6-digit microseconds and full timezone offset.
   designation: universal
@@ -2437,6 +2616,9 @@ datetime.timestamp.sql_microseconds_offset:
 datetime.timestamp.pg_short_offset:
   title: PostgreSQL Short Offset
   description: >
+    A date and time with a two-digit UTC offset, such as 2024-01-15
+    14:30:00.123456-05. You'll meet it in PostgreSQL output and dumps.
+
     PostgreSQL ISO output with a 2-digit timezone offset (e.g., -05
     instead of -05:00). The fraction of a second is written only when it is
     non-zero, one to six digits, so both 2022-01-06 18:00:00+03 and
@@ -2476,6 +2658,9 @@ datetime.timestamp.pg_short_offset:
 datetime.timestamp.dot_dmy_24h:
   title: European Dot Timestamp (DMY 24h)
   description: >
+    A day-first date with dots and a 24-hour time, such as 15.01.2024 14:30:00.
+    You'll meet it in German, Central European and SAP exports.
+
     Dot-separated Day.Month.Year with space and 24-hour time. Standard
     in German, Central European, and Russian systems. SAP and German
     banking exports frequently use this format.
@@ -2511,6 +2696,9 @@ datetime.timestamp.dot_dmy_24h:
 datetime.timestamp.slash_ymd_24h:
   title: Slash YMD Timestamp (24h)
   description: >
+    A year-first date with slashes and a 24-hour time, such as 2024/01/15
+    14:30:00. You'll meet it in Japanese system logs and exports.
+
     Slash-separated Year/Month/Day with space and 24-hour time. Standard
     in Japanese system logs and .NET ja-JP culture default.
   designation: universal
@@ -2544,6 +2732,9 @@ datetime.timestamp.slash_ymd_24h:
 datetime.timestamp.ctime:
   title: C ctime / asctime Format
   description: >
+    A date and time in the C ctime form, such as Mon Jan 15 14:30:00 2024.
+    You'll meet it in Unix tools, program output and older logs.
+
     Output of C ctime() and asctime() functions, Python datetime.ctime(),
     Ruby Time#to_s. Day-of-week abbreviation, month abbreviation,
     space-padded day, 24-hour time, then 4-digit year.
@@ -2579,6 +2770,10 @@ datetime.timestamp.ctime:
 datetime.timestamp.epoch_nanoseconds:
   title: Unix Epoch Nanoseconds
   description: >
+    A moment in time counted in nanoseconds since 1 January 1970 UTC, a 19-digit
+    number. You'll meet it in tracing data such as OpenTelemetry and in Go
+    output.
+
     Nanoseconds since Unix epoch (1970-01-01T00:00:00Z). 19-digit integer.
     OpenTelemetry time_unix_nano, Go time.UnixNano(). Distinct from other
     epoch formats by digit count (19 vs 10/13/16).
@@ -2617,6 +2812,9 @@ datetime.timestamp.epoch_nanoseconds:
 datetime.timestamp.iso_space_zulu:
   title: ISO with Space Separator and Z
   description: >
+    A date and time with a space before the time and Z for UTC, such as
+    2024-01-15 14:30:00Z. You'll meet it in SQLite output and cloud logs.
+
     RFC 3339 variant using space instead of T separator with UTC Z indicator.
     SQLite datetime('now') output and some cloud service log formats.
   designation: universal
@@ -2652,6 +2850,9 @@ datetime.timestamp.iso_space_zulu:
 datetime.timestamp.dot_ymd_24h:
   title: Dot YMD Timestamp (24h)
   description: >
+    A year-first date with dots and a 24-hour time, such as 2024.01.15 14:30:00.
+    You'll meet it in some East Asian and Baltic systems.
+
     Dot-separated Year.Month.Day with space and 24-hour time.
     Niche format found in some East Asian and Baltic systems.
   designation: universal
@@ -2696,6 +2897,9 @@ datetime.timestamp.dot_ymd_24h:
 datetime.date.ymd_slash:
   title: YMD Date (slash-separated)
   description: >
+    A year-first date with slashes, such as 2024/01/15. You'll meet it in
+    Japanese and Taiwanese spreadsheets and exports.
+
     Year/Month/Day with slash separators. Unambiguous due to year-first
     ordering. CLDR ja-JP short format; standard in Japanese and
     Taiwanese CSV exports.
@@ -2730,6 +2934,9 @@ datetime.date.ymd_slash:
 datetime.date.ymd_dot:
   title: YMD Date (dot-separated)
   description: >
+    A year-first date with dots, such as 2024.01.15. You'll meet it in Hungarian
+    and some East Asian administrative data.
+
     Year.Month.Day with dot separators. Unambiguous due to year-first
     ordering. Hungarian, Norwegian, and some East Asian administrative data.
   designation: universal
@@ -2763,6 +2970,9 @@ datetime.date.ymd_dot:
 datetime.date.dmy_dash:
   title: DMY Date (dash-separated)
   description: >
+    A day-first date with dashes and a four-digit year, such as 15-01-2024.
+    You'll meet it in European spreadsheets and informal exports.
+
     Day-Month-Year with dash separators and 4-digit year. Extremely
     common in EU informal data and Pandas examples. Ambiguous with
     mdy_dash when day <= 12.
@@ -2798,6 +3008,9 @@ datetime.date.dmy_dash:
 datetime.date.mdy_dash:
   title: MDY Date (dash-separated)
   description: >
+    A month-first date with dashes and a four-digit year, such as 01-15-2024.
+    You'll meet it in US database exports.
+
     Month-Day-Year with dash separators and 4-digit year. US database
     exports. Ambiguous with dmy_dash when day <= 12.
   designation: universal
@@ -2833,6 +3046,9 @@ datetime.date.mdy_dash:
 datetime.date.dmy_space_abbrev:
   title: DMY Date with Abbreviated Month (space-separated)
   description: >
+    A day-first date with a short month name, such as 15 Jan 2024. You'll meet
+    it in British documents, military records and email headers.
+
     Day Month-Abbr Year with space separators. Unambiguous due to named
     month. RFC 2822 date portion, military/NATO records, PostgreSQL to_char.
   designation: universal
@@ -2866,6 +3082,9 @@ datetime.date.dmy_space_abbrev:
 datetime.date.dmy_space_full:
   title: DMY Date with Full Month (space-separated)
   description: >
+    A day-first date with the month in full, such as 15 January 2024. You'll
+    meet it in British and European formal documents.
+
     Day FullMonth Year with space separators. Unambiguous due to named
     month. CLDR en-GB long format, European formal documents.
   designation: universal
@@ -2899,6 +3118,9 @@ datetime.date.dmy_space_full:
 datetime.date.abbrev_month_no_comma:
   title: Abbreviated Month Day Year (no comma)
   description: >
+    A month-first date with a short month name and no comma, such as Jan 15
+    2024. You'll meet it in SQL Server exports and log headers.
+
     Month-Abbr Day Year without comma separator. Unambiguous due to named
     month. SQL Server BCP output, syslog date headers. Distinct from
     abbreviated_month which requires a comma (Jan 15, 2024).
@@ -2934,6 +3156,9 @@ datetime.date.abbrev_month_no_comma:
 datetime.date.full_month_no_comma:
   title: Full Month Day Year (no comma)
   description: >
+    A month-first date with the month in full and no comma, such as January 15
+    2024. You'll meet it in reports and hand-typed records.
+
     FullMonth Day Year without comma separator. Variant of long_full_month
     without the comma. Unambiguous due to named month.
   designation: universal
@@ -2967,6 +3192,9 @@ datetime.date.full_month_no_comma:
 datetime.date.dmy_dash_abbrev:
   title: DMY Date with Abbreviated Month (dash-separated)
   description: >
+    A day-first date with a short month name and dashes, such as 15-Jan-2024.
+    You'll meet it in Oracle, banking and financial exports.
+
     Day-MonthAbbr-Year with dash separators. The Oracle NLS_DATE_FORMAT
     default. Extremely common in banking and financial data exports.
     Unambiguous due to named month.
@@ -3002,6 +3230,9 @@ datetime.date.dmy_dash_abbrev:
 datetime.date.dmy_dash_abbrev_short:
   title: DMY Date with Abbreviated Month (dash, 2-digit year)
   description: >
+    A day-first date with a short month name and a two-digit year, such as
+    15-Jan-24. You'll meet it in Oracle and older financial exports.
+
     Day-MonthAbbr-ShortYear with dash separators. Oracle classic DD-MON-RR
     format. Named month resolves field order; 2-digit year has century
     ambiguity.
@@ -3036,6 +3267,9 @@ datetime.date.dmy_dash_abbrev_short:
 datetime.date.mdy_short_slash:
   title: MDY Short Date (slash, 2-digit year)
   description: >
+    A month-first date with slashes and a two-digit year, such as 01/15/24.
+    You'll meet it in US spreadsheets, where Excel writes short dates this way.
+
     Month/Day/ShortYear with slash separators. Excel US short date format.
     Ambiguous with dmy_short_slash when day <= 12.
   designation: universal
@@ -3070,6 +3304,9 @@ datetime.date.mdy_short_slash:
 datetime.date.dmy_short_slash:
   title: DMY Short Date (slash, 2-digit year)
   description: >
+    A day-first date with slashes and a two-digit year, such as 15/01/24. You'll
+    meet it in British and European spreadsheets.
+
     Day/Month/ShortYear with slash separators. Excel EU short date format.
     Ambiguous with mdy_short_slash when day <= 12.
   designation: universal
@@ -3104,6 +3341,9 @@ datetime.date.dmy_short_slash:
 datetime.date.dmy_short_dot:
   title: DMY Short Date (dot, 2-digit year)
   description: >
+    A day-first date with dots and a two-digit year, such as 15.01.24. You'll
+    meet it in German and Central European data.
+
     Day.Month.ShortYear with dot separators and 2-digit year.
     CLDR de-DE short format (d.M.yy). Dot convention is nearly always DMY.
   designation: universal
@@ -3137,6 +3377,9 @@ datetime.date.dmy_short_dot:
 datetime.date.year_month:
   title: Year-Month (ISO truncated)
   description: >
+    A year and month with no day, such as 2024-01. You'll meet it in monthly
+    time series, financial reports and APIs.
+
     ISO 8601 truncated form with no day component. Pervasive in monthly
     time-series data, financial reporting, and API responses.
     Transforms to first day of month.
@@ -3173,6 +3416,9 @@ datetime.date.year_month:
 datetime.date.compact_ym:
   title: Compact Year-Month (YYYYMM)
   description: >
+    A year and month as six digits, such as 202401. You'll meet it as a period
+    key in data warehouses and financial reporting.
+
     6-digit compact year-month with no separators. Data warehouse period
     keys, financial reporting codes. Could collide with 6-digit integers —
     requires header/context hints.
@@ -3210,6 +3456,9 @@ datetime.date.compact_ym:
 datetime.date.month_year_full:
   title: Full Month Year
   description: >
+    A month written in full and a year, such as January 2024. You'll meet it in
+    financial reports and government statistics.
+
     Full month name followed by 4-digit year. No day component.
     Financial reports, government statistical publications.
   designation: universal
@@ -3243,6 +3492,9 @@ datetime.date.month_year_full:
 datetime.date.month_year_abbrev:
   title: Abbreviated Month Year
   description: >
+    A short month name and a year, such as Jan 2024. You'll meet it in
+    dashboards and monthly reports.
+
     Abbreviated month name followed by 4-digit year. No day component.
     Financial dashboards, CLDR yMMM skeleton.
   designation: universal
@@ -3284,6 +3536,9 @@ datetime.date.month_year_abbrev:
 datetime.date.month_year_slash:
   title: Month/Year (slash-separated)
   description: >
+    A month and year with a slash, such as 01/2024 or 01/24. You'll meet it in
+    billing data and card expiry dates.
+
     Numeric Month/Year with slash separator. No day component.
     Accepts both MM/YYYY and MM/YY formats. Common in billing data,
     credit card expiration dates, and financial periodization.
@@ -3324,6 +3579,9 @@ datetime.date.month_year_slash:
 datetime.date.weekday_dmy_full:
   title: Weekday DMY Full (formal)
   description: >
+    A formal date with the weekday, day, month and year in full, such as Monday,
+    15 January 2024. You'll meet it in letters and formal documents.
+
     Full weekday name, Day FullMonth Year. Unambiguous due to named
     components. CLDR en-GB/fr-FR full format, formal correspondence.
   designation: universal
@@ -3357,6 +3615,9 @@ datetime.date.weekday_dmy_full:
 datetime.date.chinese_ymd:
   title: Chinese Standard Date
   description: >
+    A date written with the Chinese characters for year, month and day, such as
+    2024年1月15日. You'll meet it in Chinese government and institutional data.
+
     Year-Month-Day with Chinese character delimiters. Standard in Chinese
     government, institutional data, and formal documents. Uses Unicode
     characters for year, month, day markers.
@@ -3394,6 +3655,9 @@ datetime.date.chinese_ymd:
 datetime.date.korean_ymd:
   title: Korean Standard Date
   description: >
+    A date written with the Korean characters for year, month and day, such as
+    2024년 1월 15일. You'll meet it in Korean government and institutional data.
+
     Year-Month-Day with Korean character delimiters and spaces.
     Standard in Korean government and institutional data.
   designation: universal
@@ -3425,6 +3689,9 @@ datetime.date.korean_ymd:
 datetime.date.jp_era_short:
   title: Japanese Imperial Year (Short)
   description: >
+    A Japanese era date with a one-letter era, such as R6/01/15 for Reiwa 6.
+    You'll meet it in Japanese administrative and business data.
+
     Era abbreviation + year/month/day. Uses single-letter era abbreviation:
     R (Reiwa/令和, 2019+), H (Heisei/平成, 1989-2019), S (Showa/昭和,
     1926-1989), T (Taisho/大正, 1912-1926), M (Meiji/明治, 1868-1912).
@@ -3472,6 +3739,9 @@ datetime.date.jp_era_short:
 datetime.date.jp_era_long:
   title: Japanese Imperial Year (Long/Kanji)
   description: >
+    A Japanese era date written in kanji, such as 令和6年1月15日. You'll meet it in
+    Japanese government and legal documents.
+
     Full Japanese era name in kanji followed by year, month, day with
     Chinese-style character delimiters. Used in formal Japanese government
     and legal documents.
@@ -3522,6 +3792,9 @@ datetime.date.jp_era_long:
 datetime.period.quarter:
   title: Calendar Quarter
   description: >
+    A calendar quarter with its year, such as Q1 2024. You'll meet it in
+    earnings data, company filings and business dashboards.
+
     Calendar quarter notation (Q1-Q4 with year). Ubiquitous in SEC filings,
     earnings data, and business intelligence dashboards. Represents a
     3-month range. Transforms to first day of the quarter.
@@ -3557,6 +3830,9 @@ datetime.period.quarter:
 datetime.period.fiscal_year:
   title: Fiscal Year
   description: >
+    A fiscal year, written FY with a two- or four-digit year, such as FY2024 or
+    FY24. You'll meet it in budgets, annual reports and corporate finance data.
+
     Fiscal year notation (FY prefix with 2 or 4-digit year). Common in
     corporate finance CSVs, government budget documents, and annual reports.
     The fiscal year ending period varies by organization — FY2024 may

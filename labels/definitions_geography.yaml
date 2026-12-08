@@ -29,6 +29,9 @@
 geography.location.country:
   title: "Country Name"
   description: >
+    The name of a country, such as France or United States. You'll meet it in
+    customer, supplier and shipping records, and in statistics by country.
+
     Country name in English or local language. Locale-specific due to
     name representation (e.g., "Germany" in English vs "Deutschland" in German).
   designation: locale_specific
@@ -62,6 +65,9 @@ geography.location.country:
 geography.location.country_code:
   title: "Country Code"
   description: >
+    A two-letter ISO country code, such as US, FR or JP. You'll meet it in
+    addresses, user profiles and any data keyed by country.
+
     ISO 3166-1 alpha-2 country code (2 letters, e.g., US, FR, JP).
     Universal format.
   designation: universal
@@ -345,6 +351,9 @@ geography.location.country_code:
 geography.location.country_code_alpha3:
   title: "Country Code (Alpha-3)"
   description: >
+    A three-letter ISO country code, such as USA, DEU or BRA. You'll meet it as
+    the country key in World Bank, UN and other statistical files.
+
     ISO 3166-1 alpha-3 country code (3 letters, e.g., USA, DEU, BRA). The
     key World Bank, UN and Gapminder files use for a country. Universal format.
   designation: universal
@@ -634,6 +643,9 @@ geography.location.country_code_alpha3:
 geography.location.state_code:
   title: "State/Province Code"
   description: >
+    A short code for a state or province, such as CA, NY or NSW. You'll meet it
+    in US, Canadian and Australian addresses and regional data.
+
     Two- or three-letter state or province abbreviation. Locale-specific due
     to country-dependent subdivision codes (e.g., US states, CA provinces,
     AU states/territories). The US form is the USPS abbreviation; the AU form
@@ -773,6 +785,9 @@ geography.location.state_code:
 geography.location.continent:
   title: "Continent Name"
   description: >
+    The name of a continent, such as Europe, Asia or North America. You'll meet
+    it as a grouping column in geographic and population data.
+
     Name of geographic continent (Africa, Asia, Europe, North America,
     South America, Oceania, Antarctica). Locale-specific.
   designation: locale_specific
@@ -810,6 +825,9 @@ geography.location.continent:
 geography.location.region:
   title: "Region / State"
   description: >
+    The name of a state, province or region within a country, such as California
+    or Ontario. You'll meet it in addresses and data broken down by region.
+
     Subdivision of a country (state, province, region). Locale-specific
     due to regional name conventions.
   designation: locale_specific
@@ -843,6 +861,9 @@ geography.location.region:
 geography.location.city:
   title: "City Name"
   description: >
+    The name of a city or town, such as London or San Francisco. You'll meet it
+    in addresses, customer records and location data.
+
     Name of a city, town, or municipality. Locale-specific due to city
     name representation in different languages.
   designation: locale_specific
@@ -881,6 +902,9 @@ geography.location.city:
 geography.address.full_address:
   title: "Full Address"
   description: >
+    A complete postal address in one field: street, city, postcode and often
+    country. You'll meet it in customer, property and delivery records.
+
     Complete street address (number, street, city, postal code, country).
     Format and order locale-specific. May include apartment/suite numbers.
   designation: locale_specific
@@ -919,6 +943,9 @@ geography.address.full_address:
 geography.address.street_name:
   title: "Street Name"
   description: >
+    The name of a street, such as Main Street or Oxford Street. You'll meet it
+    in address data split into its separate parts.
+
     Name of the street (e.g., Main Street, Oxford Street).
     May include street type (Street, Avenue, Boulevard, etc.).
   designation: locale_specific
@@ -950,6 +977,9 @@ geography.address.street_name:
 geography.address.street_suffix:
   title: "Street Suffix"
   description: >
+    The type word of a street, such as Street, Avenue or Rd. You'll meet it in
+    address data that stores each part of a street name separately.
+
     Street type abbreviation or suffix (St, Ave, Blvd, Rd, Ln, Way, Ct, Dr, etc.).
     Locale-specific.
   designation: locale_specific
@@ -1023,6 +1053,9 @@ geography.address.street_suffix:
 geography.address.postal_code:
   title: "Postal Code"
   description: >
+    A postal or ZIP code, such as 10001 or W1C 1AX. You'll meet it in addresses
+    and in data mapped by postal area.
+
     Postal code or ZIP code for mail delivery. Format varies by country:
     US ZIP codes (5 digits or ZIP+4), UK postcodes (alphanumeric), etc.
     Locale-specific format.
@@ -1429,6 +1462,9 @@ geography.address.postal_code:
 geography.format.wkt:
   title: "Well-Known Text Geometry"
   description: >
+    A shape written as Well-Known Text, such as POINT (30 10) or POLYGON
+    ((...)). You'll meet it in GIS exports and spatial database dumps.
+
     OGC Well-Known Text (WKT) representation of geometry objects.
     Strings begin with a geometry type keyword, in any letter case (POINT,
     LINESTRING, POLYGON, MULTIPOINT, MULTILINESTRING, MULTIPOLYGON,
@@ -1476,6 +1512,9 @@ geography.format.wkt:
 geography.index.h3:
   title: "H3 Hex Index"
   description: >
+    An H3 cell index, a 15-character hexadecimal code for a hexagon on Uber's
+    global grid. You'll meet it in mobility, delivery and location analytics.
+
     Uber H3 hierarchical hexagonal spatial index. A 15-character hexadecimal
     string encoding resolution (0-15) and cell position; the canonical form is
     lowercase and upper case is accepted. The 15-character form is a cell
@@ -1520,6 +1559,9 @@ geography.index.h3:
 geography.coordinate.latitude:
   title: "Latitude"
   description: >
+    A latitude in decimal degrees, from -90 to 90, such as 40.7128. You'll meet
+    it beside a longitude wherever records carry a location.
+
     Latitude coordinate in decimal degrees (-90 to +90).
     North is positive, South is negative.
   designation: universal
@@ -1558,6 +1600,9 @@ geography.coordinate.latitude:
 geography.coordinate.longitude:
   title: "Longitude"
   description: >
+    A longitude in decimal degrees, from -180 to 180, such as -74.0060. You'll
+    meet it beside a latitude wherever records carry a location.
+
     Longitude coordinate in decimal degrees (-180 to +180).
     East is positive, West is negative.
   designation: universal
@@ -1594,6 +1639,9 @@ geography.coordinate.longitude:
 geography.coordinate.coordinates:
   title: "Coordinate Pair (Lat, Lon)"
   description: >
+    A latitude and longitude together in one field, such as 40.7128,-74.0060.
+    You'll meet it in location exports and geotagged records.
+
     Latitude and longitude as a pair of decimal degrees, formatted as
     "lat,lon", "lat, lon" or "lat lon". Transforms to POINT geometry
     (requires spatial extension).
@@ -1633,6 +1681,9 @@ geography.coordinate.coordinates:
 geography.coordinate.geohash:
   title: "Geohash"
   description: >
+    A geohash, a short code of letters and digits for an area on the map, such
+    as 9q8yyk8yuv. You'll meet it in location data and spatial indexes.
+
     Base-32 encoded geographic area. 1-20 characters using the Geohash
     alphabet (0-9, b-h, j, k, m, n, p-z — excludes a, i, l, o); 12 or fewer
     is the common precision. Longer strings represent smaller, more precise
@@ -1671,6 +1722,9 @@ geography.coordinate.geohash:
 geography.coordinate.plus_code:
   title: "Plus Code (Open Location Code)"
   description: >
+    A plus code (Open Location Code), such as 849VCWC8+R9, that points to a
+    place without a street address. You'll meet it in maps and delivery data.
+
     Google Open Location Code, full form (a short code that drops its area
     part is not matched). Characters come from the 20-character OLC alphabet,
     in either letter case. The first character is within 90 degrees of latitude
@@ -1716,6 +1770,10 @@ geography.coordinate.plus_code:
 geography.coordinate.dms:
   title: "Degrees Minutes Seconds"
   description: >
+    A position in degrees, minutes and seconds with compass letters, such as
+    51°30'26"N 0°07'39"W. You'll meet it in survey, nautical and historical
+    records.
+
     Geographic coordinates in degrees, minutes, and seconds with cardinal
     direction indicators. Format: D°M'S"N D°M'S"W (latitude then longitude).
   designation: universal
@@ -1751,6 +1809,9 @@ geography.coordinate.dms:
 geography.coordinate.mgrs:
   title: "Military Grid Reference System"
   description: >
+    A Military Grid Reference System coordinate, such as 18SUJ2348306479. You'll
+    meet it in defence, emergency-service and search-and-rescue data.
+
     NATO Military Grid Reference System coordinate. Composed of grid zone
     designator (1-2 digit zone number + latitude band letter C-X excluding
     I and O; polar UPS references use A, B, Y or Z with no zone number),
@@ -1799,6 +1860,9 @@ geography.coordinate.mgrs:
 geography.transportation.iata_code:
   title: "IATA Airport Code"
   description: >
+    A three-letter IATA airport code, such as JFK, LAX or CDG. You'll meet it in
+    flight bookings, schedules and travel data.
+
     International Air Transport Association airport code (3 letters).
     Identifies airports for flight bookings and schedules (e.g., JFK, LAX, CDG).
   designation: universal
@@ -1840,6 +1904,9 @@ geography.transportation.iata_code:
 geography.transportation.icao_code:
   title: "ICAO Airport Code"
   description: >
+    A four-letter ICAO airport code, such as KJFK or LFPG. You'll meet it in
+    flight plans, aviation data and air-traffic records.
+
     International Civil Aviation Organization airport code (4 letters).
     More comprehensive than IATA; includes some smaller airports
     (e.g., KJFK, KLAX, LFPG).
@@ -1880,6 +1947,9 @@ geography.transportation.icao_code:
 geography.transportation.iso6346:
   title: "Shipping Container Code (ISO 6346)"
   description: >
+    A shipping container number, such as MSCU1234566: owner letters, U, J or Z,
+    then digits. You'll meet it in freight, port and logistics data.
+
     International shipping container identification code per ISO 6346.
     Owner code (3 uppercase letters) + equipment category (U, J, or Z) +
     serial number (6 digits) + check digit (1 digit). Total 11 characters.
@@ -1915,6 +1985,9 @@ geography.transportation.iso6346:
 geography.transportation.hs_code:
   title: "HS Tariff Code"
   description: >
+    A Harmonized System tariff code that classifies traded goods, such as
+    8471.30. You'll meet it in customs declarations and trade statistics.
+
     World Customs Organization Harmonized System code for classifying
     traded products. 6 digits at HS level, up to 10 digits for national
     sub-headings. May include dot separators between groups.
@@ -1947,6 +2020,9 @@ geography.transportation.hs_code:
 geography.transportation.unlocode:
   title: "UN/LOCODE"
   description: >
+    A UN/LOCODE, the five-character code for a port or trade location, such as
+    USLAX or GBLON. You'll meet it in shipping and logistics data.
+
     United Nations Code for Trade and Transport Locations. 5-character code:
     2-letter ISO 3166-1 country code followed by 3-character location code
     (uppercase letters or digits 2-9).
@@ -1993,6 +2069,10 @@ geography.transportation.unlocode:
 geography.contact.calling_code:
   title: "International Calling Code"
   description: >
+    An international dialling code, such as +1, +44 or +33. You'll meet it
+    beside phone numbers, or in a column saying which country a number belongs
+    to.
+
     International dialing code for a country (e.g., +1 for USA/Canada,
     +44 for UK, +33 for France). May include +, may not.
   designation: locale_specific

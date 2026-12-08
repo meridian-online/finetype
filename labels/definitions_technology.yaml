@@ -30,6 +30,9 @@
 technology.internet.ip_v4:
   title: "IPv4 Address"
   description: >
+    An IPv4 address, four numbers from 0 to 255 joined by dots, such as
+    192.168.1.1. You'll meet it in web logs, firewall records and network data.
+
     Standard 4-octet IPv4 address format (e.g., 192.168.1.1).
     Resolves to VARCHAR with INET validation. Can optionally
     parse to DuckDB INET type with the inet extension.
@@ -62,6 +65,9 @@ technology.internet.ip_v4:
 technology.internet.ip_v4_with_port:
   title: "IPv4 Address with Port"
   description: >
+    An IPv4 address with a port number after a colon, such as 192.168.1.1:8080.
+    You'll meet it in connection logs and service settings.
+
     IPv4 address with port number separated by colon (e.g., 192.168.1.1:8080).
     Resolves to VARCHAR. Can decompose to separate IP and port fields.
   designation: universal
@@ -93,6 +99,9 @@ technology.internet.ip_v4_with_port:
 technology.internet.ip_v6:
   title: "IPv6 Address"
   description: >
+    An IPv6 address, groups of hexadecimal digits separated by colons, such as
+    2001:db8::8a2e:370:7334. You'll meet it in web logs and network data.
+
     IPv6 address (RFC 4291 section 2.2; RFC 5952): eight 16-bit hex groups
     separated by colons, with one `::` standing for one or more all-zero groups,
     or the mixed form with a dotted-decimal IPv4 address in the last 32 bits
@@ -130,6 +139,10 @@ technology.internet.ip_v6:
 technology.internet.mac_address:
   title: "MAC Address"
   description: >
+    A MAC address, six pairs of hexadecimal digits such as 00:1a:2b:3c:4d:5e,
+    that names a network device. You'll meet it in network and device
+    inventories.
+
     Media Access Control (MAC) address in standard colon-separated hex format
     (e.g., 00:1a:2b:3c:4d:5e). Also accepts hyphen-separated format.
   designation: universal
@@ -159,6 +172,9 @@ technology.internet.mac_address:
 technology.internet.url:
   title: "URL"
   description: >
+    A web address with its scheme, such as https://example.com/path. You'll meet
+    it in links, web logs and scraped data.
+
     Uniform Resource Locator (complete web address including scheme).
     Includes protocol (http, https, ftp, etc.), hostname, and optional path.
   designation: universal
@@ -203,6 +219,9 @@ technology.internet.url:
 technology.internet.hostname:
   title: "Hostname"
   description: >
+    A host or domain name with no scheme or path, such as www.example.com.
+    You'll meet it in web logs, server lists and email domains.
+
     Fully qualified domain name or simple hostname. Does not include protocol or path.
     Allows alphanumeric characters, hyphens, and dots. Subdomains supported.
     A single trailing full stop (the root label of an absolute name,
@@ -242,6 +261,9 @@ technology.internet.hostname:
 technology.internet.top_level_domain:
   title: "Top-Level Domain (TLD)"
   description: >
+    A top-level domain, the last part of a domain name, such as com, org or uk.
+    You'll meet it in web analytics and domain lists.
+
     Domain extension (e.g., .com, .org, .uk). May include second-level domains
     for country codes (e.g., .co.uk). Does not include the dot.
   designation: universal
@@ -282,6 +304,9 @@ technology.internet.top_level_domain:
 technology.internet.user_agent:
   title: "User Agent String"
   description: >
+    A User-Agent string, the text a browser or other client sends to say what it
+    is, such as curl/7.64.1. You'll meet it in web server and analytics logs.
+
     HTTP User-Agent header string identifying the client application.
     Typically contains browser, OS, and version information.
   designation: universal
@@ -316,6 +341,9 @@ technology.internet.user_agent:
 technology.internet.http_method:
   title: "HTTP Method"
   description: >
+    An HTTP request method, such as GET, POST or DELETE. You'll meet it in web
+    server logs and API traffic data.
+
     HTTP request method (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS, TRACE, CONNECT).
     Broad categorization.
   designation: broad_words
@@ -375,6 +403,9 @@ technology.internet.http_method:
 technology.cryptographic.hash:
   title: "Cryptographic Hash"
   description: >
+    A hexadecimal hash digest of 32, 40, 64 or 128 characters, such as an MD5 or
+    SHA-256 value. You'll meet it in file inventories and security logs.
+
     Output of a cryptographic hash function (MD5, SHA-1, SHA-256, etc.).
     Detected as hex string of fixed length. Broad categorization by length.
   designation: universal
@@ -406,6 +437,9 @@ technology.cryptographic.hash:
 technology.cryptographic.token_urlsafe:
   title: "URL-Safe Base64 Token"
   description: >
+    A token of 12 to 128 letters, digits, hyphens and underscores, such as an
+    API key or reset code. You'll meet it in login, session and API data.
+
     Random token encoded in URL-safe Base64 (uses - and _ instead of + and /).
     Commonly used for auth tokens, reset links, and secure identifiers.
   designation: universal
@@ -444,6 +478,9 @@ technology.cryptographic.token_urlsafe:
 technology.code.imei:
   title: "IMEI"
   description: >
+    An IMEI, the 15-digit number that identifies a mobile phone, such as
+    490154203237518. You'll meet it in device, telecoms and insurance data.
+
     International Mobile Equipment Identity. 15-digit identifier for mobile devices.
     Last digit is a check digit (Luhn algorithm).
   designation: universal
@@ -483,6 +520,9 @@ technology.code.imei:
 technology.code.doi:
   title: "DOI"
   description: >
+    A DOI, such as 10.1038/nature12373, that identifies a paper, dataset or
+    book. You'll meet it in citations and in research and publishing data.
+
     Digital Object Identifier — a persistent identifier for digital content
     (journal articles, datasets, books). Format: 10.XXXX/suffix where XXXX
     is a registrant code and suffix is assigned by the registrant.
@@ -519,6 +559,9 @@ technology.code.doi:
 technology.code.locale_code:
   title: "Locale Code"
   description: >
+    A language tag, such as en, en-US or zh-Hant-TW, naming a language and often
+    a region. You'll meet it in user settings, translations and app analytics.
+
     Language tag in the IETF BCP 47 form of RFC 5646: a language subtag, an
     optional script subtag and an optional region subtag (e.g., en, en-US,
     zh-Hant-TW, es-419). The language subtag is drawn from ISO 639, the script
@@ -567,6 +610,9 @@ technology.code.locale_code:
 technology.development.version:
   title: "Version Number"
   description: >
+    A software version number in semantic-versioning form, such as 1.2.3 or
+    v1.2.3-alpha. You'll meet it in release logs, dependency lists and app data.
+
     Software or document version in Semantic Versioning 2.0.0 format (e.g., 1.2.3)
     or variant formats (e.g., v1.2.3, 1.2.3-alpha-1, 1.2.3+build-7).
     Pre-release and build identifiers are dot-separated runs of letters, digits
@@ -616,6 +662,9 @@ technology.development.version:
 technology.development.calver:
   title: "Calendar Version"
   description: >
+    A version number built from a release date, such as 2024.02.09. You'll meet
+    it in the release logs of projects that version by the calendar.
+
     Calendar versioning (CalVer) following date-based patterns like YYYY.MM.DD,
     YYYY.MM or YYYY.0M.0D, with a one- or two-digit month and day. Used by
     projects that version based on release calendar.
@@ -654,6 +703,10 @@ technology.development.calver:
 technology.development.docker_ref:
   title: "Docker/OCI Image Reference"
   description: >
+    A container image reference, such as nginx:latest or
+    ghcr.io/myorg/myapp:v1.2.3. You'll meet it in deployment manifests and build
+    logs.
+
     OCI container image reference in the form [registry/]repository[:tag][@digest].
     The tag is at most 128 characters and does not start with a period or a
     hyphen; the digest algorithm is sha256, sha512 or blake3. Used in
@@ -704,6 +757,10 @@ technology.development.docker_ref:
 technology.identifier.ulid:
   title: "ULID"
   description: >
+    A ULID, a 26-character sortable identifier such as
+    01ARZ3NDEKTSV4RRFFQ69G5FAV. You'll meet it as a record key in databases and
+    event streams.
+
     Universally Unique Lexicographically Sortable Identifier. 26-character
     Crockford Base32 string encoding a 48-bit timestamp and 80 bits of randomness.
   designation: universal
@@ -734,6 +791,9 @@ technology.identifier.ulid:
 technology.identifier.tsid:
   title: "TSID"
   description: >
+    A TSID, a 13-character time-sorted identifier such as 0JMVQ049NFN6K. You'll
+    meet it as a record key in databases.
+
     Time-Sorted ID, as defined by the tsid-creator reference implementation:
     a 64-bit value (42 bits of milliseconds since 2020-01-01T00:00:00Z, 10 node
     bits, 12 counter bits) written as 13 Crockford base32 characters. The first
@@ -769,6 +829,9 @@ technology.identifier.tsid:
 technology.identifier.snowflake_id:
   title: "Snowflake ID"
   description: >
+    A snowflake ID, a 17- to 20-digit number of the kind Twitter and Discord
+    use, such as 175928847299117063. You'll meet it as a message or user key.
+
     Twitter/Discord-style snowflake identifier. A 17-20 digit integer
     encoding a millisecond timestamp, worker ID, and sequence number.
   designation: universal
@@ -809,6 +872,9 @@ technology.identifier.snowflake_id:
 technology.cloud.aws_arn:
   title: "AWS ARN"
   description: >
+    An Amazon Resource Name, such as arn:aws:s3:::my-bucket, that names an AWS
+    resource. You'll meet it in cloud billing, audit and configuration data.
+
     Amazon Resource Name. Globally unique identifier for AWS resources
     in the format arn:partition:service:region:account-id:resource.
   designation: universal
@@ -844,6 +910,9 @@ technology.cloud.aws_arn:
 technology.cloud.s3_uri:
   title: "S3 URI"
   description: >
+    An S3 location, such as s3://my-bucket/data/file.csv, pointing to a file in
+    Amazon S3. You'll meet it in data-pipeline settings and job logs.
+
     Amazon S3 bucket/key URI in the format s3://bucket-name/key-path, or with
     an S3 access-point ARN in place of the bucket name
     (s3://arn:aws:s3:us-west-2:123456789012:accesspoint/name/key-path), as the
@@ -885,6 +954,9 @@ technology.cloud.s3_uri:
 technology.cryptographic.jwt:
   title: "JSON Web Token"
   description: >
+    A JSON Web Token: base64url segments joined by dots, starting eyJ in the
+    usual case. You'll meet it in login headers, session stores and API logs.
+
     JSON Web Token (JWT) in either compact serialisation. A JWS is three
     base64url-encoded segments separated by dots, header.payload.signature;
     an unsecured JWT (RFC 7519 section 6) ends in a dot with an empty
@@ -931,6 +1003,9 @@ technology.cryptographic.jwt:
 technology.internet.cidr:
   title: "CIDR Notation"
   description: >
+    An IPv4 address range with its prefix length, such as 192.168.1.0/24. You'll
+    meet it in firewall rules, network plans and access lists.
+
     Classless Inter-Domain Routing notation combining an IPv4 address
     with a prefix length (e.g., 192.168.1.0/24). Used in network
     configuration, firewall rules, and IP access control.
@@ -965,6 +1040,9 @@ technology.internet.cidr:
 technology.internet.urn:
   title: "URN"
   description: >
+    A URN, a name within a namespace such as urn:isbn:0451450523. You'll meet it
+    in metadata records and standards documents.
+
     Uniform Resource Name — a persistent, location-independent identifier
     in the format urn:nid:nss. Used for namespaced identifiers like
     ISBN URNs, OIDs, and UUID URNs.
@@ -1000,6 +1078,9 @@ technology.internet.urn:
 technology.internet.data_uri:
   title: "Data URI"
   description: >
+    Content held inline as a data URI, such as data:text/plain;base64,SGVsbG8=.
+    You'll meet it in web pages, emails and exports that embed small files.
+
     Inline data URI scheme embedding content directly in a string.
     Format: data:[mediatype][;base64],data. The data may be empty (`data:,`),
     and `base64` is matched case-insensitively. Used for embedding small
@@ -1041,6 +1122,10 @@ technology.internet.data_uri:
 technology.filesystem.windows_path:
   title: "Windows File Path"
   description: >
+    A Windows file path from a drive letter or network share, such as
+    C:\Windows\System32. You'll meet it in logs, file inventories and crash
+    reports.
+
     An absolute Microsoft Windows filesystem path: a drive letter and colon
     (C:\, D:\) or a UNC share root (\\server\share) followed by
     backslash-separated segments. Distinct from URLs (no scheme) and POSIX
@@ -1078,6 +1163,9 @@ technology.filesystem.windows_path:
 technology.filesystem.filename:
   title: "Filename"
   description: >
+    A file name with its extension and no folder, such as report_final.xlsx.
+    You'll meet it in upload logs, attachments and document lists.
+
     A bare file name — a stem and a file extension, with no directory
     separators (report_final.xlsx, IMG_0042.png, archive.tar.gz). The named
     file entity, distinct from a path (windows_path carries separators), a
@@ -1119,6 +1207,9 @@ technology.filesystem.filename:
 technology.internet.message_id:
   title: "Email Message-ID"
   description: >
+    An email Message-ID, such as <abc123@mail.example.com>, that labels one
+    email. You'll meet it in mail archives and email logs.
+
     RFC 2822 Message-ID header — a globally-unique identifier for an email
     message: an angle-bracketed left@right token (<unique@domain>).
   designation: universal
@@ -1154,6 +1245,9 @@ technology.internet.message_id:
 technology.code.qualified_name:
   title: "Qualified Name"
   description: >
+    A dotted name of three or more parts, such as com.google.common.base, naming
+    a code package, class or setting. You'll meet it in code analysis and logs.
+
     A dotted, reverse-DNS-style fully-qualified identifier: three or more
     dot-separated identifier segments naming a namespaced code symbol
     (Java/.NET package or class, config key, module path).
