@@ -169,6 +169,8 @@ Key fields: `broad_type` (target DuckDB type), `transform` (DuckDB SQL expressio
 
 **A description opens for a reader.** The first paragraph of every `description` is a plain sentence or two saying what the type is and where you would meet it, with an example value, in at most 160 characters. It is the description's first line once YAML folds it, and it is what the type's page on meridian.online shows first and uses as its search description, so a rewrite here reaches the site on its next taxonomy refresh with no change there. The opening claims nothing the type's rule does not check: it never calls a value valid, registered or real. The technical detail (format, standard, check digit, how it is told apart) follows in later paragraphs. `crates/finetype-core/tests/description_openings.rs` holds every opening to the length, a closing full stop and the banned words.
 
+**No priority field; three leaves generate on request.** A definition carries no rank: every leaf is released, so a rank would distinguish nothing. Three leaves carry `generate: on_request` instead (`container.object.s_expression`, `identity.person.password`, `representation.text.plain_text`). `finetype generate` leaves them out unless passed `--all`, which `scripts/prepare_multibranch_data.py` passes so the training set covers every label. Plain text and password are catch-all leaves whose synthetic values have no shape; the S-expression leaf is recovered at profile time by a rule, and the model does not predict it. Each leaf's `notes` gives its reason. `on_request` is the only value the field takes, and a taxonomy carrying any other fails to load.
+
 ### The four roles of a type's rule
 
 A type's rule used to serve four roles at once, so a change made for one moved the other three. They are now separate:
@@ -341,6 +343,8 @@ Each aggregate has one signature, `(col, header)`, with `header` optional: the A
 The three table macros are registered through the same API, which makes them built-in catalog entries: they are there on a database opened read-only, and `LOAD finetype` writes nothing into the database file. A database file that a build up to 0.6.68 was loaded into read-write still holds the copies that build stored, and DuckDB finds a stored macro before the built-in one of the same name; [DEVELOPMENT.md](DEVELOPMENT.md#duckdb-extension-build) says what to do about them. `scripts/check_extension_readonly.sh` (`make check-extension-readonly`, and a CI step) checks both halves.
 
 Uses multi-branch model downloaded at runtime via hf_hub (cached after first download). `FINETYPE_MODEL_DIR` env var overrides with local path. The two aggregates share one state per group, a seeded reservoir of up to 100 values, so `finetype_detail` explains the verdict `finetype_profile` gives over the same rows.
+
+**Checks around the surface.** Two checks sit outside the catalog gate. `.github/scripts/check-ci-model-drift.sh` runs on every pull request and fails when any of the five places that name the default model disagrees with `models/default` ([RELEASE.md](RELEASE.md) lists them). `scripts/check_readme_version_table.py` re-measures the README's per-DuckDB-version table against the community registry every Monday (`.github/workflows/weekly-readme-version-table.yml`) and files an issue when a cell is stale, a DuckDB release has no row, or a row could not be measured. It is a signal, never a gate: no pull request or push triggers it, and it never edits the README, because a cell is a dated measurement that a person commits.
 
 ## AI agents
 

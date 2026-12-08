@@ -3,8 +3,8 @@
 
 WHY THIS EXISTS
     A gate earns its exit code from a self-test: a harness that mutates the gate,
-    or the tree the gate reads, and requires the gate to redden. Fourteen of them
-    ship here. Every one ran on every pull request, whether or not the diff went
+    or the tree the gate reads, and requires the gate to redden. Every one that
+    ships here ran on every pull request, whether or not the diff went
     anywhere near the gate it covers -- so the cheapest change in the repository
     paid for the most expensive proof, and the rule "a changed gate re-proves
     itself" was held by a reviewer remembering it rather than by anything that
