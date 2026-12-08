@@ -111,6 +111,10 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(g.outcome(row, "both"), "tie")
         self.assertEqual(g.outcome(row, "neither"), "neither")
         self.assertEqual(g.outcome(row, "split"), "split")
+        # The author's sheet names the model, never the blind slot.
+        self.assertEqual(g.unblind(swapped, "1"), "shipped")
+        self.assertEqual(g.unblind(row, "1"), "candidate")
+        self.assertEqual(g.unblind(row, "both"), "both")
 
 
 class Estimator(unittest.TestCase):
@@ -238,6 +242,9 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("ADVISORY", (out / "report.md").read_text())
         spot = (out / "spot_check.tsv").read_text().splitlines()
         self.assertTrue(spot[0].endswith("author_verdict"))
+        votes = {row.split("\t")[7] for row in spot[1:]}
+        self.assertTrue(all(v.split(":")[1] in ("candidate", "shipped", "both", "neither")
+                            for vs in votes for v in vs.split(";")))
         self.assertGreater(len(spot), 1)
         # The prompt never says which model gave which label.
         sample = [json.loads(l) for l in open(out / "sample.jsonl")]

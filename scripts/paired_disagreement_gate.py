@@ -470,6 +470,12 @@ def outcome(row: dict, choice: str) -> str:
     return {"both": "tie", "neither": "neither"}.get(choice, "split")
 
 
+def unblind(row: dict, choice: str) -> str:
+    """A judge's slot answer as the model it sided with, for the author's sheet."""
+    o = outcome(row, choice)
+    return {"baseline": "shipped", "tie": "both"}.get(o, o)
+
+
 def win_rate(rows: list[dict]) -> float | None:
     """Weighted candidate wins / (candidate wins + baseline wins)."""
     c = sum(r["weight"] for r in rows if r["outcome"] == "candidate")
@@ -591,7 +597,7 @@ def cmd_report(args) -> int:
         for r in sp:
             w.writerow([r["id"], r["file_path"], r["column_name"], " | ".join(r["values"]),
                         r["baseline_label"], r["candidate_label"], r["outcome"],
-                        ";".join(f"{j}:{c}" for j, c in sorted(r["votes"].items())), ""])
+                        ";".join(f"{j}:{unblind(r, c)}" for j, c in sorted(r["votes"].items())), ""])
 
     L = [f"# Paired-disagreement gate: {args.label}", "",
          f"**{ADVISORY}**", "",
