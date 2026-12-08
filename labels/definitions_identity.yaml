@@ -743,8 +743,8 @@ identity.person.gender_code:
 identity.person.blood_type:
   title: "Blood Type"
   description: >
-    A blood group with its Rh sign, such as O+, A- or AB. You'll meet it in
-    patient, donor and medical records.
+    An ABO blood group, often with its Rh sign, such as O+, A- or AB. You'll
+    meet it in patient, donor and medical records.
 
     ABO blood group system (A, B, AB, O) with optional Rh factor (±).
     Format: "A+", "B-", "AB", "O+", etc. The negative sign may be the ASCII
@@ -929,7 +929,7 @@ identity.commerce.ean:
 identity.commerce.isbn:
   title: "ISBN"
   description: >
-    An ISBN, the 10- or 13-digit number that identifies a book, such as
+    An ISBN, the 10- or 13-character number that identifies a book, such as
     978-0-13-110362-7. You'll meet it in library, publishing and bookshop data.
 
     International Standard Book Number. ISBN-10 (10 digits with check digit)
@@ -1148,7 +1148,7 @@ identity.medical.npi:
 identity.medical.dea_number:
   title: "DEA Number"
   description: >
-    A US DEA registration number, two letters and seven digits, held by those
+    A US DEA number: a letter, a letter or 9, then seven digits, held by those
     who prescribe or handle controlled drugs. You'll meet it in prescription
     data.
 
@@ -1500,8 +1500,8 @@ identity.government.ssn:
 identity.government.ein:
   title: "US Employer Identification Number"
   description: >
-    A US Employer Identification Number, nine digits written 12-3456789, that
-    the IRS gives a business. You'll meet it in tax filings and company data.
+    A US Employer Identification Number, nine digits often written 12-3456789,
+    that the IRS gives a business. You'll meet it in tax filings and company data.
 
     9-digit number assigned by the IRS to business entities for tax
     identification. Format: XX-XXXXXXX (2 digits, hyphen, 7 digits). IRS
@@ -1673,9 +1673,8 @@ identity.academic.orcid:
 identity.industry.naics:
   title: "NAICS Industry Code"
   description: >
-    A NAICS code, two to six digits such as 541511, that classifies a business's
-    industry. You'll meet it in company registries, filings and economic
-    statistics.
+    A NAICS code, such as 541511, that classifies a business's industry.
+    You'll meet it in company registries, filings and economic statistics.
 
     North American Industry Classification System code (2-digit sector
     through 6-digit national industry, sectors 11-92). Used in company
