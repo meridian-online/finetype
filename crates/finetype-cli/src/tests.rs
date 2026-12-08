@@ -304,3 +304,34 @@ fn repo_labels_match_the_built_in_taxonomy() {
     let built_in = finetype_core::Taxonomy::from_yamls(embedded::TAXONOMY_YAMLS).unwrap();
     assert!(taxonomy_differences(&on_disk, &built_in).is_empty());
 }
+
+// Needs the duckdb CLI: #[ignore]d in the default suite, run by name in CI's
+// smoke job, which installs duckdb, so it fails there rather than skips.
+#[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_header_with_single_quote() {
+    // duckdb writes the sniffed column names into its `read_csv(...)` call
+    // without doubling quotes. An apostrophe in a header, or a name built to
+    // look like the struct's own `': '` separator, must still read.
+    let f = write_tmp_csv("\"it's\",b,\"c': 'X\"\n1,2,3\n4,5,6\n");
+    let (headers, columns, row_count) = profile_io::read_csv_input(f.path(), None).unwrap();
+    assert_eq!(headers, vec!["it's", "b", "c': 'X"]);
+    assert_eq!(row_count, 2);
+    assert_eq!(columns[0], vec!["1", "4"]);
+    assert_eq!(columns[2], vec!["3", "6"]);
+}
+
+// Needs the duckdb CLI: #[ignore]d in the default suite, run by name in CI's
+// smoke job, which installs duckdb, so it fails there rather than skips.
+#[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_path_with_single_quote() {
+    // duckdb also writes the file path into that call unescaped.
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("o'brien.csv");
+    std::fs::write(&path, "a,b\n1,2\n3,4\n").unwrap();
+    let (headers, columns, row_count) = profile_io::read_csv_input(&path, None).unwrap();
+    assert_eq!(headers, vec!["a", "b"]);
+    assert_eq!(row_count, 2);
+    assert_eq!(columns[1], vec!["2", "4"]);
+}
