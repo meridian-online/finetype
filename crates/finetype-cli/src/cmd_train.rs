@@ -30,9 +30,6 @@ pub(crate) fn cmd_train_multi_branch(
         MultiBranchTrainConfig,
     };
     use finetype_train::tui::{LogRenderer, TrainingRenderer};
-    use rand::rngs::StdRng;
-    use rand::seq::SliceRandom;
-    use rand::SeedableRng;
 
     let head_type = match head.as_str() {
         "flat" => HeadType::Flat,
@@ -141,12 +138,14 @@ pub(crate) fn cmd_train_multi_branch(
         remapped_groups.len(),
     );
 
-    // Split into train/val
-    let mut indices: Vec<usize> = (0..valid_records.len()).collect();
-    let mut rng = StdRng::seed_from_u64(seed);
-    indices.shuffle(&mut rng);
-    let val_size = (valid_records.len() as f32 * val_split) as usize;
-    let (val_indices, train_indices) = indices.split_at(val_size);
+    // Split into train/val by table group, so no table has columns on both sides
+    let (val_indices, train_indices) = finetype_train::multi_branch::split_by_table_group(
+        valid_records.len(),
+        &remapped_groups,
+        val_split,
+        seed,
+    );
+    let (val_indices, train_indices) = (val_indices.as_slice(), train_indices.as_slice());
 
     let train_records: Vec<_> = train_indices
         .iter()

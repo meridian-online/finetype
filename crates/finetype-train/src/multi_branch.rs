@@ -826,6 +826,58 @@ pub struct TableGroup {
     pub sibling_headers: Vec<String>,
 }
 
+/// Split record indices into `(val, train)` with each table group wholly on one
+/// side.
+///
+/// Columns from one table share their header context and often their values'
+/// source, so a record-level split puts near-copies of training columns in the
+/// validation set and validation accuracy overstates what the model has learnt.
+/// Groups are shuffled with `seed` and moved to validation until it holds at
+/// least `val_fraction` of the records; a record in no group is a unit of its
+/// own. Both returned lists are sorted.
+pub fn split_by_table_group(
+    n_records: usize,
+    groups: &[TableGroup],
+    val_fraction: f32,
+    seed: u64,
+) -> (Vec<usize>, Vec<usize>) {
+    use rand::rngs::StdRng;
+    use rand::seq::SliceRandom;
+    use rand::SeedableRng;
+
+    let mut grouped = vec![false; n_records];
+    let mut units: Vec<Vec<usize>> = Vec::with_capacity(groups.len());
+    for group in groups {
+        let members: Vec<usize> = group
+            .record_indices
+            .iter()
+            .copied()
+            .filter(|&i| i < n_records && !std::mem::replace(&mut grouped[i], true))
+            .collect();
+        if !members.is_empty() {
+            units.push(members);
+        }
+    }
+    units.extend((0..n_records).filter(|&i| !grouped[i]).map(|i| vec![i]));
+
+    let mut rng = StdRng::seed_from_u64(seed);
+    units.shuffle(&mut rng);
+
+    let target = (n_records as f32 * val_fraction) as usize;
+    let mut val = Vec::new();
+    let mut train = Vec::new();
+    for unit in units {
+        if val.len() < target {
+            val.extend(unit);
+        } else {
+            train.extend(unit);
+        }
+    }
+    val.sort_unstable();
+    train.sort_unstable();
+    (val, train)
+}
+
 /// Write training records to an FTMB v2 binary file.
 pub fn write_training_data(
     path: &Path,
@@ -3126,6 +3178,50 @@ pub fn train_multi_branch(
 
 #[cfg(test)]
 mod tests {
+
+    fn group(indices: &[usize]) -> TableGroup {
+        TableGroup {
+            sibling_headers: indices.iter().map(|i| format!("h{i}")).collect(),
+            record_indices: indices.to_vec(),
+        }
+    }
+
+    #[test]
+    fn split_keeps_every_table_on_one_side() {
+        // 40 tables of 5 columns: a record-level split at 15% puts columns of
+        // the same table on both sides for almost any seed.
+        let groups: Vec<TableGroup> = (0..40)
+            .map(|t| group(&(t * 5..t * 5 + 5).collect::<Vec<_>>()))
+            .collect();
+        for seed in 0..20 {
+            let (val, train) = split_by_table_group(200, &groups, 0.15, seed);
+            let in_val: std::collections::HashSet<usize> = val.iter().copied().collect();
+            for g in &groups {
+                let n_val = g
+                    .record_indices
+                    .iter()
+                    .filter(|i| in_val.contains(i))
+                    .count();
+                assert!(
+                    n_val == 0 || n_val == g.record_indices.len(),
+                    "seed {seed}: a table has {n_val} of {} columns in validation",
+                    g.record_indices.len()
+                );
+            }
+            assert_eq!(val.len() + train.len(), 200);
+            assert!((30..=35).contains(&val.len()), "val size {}", val.len());
+        }
+    }
+
+    #[test]
+    fn split_covers_ungrouped_records_once() {
+        let groups = vec![group(&[0, 1, 2]), group(&[2, 3])];
+        let (val, train) = split_by_table_group(10, &groups, 0.3, 7);
+        let mut all: Vec<usize> = val.iter().chain(train.iter()).copied().collect();
+        all.sort_unstable();
+        assert_eq!(all, (0..10).collect::<Vec<_>>());
+    }
+
     use super::*;
     use candle_core::{DType, Device};
     use candle_nn::{Optimizer, VarMap};

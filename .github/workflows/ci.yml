@@ -888,6 +888,26 @@ jobs:
           wasm="$RUNNER_TEMP/pkg/finetype_checksum_wasm_bg.wasm"
           echo "wasm: $(wc -c < "$wasm") bytes, $(gzip -c "$wasm" | wc -c) gzipped" | tee -a "$GITHUB_STEP_SUMMARY"
 
+  training-corpus-wiring:
+    # scripts/prepare_multibranch_data.py holds distilled columns twice: per type,
+    # where the cap, decontamination, eval-leakage filter and augmentation run,
+    # and in source order, which the table-grouped build writes. Each of those
+    # steps once changed only the per-type copy, and every retrain that ran
+    # through it trained on capped, contaminated, eval-leaked and unaugmented
+    # columns without a failing run to say so. The test runs main() with the
+    # finetype binary stubbed out and checks what reaches the build.
+    # Stdlib only and under a second, so it runs on every diff.
+    name: Training corpus build writes the columns its filters chose
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Cap, decontamination, eval-leakage filter and augmentation reach the build
+        run: python3 scripts/test_prepare_corpus_wiring.py
+
   python-types:
     # Every accuracy number this repository quotes is produced or adjudicated by
     # Python, and until now CI type-checked none of it. The class of fault that
