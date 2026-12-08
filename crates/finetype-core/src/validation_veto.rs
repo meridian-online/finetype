@@ -646,6 +646,14 @@ identity.person.gender_code:
                 "datetime.date.iso",
                 &["2022-01-06 18:00:00+03", "2022-01-07 09:00:00-05"][..],
             ),
+            // Only clf's format_string_alt reads the bracketed form.
+            (
+                "datetime.date.iso",
+                &[
+                    "[15/Jan/2024:14:30:00 +0000]",
+                    "[16/Jan/2024:09:05:12 -0500]",
+                ][..],
+            ),
             (
                 "datetime.date.iso",
                 &["2024-01-15 14:30:00.5-05", "2024-01-15 14:31:00.25+01"][..],
