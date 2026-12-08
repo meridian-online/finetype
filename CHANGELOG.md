@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **`data/cldr/cldr_datetime_formats.tsv` says how each date-pattern locale joins a date and a time.** CLDR writes a timestamp as a date pattern and a time pattern joined by a third pattern, where `{1}` is the date and `{0}` the time: en uses `{1}, {0}`, fr's short form `{1} {0}`, and 15 rows put the time first (`{0} {1}`). The table carries all 706 locales in `cldr_date_patterns.tsv` at each of the four lengths, 2,824 rows with 14 distinct patterns, from CLDR 46's `cldr-dates-full`. With it, which locales write a given timestamp shape can be worked out from the CLDR tables alone. `scripts/extract_cldr_datetime_formats.py` writes it, standard library only and byte-identical on a rerun.
+- **`data/cldr/cldr_calendars.tsv` says which calendar each date-pattern locale counts years in by default.** A pattern says where the year goes, not which calendar counts it: `th` and `shn-TH` write 2024 as 2567, because Thailand's default calendar is `buddhist`. The table carries all 706 locales in `cldr_date_patterns.tsv` with their region and that region's first preferred calendar from CLDR 46's `cldr-core` `calendarPreferenceData`; a locale that names no region takes the one `likelySubtags` gives it, and an unlisted region takes the world default. 13 locales default to a calendar other than `gregorian` (2 `buddhist`, 11 `persian`). `scripts/extract_cldr_calendars.py` writes it, standard library only and byte-identical on a rerun.
 
 ### Fixed
 
