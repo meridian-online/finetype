@@ -30,6 +30,9 @@
 finance.banking.swift_bic:
   title: "SWIFT/BIC"
   description: >
+    The SWIFT or BIC code that names a bank in international transfers, such as
+    DEUTDEFF. You'll meet it on payment instructions and supplier bank details.
+
     Society for Worldwide Interbank Financial Telecommunication code (also called
     Bank Identifier Code). 8 or 11 character code identifying financial institutions.
     Format: 4-letter bank code + 2-letter country code (ISO 3166) + 2-character
@@ -68,6 +71,10 @@ finance.banking.swift_bic:
 finance.banking.iban:
   title: "IBAN"
   description: >
+    An International Bank Account Number, such as GB29NWBK60161331926819, naming
+    an account for cross-border payments. You'll meet it in payment and payroll
+    files.
+
     International Bank Account Number (ISO 13616). Up to 34 alphanumeric
     characters: 2-letter country code (ISO 3166-1 alpha-2) + 2 check digits
     + up to 30 alphanumeric BBAN (Basic Bank Account Number) characters.
@@ -122,6 +129,10 @@ finance.banking.iban:
 finance.currency.amount:
   title: "Currency Amount (US Format)"
   description: >
+    A money amount written the US way, with commas for thousands and a point for
+    decimals, such as $1,234.56. You'll meet it in invoices, sales and price
+    lists.
+
     Currency amount with US/international formatting: optional currency symbol
     prefix ($, £, ¥, etc.), optional negative sign or parentheses for negative,
     comma thousands separator, period decimal separator.
@@ -181,6 +192,10 @@ finance.currency.amount:
 finance.currency.amount_comma:
   title: "Currency Amount (EU Format)"
   description: >
+    A money amount written the European way, with points for thousands and a
+    comma for decimals, such as €1.234,56. You'll meet it in European invoices
+    and exports.
+
     Currency amount with European formatting: optional currency symbol
     (prefix or suffix), period thousands separator, comma decimal separator.
     Examples: €1.234,56, 1.234,56 €, -€999,99, €0,50
@@ -223,6 +238,9 @@ finance.currency.amount_comma:
 finance.currency.currency_code:
   title: "Currency Code (ISO 4217)"
   description: >
+    A three-letter ISO 4217 currency code, such as USD, EUR or GBP. You'll meet
+    it beside amounts in trading, payments and accounting data.
+
     Three-letter currency code as defined by ISO 4217. Examples: USD, EUR, GBP, JPY.
     Used in financial data, trading systems, and international commerce.
   designation: universal
@@ -351,6 +369,9 @@ finance.currency.currency_code:
 finance.currency.currency_symbol:
   title: "Currency Symbol"
   description: >
+    A currency symbol on its own, such as $, € or £. You'll meet it in a column
+    that says which currency the amounts beside it are in.
+
     Unicode currency symbol character. Examples: $, €, £, ¥, ₹, ₩, ₿.
     Single character (or short sequence) representing a currency.
   designation: universal
@@ -392,6 +413,10 @@ finance.currency.currency_symbol:
 finance.payment.credit_card_number:
   title: "Credit Card Number"
   description: >
+    A payment card number of 13 to 19 digits, such as 4532015112830366. You'll
+    meet it in payment and transaction data, where it should be masked or
+    encrypted.
+
     Credit card or debit card primary account number (PAN).
     Typically 13-19 digits. Last digit is check digit (Luhn algorithm).
     HIGHLY SENSITIVE — encrypt immediately in production.
@@ -436,6 +461,9 @@ finance.payment.credit_card_number:
 finance.securities.cusip:
   title: "CUSIP"
   description: >
+    A CUSIP, the nine-character code for a US or Canadian security, such as
+    037833100. You'll meet it in holdings, trade and fund reports.
+
     Committee on Uniform Security Identification Procedures (American Bankers
     Association, 1964) identifier. 9-character alphanumeric code for US and
     Canadian securities. Format: 6-character issuer code + 2-character issue
@@ -480,6 +508,10 @@ finance.securities.cusip:
 finance.securities.isin:
   title: "ISIN"
   description: >
+    An ISIN, the twelve-character code that identifies a security worldwide,
+    such as US0378331005. You'll meet it in portfolio, trade and regulatory
+    reports.
+
     International Securities Identification Number. 12-character alphanumeric code
     that uniquely identifies a specific securities issue. Format: 2-letter country
     code (ISO 3166-1) + 9-character alphanumeric NSIN + 1 check digit (Luhn on
@@ -518,6 +550,10 @@ finance.securities.isin:
 finance.securities.sedol:
   title: "SEDOL"
   description: >
+    A SEDOL, the seven-character code for a security listed in the UK or
+    Ireland, such as B0WNLY7. You'll meet it in UK fund, holdings and trade
+    data.
+
     Stock Exchange Daily Official List code. 7-character identifier for
     UK and Irish securities. Format: 6 alphanumeric characters + 1 check digit
     (weighted sum with weights 1,3,1,7,3,9 mod 10).
@@ -551,6 +587,9 @@ finance.securities.sedol:
 finance.securities.figi:
   title: "FIGI"
   description: >
+    A FIGI, the twelve-character open identifier for a financial instrument,
+    such as BBG000BLNQ16. You'll meet it in market data and trading systems.
+
     Financial Instrument Global Identifier. 12-character alphanumeric code
     assigned by Bloomberg and the Object Management Group. Format: 2 consonants
     (no vowels) + 'G' + 8 alphanumeric characters (no vowels) + 1 check digit.
@@ -590,6 +629,9 @@ finance.securities.figi:
 finance.securities.lei:
   title: "LEI"
   description: >
+    A Legal Entity Identifier, the 20-character code naming a party to financial
+    transactions. You'll meet it in regulatory filings and counterparty data.
+
     Legal Entity Identifier. 20-character alphanumeric code that uniquely identifies
     legal entities participating in financial transactions. Format (ISO 17442):
     4-character alphanumeric LOU (Local Operating Unit) prefix + 14-character entity
@@ -631,6 +673,10 @@ finance.securities.lei:
 finance.securities.ticker:
   title: "Stock Ticker"
   description: >
+    A stock ticker, the short code a listed company trades under, such as AAPL
+    or MSFT. You'll meet it in market data, portfolios and company reference
+    lists.
+
     Stock ticker symbol — the short exchange identifier for a listed security
     (AAPL, MSFT, BRK-B). 1-7 uppercase letters, optionally with a class-share
     suffix (BRK-B, BF.B), or 1-6 digits for the numeric tickers of the Hong Kong,
@@ -684,6 +730,10 @@ finance.securities.ticker:
 finance.banking.aba_routing:
   title: "ABA Routing Number"
   description: >
+    A US ABA routing number, the nine digits that identify a bank in American
+    transfers, such as 021000021. You'll meet it in direct-deposit and payment
+    files.
+
     US ABA (American Bankers Association) routing transit number. 9-digit
     identifier for financial institutions in the US Federal Reserve system.
     First two digits are a valid Federal Reserve prefix (01-12, 21-32, 61-72, 80).
@@ -724,6 +774,9 @@ finance.banking.aba_routing:
 finance.banking.bsb:
   title: "BSB Number"
   description: >
+    An Australian BSB number, six digits written ###-###, that identifies a bank
+    branch. You'll meet it beside account numbers in Australian payment data.
+
     Australian Bank-State-Branch number. 6-digit identifier formatted as
     ###-### that identifies a bank branch in the Australian financial system.
     First two digits identify the bank, third digit identifies the state,
@@ -769,6 +822,9 @@ finance.banking.bsb:
 finance.crypto.bitcoin_address:
   title: "Bitcoin Address"
   description: >
+    A Bitcoin address, the string a payment is sent to, starting with 1, 3 or
+    bc1. You'll meet it in exchange exports, wallets and blockchain data.
+
     Bitcoin wallet address. P2PKH format starts with 1, P2SH with 3, P2WPKH with bc1.
     26-35 characters. Base58Check encoding.
   designation: universal
@@ -800,6 +856,9 @@ finance.crypto.bitcoin_address:
 finance.crypto.ethereum_address:
   title: "Ethereum Address"
   description: >
+    An Ethereum address: 0x and 40 hexadecimal digits, naming a wallet or
+    contract. You'll meet it in exchange exports and blockchain data.
+
     Ethereum wallet or contract address. 42 characters: 0x + 40 hex digits.
     May be EIP-55 checksummed (mixed case) or not.
   designation: universal
@@ -844,6 +903,10 @@ finance.crypto.ethereum_address:
 finance.currency.amount_accounting:
   title: "Currency Amount (US Accounting)"
   description: >
+    A money amount in accounting style, with negatives in brackets, such as
+    ($1,234.56). You'll meet it in ledgers, financial statements and ERP
+    exports.
+
     US accounting format where negative values are enclosed in parentheses
     rather than using a minus sign. Standard in 10-K filings, ledgers,
     SAP, Smartsheet, and Dataiku exports. Comma thousands, period decimal.
@@ -881,6 +944,10 @@ finance.currency.amount_accounting:
 finance.currency.amount_comma_suffix:
   title: "Currency Amount (EU Suffix)"
   description: >
+    A money amount with the symbol after it, points for thousands and a comma
+    for decimals, such as 1.234,56 €. You'll meet it in German, French and
+    Spanish data.
+
     European format with currency symbol as suffix. Period for thousands,
     comma for decimal, symbol after amount with optional space.
     CLDR default for Germany, France, Spain, Italy, Netherlands.
@@ -918,6 +985,9 @@ finance.currency.amount_comma_suffix:
 finance.currency.amount_space:
   title: "Currency Amount (Space-Separated Thousands)"
   description: >
+    A money amount grouped in thousands by spaces, with a comma for decimals,
+    such as 1 234,56 €. You'll meet it in French, Polish and Czech data.
+
     European variant using thin space or regular space for thousands
     grouping, comma for decimal, symbol as suffix. French, Polish,
     Czech formatting convention. Watch for NBSP (U+00A0).
@@ -954,6 +1024,10 @@ finance.currency.amount_space:
 finance.currency.amount_lakh:
   title: "Currency Amount (Indian Lakh/Crore)"
   description: >
+    A rupee amount grouped the Indian way, in lakhs and crores, such as
+    ₹12,34,567.89. You'll meet it in Indian banking, accounts and government
+    data.
+
     Indian numbering system with irregular grouping: first three digits,
     then groups of two (XX,XX,XXX pattern). Lakh = 1,00,000 (100k),
     Crore = 1,00,00,000 (10M). Serves 1.4 billion people. Rupee symbol
@@ -998,6 +1072,9 @@ finance.currency.amount_lakh:
 finance.currency.amount_apostrophe:
   title: "Currency Amount (Swiss Apostrophe)"
   description: >
+    A money amount with apostrophes between the thousands, such as CHF 1'234.56.
+    You'll meet it in Swiss and Liechtenstein financial data.
+
     Swiss/Liechtenstein format using apostrophe for thousands separator
     and period for decimal. Supports both straight apostrophe (U+0027)
     and right single quotation mark (U+2019).
@@ -1035,6 +1112,9 @@ finance.currency.amount_apostrophe:
 finance.currency.amount_nodecimal:
   title: "Currency Amount (Zero-Decimal Currency)"
   description: >
+    A money amount with no decimal places, in a currency such as the yen or won,
+    such as ¥1,234. You'll meet it in Japanese, Korean and other prices.
+
     Currency amounts for zero-decimal currencies (JPY, KRW, VND, CLP,
     ISK, HUF, and ~15 others). No fractional part. Comma thousands
     grouping with symbol prefix or suffix. broad_type is BIGINT, since yen and
@@ -1072,6 +1152,9 @@ finance.currency.amount_nodecimal:
 finance.currency.amount_code_prefix:
   title: "Currency Amount (ISO Code Prefix)"
   description: >
+    A money amount led by its three-letter currency code, such as USD 1,234.56.
+    You'll meet it in banking, foreign-exchange and payment messages.
+
     ISO 4217 three-letter currency code as prefix, followed by amount.
     Standard in SWIFT messages, banking/FX systems, and international
     financial data. Separator conventions vary by currency.
@@ -1107,6 +1190,9 @@ finance.currency.amount_code_prefix:
 finance.currency.amount_crypto:
   title: "Currency Amount (Cryptocurrency)"
   description: >
+    A cryptocurrency amount followed by its ticker, such as 0.00123456 BTC.
+    You'll meet it in exchange exports and portfolio trackers.
+
     Cryptocurrency amount with ticker symbol suffix. Supports high-precision
     decimals (up to 8+ decimal places). Common in exchange exports and
     portfolio tracking data.
@@ -1143,6 +1229,10 @@ finance.currency.amount_crypto:
 finance.currency.amount_multisym:
   title: "Currency Amount (Multi-Character Symbol)"
   description: >
+    A money amount whose currency symbol has several characters, such as R$
+    1.234,56 or 1 234,56 zł. You'll meet it in Brazilian, Nordic and Central
+    European data.
+
     Currency amounts with multi-character symbols: R$ (Brazilian Real),
     HK$ (Hong Kong Dollar), kr and kr. (Nordic Krone), Kč (Czech Koruna),
     zł (Polish Zloty). The symbol comes before the amount, or after it for
@@ -1187,6 +1277,9 @@ finance.currency.amount_multisym:
 finance.currency.amount_neg_trailing:
   title: "Currency Amount (Trailing Negative)"
   description: >
+    A money amount with its minus sign or CR/DR after the number, such as
+    1,234.56-. You'll meet it in bank statements, SAP and mainframe exports.
+
     Currency amount with trailing minus sign or CR/DR suffix for negative
     values. Standard in SAP, COBOL/mainframe exports, and bank statement
     formats. The negative indicator follows the amount.
@@ -1230,6 +1323,9 @@ finance.currency.amount_neg_trailing:
 finance.rate.basis_points:
   title: "Basis Points"
   description: >
+    A rate in basis points, where one point is a hundredth of a percent, such as
+    125 bps. You'll meet it in bond, lending and central-bank data.
+
     Financial rate expressed in basis points (bps or bp). One basis
     point = 0.01% = 0.0001 in decimal. Standard in fixed-income markets,
     central bank data, and debt analysis. Common in Bloomberg, Reuters,
@@ -1267,6 +1363,9 @@ finance.rate.basis_points:
 finance.rate.yield:
   title: "Financial Yield / Return"
   description: >
+    A return or yield with an explicit plus or minus sign and a percent, such as
+    +2.5%. You'll meet it in fund performance and market reports.
+
     Financial return or yield notation with explicit sign and percentage.
     Common in Bloomberg, Yahoo Finance, investment return reports.
     Distinct from percentage by requiring explicit +/- sign prefix.

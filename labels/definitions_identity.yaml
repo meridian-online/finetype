@@ -30,6 +30,9 @@
 identity.person.full_name:
   title: "Full Name"
   description: >
+    A person's full name, such as John Smith or María García. You'll meet it in
+    customer, staff and contact lists.
+
     Complete person name (first and last names, possibly including middle names).
     Locale-specific due to name order and formatting conventions (e.g.,
     Western "FirstName LastName" vs East Asian "LastName FirstName").
@@ -71,6 +74,9 @@ identity.person.full_name:
 identity.person.first_name:
   title: "First Name"
   description: >
+    A person's given name, such as John or María. You'll meet it in customer,
+    staff and contact data that splits names into parts.
+
     Given name (first name). Locale-specific due to cultural naming conventions.
   designation: locale_specific
   locales: [EN, EN_AU, EN_GB, EN_CA, EN_US, DE, FR, ES, IT, NL, PL, RU, JA, ZH, KO, AR]
@@ -104,6 +110,9 @@ identity.person.first_name:
 identity.person.last_name:
   title: "Last Name"
   description: >
+    A person's family name, such as Smith or Dubois. You'll meet it in customer,
+    staff and contact data that splits names into parts.
+
     Family name (surname). Locale-specific due to surname conventions which vary
     by culture (e.g., patronymic names in Scandinavian and Russian cultures).
   designation: locale_specific
@@ -138,6 +147,9 @@ identity.person.last_name:
 identity.person.email:
   title: "Email Address"
   description: >
+    An email address, such as john.smith@example.com. You'll meet it in
+    customer, user and contact data.
+
     Standard email address (RFC 5322 simplified). Format: local@domain.
     Universal format but may include internationalized domain names (IDN).
   designation: universal
@@ -174,6 +186,9 @@ identity.person.email:
 identity.person.phone_number:
   title: "Phone Number"
   description: >
+    A telephone number in any of the usual layouts, such as +1 (555) 123-4567.
+    You'll meet it in customer, staff and contact data.
+
     Telephone number in various formats. Locale-specific due to digit grouping,
     area code positions, and formatting conventions (e.g., US +1 (xxx) xxx-xxxx
     vs EU +xx-xxx-xxx-xxxx). May include country code, area code, and extension.
@@ -458,6 +473,10 @@ identity.person.phone_number:
 identity.person.email_display:
   title: "Email with Display Name"
   description: >
+    An email address with a name in front, such as "John Doe"
+    <john@example.com>. You'll meet it in email headers and exported contact
+    lists.
+
     Email address with a display name (RFC 5322 mailbox format).
     Format: "Display Name" <local@domain> or Display Name <local@domain>.
     Commonly used in email headers and contact lists.
@@ -495,6 +514,10 @@ identity.person.email_display:
 identity.person.phone_e164:
   title: "Phone Number (E.164)"
   description: >
+    A phone number in E.164 form: a plus sign, the country code and digits with
+    no spaces, such as +14155552671. You'll meet it in messaging and telecoms
+    systems.
+
     International phone number in strict E.164 format: plus sign followed
     by country code and subscriber number, digits only, no formatting.
     Maximum 15 digits total.
@@ -534,6 +557,9 @@ identity.person.phone_e164:
 identity.person.username:
   title: "Username"
   description: >
+    A username or handle for an online account, such as john.smith or user_123.
+    You'll meet it in user tables, logs and social media data.
+
     Online username or handle for a user account. Typically alphanumeric with
     underscores, hyphens, or dots. Case-insensitive storage. Locale-specific
     due to character set restrictions. Following useradd(8), a name may end
@@ -572,6 +598,9 @@ identity.person.username:
 identity.person.password:
   title: "Password"
   description: >
+    A password or other secret credential. You'll meet it in user tables and
+    test data, and it should never be stored as plain text.
+
     Authentication credential. Broad categorization due to high variance in
     format and strength requirements. Should never be stored in plaintext.
     Hash or encrypt passwords immediately.
@@ -608,6 +637,9 @@ identity.person.password:
 identity.person.gender:
   title: "Gender"
   description: >
+    A gender written as a word, such as Male, Female or Other. You'll meet it in
+    customer, patient and survey data.
+
     Administrative gender per HL7 FHIR AdministrativeGender: male, female,
     other, or unknown. Matched case-insensitively (ac-02), so "Male"/"MALE"
     validate. Identities beyond the administrative four (e.g. non-binary) map
@@ -650,6 +682,9 @@ identity.person.gender:
 identity.person.gender_code:
   title: "Gender Code"
   description: >
+    A one-character sex or gender code, such as M, F or X. You'll meet it in
+    passport, patient and administrative records.
+
     Single-character sex/gender code. ICAO Doc 9303 passport sex field uses
     M (male), F (female), X (unspecified); the machine readable zone writes an
     unspecified sex as the filler character < (part 4). ISO/IEC 5218 numeric
@@ -708,6 +743,9 @@ identity.person.gender_code:
 identity.person.blood_type:
   title: "Blood Type"
   description: >
+    An ABO blood group, often with its Rh sign, such as O+, A- or AB. You'll
+    meet it in patient, donor and medical records.
+
     ABO blood group system (A, B, AB, O) with optional Rh factor (±).
     Format: "A+", "B-", "AB", "O+", etc. The negative sign may be the ASCII
     hyphen or the minus sign (U+2212) that Rh nomenclature uses.
@@ -742,6 +780,9 @@ identity.person.blood_type:
 identity.person.height:
   title: "Height"
   description: >
+    A person's height with its unit, such as 180 cm or 5'10". You'll meet it in
+    patient, athlete and survey data.
+
     Person height in cm, inches, or feet.inches format (e.g., 180cm, 5'10", 180).
     Transforms to DOUBLE (centimeters). Decompose extracts value and unit.
   designation: universal
@@ -783,6 +824,9 @@ identity.person.height:
 identity.person.weight:
   title: "Weight"
   description: >
+    A person's weight with its unit, such as 75 kg or 165 lbs. You'll meet it in
+    patient, athlete and fitness data.
+
     Person weight in kg, lbs, or other units (e.g., 75kg, 165lbs).
     Transforms to DOUBLE (kilograms). Decompose extracts value and unit.
   designation: universal
@@ -850,6 +894,9 @@ identity.person.weight:
 identity.commerce.ean:
   title: "EAN"
   description: >
+    An EAN barcode number of 8 or 13 digits that identifies a retail product,
+    such as 5901234123457. You'll meet it in product catalogues and stock lists.
+
     European Article Number (also called Universal Product Code / UPC).
     Standard versions: EAN-8 (8 digits) and EAN-13 (13 digits).
     Last digit is check digit.
@@ -882,6 +929,9 @@ identity.commerce.ean:
 identity.commerce.isbn:
   title: "ISBN"
   description: >
+    An ISBN, the number that identifies a book, such as 978-0-13-110362-7 or
+    0-13-110362-8. You'll meet it in library, publishing and bookshop data.
+
     International Standard Book Number. ISBN-10 (10 digits with check digit)
     or ISBN-13 (13 digits with check digit). Also accepts with hyphens or
     spaces between the parts, one kind of separator per value (ISBN Users'
@@ -923,6 +973,9 @@ identity.commerce.isbn:
 identity.commerce.issn:
   title: "ISSN"
   description: >
+    An ISSN, two groups of four characters such as 0028-0836, that identifies
+    a journal, magazine or newspaper. You'll meet it in library and publishing data.
+
     International Standard Serial Number. 8-digit identifier for periodicals
     (magazines, journals, newspapers). Format: XXXX-XXXX. Last digit is check character.
   designation: universal
@@ -954,6 +1007,9 @@ identity.commerce.issn:
 identity.commerce.upc:
   title: "UPC"
   description: >
+    A UPC, the 12-digit barcode number on North American retail products, such
+    as 042100005264. You'll meet it in product catalogues and sales data.
+
     Universal Product Code — 12-digit barcode identifier for retail products.
     Distinct from EAN-13 (13 digits). Includes a Mod 10 check digit.
   designation: universal
@@ -993,6 +1049,9 @@ identity.commerce.upc:
 identity.commerce.isrc:
   title: "ISRC"
   description: >
+    An ISRC, the twelve-character code for a sound recording or music video,
+    such as USUAN1400011. You'll meet it in music distribution and royalty data.
+
     International Standard Recording Code — 12-character identifier for
     sound recordings and music videos. Format: CC-XXX-YY-NNNNN where
     CC is country code, XXX is registrant, YY is year, NNNNN is designation.
@@ -1037,6 +1096,10 @@ identity.commerce.isrc:
 identity.medical.npi:
   title: "NPI (National Provider Identifier)"
   description: >
+    A US National Provider Identifier, the ten-digit number for a healthcare
+    provider, such as 1003000126. You'll meet it in claims and provider
+    directories.
+
     10-digit numeric identifier for US healthcare providers, issued by CMS.
     Includes a Luhn check digit as the 10th digit. Required for HIPAA
     transactions. Format: exactly 10 digits. NPIs are issued with a first
@@ -1085,6 +1148,10 @@ identity.medical.npi:
 identity.medical.dea_number:
   title: "DEA Number"
   description: >
+    A US DEA number: a letter, a letter or 9, then seven digits, held by those
+    who prescribe or handle controlled drugs. You'll meet it in prescription
+    data.
+
     Drug Enforcement Administration registration number for US
     prescribers. Format: a registrant-type letter, a second character,
     then 7 digits. The first letter indicates registrant type
@@ -1126,6 +1193,9 @@ identity.medical.dea_number:
 identity.medical.ndc:
   title: "NDC (National Drug Code)"
   description: >
+    A US National Drug Code, such as 0002-1433-80, that identifies a drug
+    product and its package. You'll meet it in pharmacy, claims and FDA data.
+
     10-11 digit identifier for drug products in the US, assigned by
     the FDA. Three segments: labeler code, product code, package code.
     Common formats with dashes: 4-4-2, 5-3-2, or 5-4-1 (totaling
@@ -1166,6 +1236,9 @@ identity.medical.ndc:
 identity.medical.icd10:
   title: "ICD-10 Diagnosis Code"
   description: >
+    An ICD-10 diagnosis code, such as E11.9 or J18.9. You'll meet it in patient
+    records, hospital data and insurance claims.
+
     International Classification of Diseases, 10th Revision code used to
     classify diagnoses and procedures. Format: letter + 2 digits + optional
     dot + up to 4 alphanumeric characters.
@@ -1199,6 +1272,9 @@ identity.medical.icd10:
 identity.medical.loinc:
   title: "LOINC Code"
   description: >
+    A LOINC code, such as 2951-2, that names a lab test or clinical measurement.
+    You'll meet it in lab results and clinical data.
+
     Logical Observation Identifiers Names and Codes — universal standard
     for identifying lab observations and clinical measurements.
     Format: 1-5 digits, hyphen, single check digit.
@@ -1231,6 +1307,9 @@ identity.medical.loinc:
 identity.medical.cpt:
   title: "CPT Procedure Code"
   description: >
+    A CPT code, five characters such as 99213, that names a medical procedure or
+    service. You'll meet it in US medical billing and claims.
+
     Current Procedural Terminology code for medical procedures and services.
     Format: 5 digits, or 4 digits followed by a letter suffix (F, T, or U
     for tracking/performance/services).
@@ -1264,6 +1343,10 @@ identity.medical.cpt:
 identity.medical.hcpcs:
   title: "HCPCS Level II Code"
   description: >
+    An HCPCS Level II code, a letter and four digits such as J1234, for
+    supplies, drugs and services. You'll meet it in US medical billing and
+    claims.
+
     Healthcare Common Procedure Coding System Level II code for
     non-physician services, supplies, and equipment. Format: letter
     (A-V) followed by 4 digits.
@@ -1302,6 +1385,10 @@ identity.medical.hcpcs:
 identity.government.vin:
   title: "Vehicle Identification Number"
   description: >
+    A Vehicle Identification Number, the 17 characters that identify a motor
+    vehicle, such as 1HGBH41JXMN109186. You'll meet it in vehicle and insurance
+    records.
+
     17-character alphanumeric code uniquely identifying motor vehicles.
     Uses characters A-H, J-N, P, R-Z, 0-9 (excludes I, O, Q to avoid
     confusion with 1, 0). Encodes manufacturer, vehicle attributes,
@@ -1336,6 +1423,9 @@ identity.government.vin:
 identity.government.eu_vat:
   title: "EU VAT Number"
   description: >
+    An EU VAT number: a two-letter country prefix, then letters and digits, such
+    as DE123456789. You'll meet it on invoices and supplier records.
+
     European Union Value Added Tax identification number. Format: 2-letter
     country code prefix followed by 2-12 alphanumeric characters. Each
     EU member state has its own format rules.
@@ -1370,6 +1460,9 @@ identity.government.eu_vat:
 identity.government.ssn:
   title: "US Social Security Number"
   description: >
+    A US Social Security number, nine digits often written 123-45-6789. You'll
+    meet it in tax, payroll and benefits data, where it should be protected.
+
     9-digit identifier assigned to US citizens and residents for tax
     and social security purposes. Format: AAA-GG-SSSS where area
     number cannot be 000, 666, or 900-999.
@@ -1407,6 +1500,9 @@ identity.government.ssn:
 identity.government.ein:
   title: "US Employer Identification Number"
   description: >
+    A US Employer Identification Number, nine digits often written 12-3456789,
+    that the IRS gives a business. You'll meet it in tax filings and company data.
+
     9-digit number assigned by the IRS to business entities for tax
     identification. Format: XX-XXXXXXX (2 digits, hyphen, 7 digits). IRS
     extracts also write it as 9 bare digits.
@@ -1447,6 +1543,9 @@ identity.government.ein:
 identity.government.pan_india:
   title: "Indian PAN"
   description: >
+    An Indian PAN, the ten-character tax number such as ABCPD1234E. You'll meet
+    it in Indian tax, banking and company records.
+
     Permanent Account Number issued by the Indian Income Tax Department.
     10-character alphanumeric: 5 letters + 4 digits + 1 letter.
     Fourth letter indicates holder type (P=person, C=company, etc.).
@@ -1482,6 +1581,9 @@ identity.government.pan_india:
 identity.government.abn:
   title: "Australian Business Number"
   description: >
+    An Australian Business Number, eleven digits such as 51 824 753 556. You'll
+    meet it on Australian invoices and company records.
+
     11-digit identifier for Australian businesses, issued by the
     Australian Business Register. May appear with or without spaces.
   designation: locale_specific
@@ -1524,6 +1626,9 @@ identity.government.abn:
 identity.academic.orcid:
   title: "ORCID"
   description: >
+    An ORCID iD, sixteen characters in four groups such as 0000-0002-1825-0097,
+    that identifies a researcher. You'll meet it in publication and grant data.
+
     Open Researcher and Contributor ID — persistent digital identifier for
     researchers. Format: four groups of 4 digits separated by hyphens.
     Last character may be X (check digit representing 10).
@@ -1568,6 +1673,9 @@ identity.academic.orcid:
 identity.industry.naics:
   title: "NAICS Industry Code"
   description: >
+    A NAICS code, such as 541511, that classifies a business's industry.
+    You'll meet it in company registries, filings and economic statistics.
+
     North American Industry Classification System code (2-digit sector
     through 6-digit national industry, sectors 11-92). Used in company
     reference data, business registries, and government filings. The
@@ -1634,6 +1742,10 @@ identity.industry.naics:
 identity.occupation.soc:
   title: "US SOC Occupation Code"
   description: >
+    A US Standard Occupational Classification code, such as 15-1252 for software
+    developers. You'll meet it in labour statistics, job postings and payroll
+    data.
+
     US Standard Occupational Classification (2018 SOC) code, written in
     the hyphenated form: a two-digit major group, a hyphen and four digits
     (15-1252 Software Developers). All four levels share the shape: major

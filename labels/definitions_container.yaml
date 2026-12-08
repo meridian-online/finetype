@@ -35,6 +35,9 @@
 container.object.json:
   title: "JSON Object"
   description: >
+    A JSON object: keys and values in curly braces, possibly nested. You'll meet
+    it in API responses, event logs and columns that hold a whole record.
+
     JavaScript Object Notation (JSON) object stored as VARCHAR.
     Represents structured key-value data that may be nested.
 
@@ -81,6 +84,9 @@ container.object.json:
 container.object.json_array:
   title: "JSON Array"
   description: >
+    A JSON array: a list of values, objects or further lists in square brackets.
+    You'll meet it where an API or export packs several items into one cell.
+
     JSON array format: [val1, val2, val3, ...].
     May contain objects, scalars, or nested arrays.
 
@@ -125,6 +131,9 @@ container.object.json_array:
 container.object.xml:
   title: "XML Document"
   description: >
+    An XML document: data marked up in nested tags with attributes. You'll meet
+    it in feeds, configuration files and exports from older enterprise systems.
+
     XML (Extensible Markup Language) document stored as VARCHAR.
     Structured hierarchical data with tags and attributes.
 
@@ -173,6 +182,9 @@ container.object.xml:
 container.object.html:
   title: "HTML Content"
   description: >
+    Text carrying HTML tags such as <p>, <div> or <a href>. You'll meet it in
+    content-management exports, email templates and scraped web pages.
+
     HTML (HyperText Markup Language) content stored as VARCHAR.
     Detected by the presence of HTML tags (<p>, <div>, <a href=, <br>,
     <img>, etc.). Unlike XML, HTML5 allows unclosed tags, unquoted
@@ -216,6 +228,10 @@ container.object.html:
 container.object.yaml:
   title: "YAML Document"
   description: >
+    A YAML document: keys and values, or a dash-led list, laid out by
+    indentation. You'll meet it in configuration files and metadata stored in a
+    cell.
+
     YAML (YAML Ain't Markup Language) document stored as VARCHAR.
     Human-readable data serialization format with nested indentation.
 
@@ -259,6 +275,9 @@ container.object.yaml:
 container.object.csv:
   title: "CSV Record"
   description: >
+    One comma-separated record held in a single cell, with quotes around values
+    that contain commas. You'll meet it where a whole row was stored as text.
+
     Single CSV record or row stored as a delimited string.
     Format: value1,value2,value3 (may include quoted values).
 
@@ -301,6 +320,9 @@ container.object.csv:
 container.object.s_expression:
   title: "S-Expression"
   description: >
+    A nested structure in round brackets, such as (S (NP cat) (VP sits)). You'll
+    meet it in linguistic parse trees, Lisp code and program syntax trees.
+
     Balanced nested parenthetical serialization — the S-expression family:
     Lisp/Scheme source, linguistic constituency/dependency parse trees
     (Penn Treebank, OntoNotes: "(ROOT (S (NP (NN cat)) (VP (VBZ sits))))"),
@@ -359,6 +381,10 @@ container.object.s_expression:
 container.array.comma_separated:
   title: "Comma-Separated Values (Simple)"
   description: >
+    A list of values in one cell, separated by commas, such as
+    apple,banana,cherry. You'll meet it in tags, categories and multiple-choice
+    answers.
+
     Simple list of comma-separated values (not JSON array, plain CSV).
     Example: "apple,banana,cherry"
 
@@ -394,6 +420,10 @@ container.array.comma_separated:
 container.array.pipe_separated:
   title: "Pipe-Separated Values"
   description: >
+    A list of values in one cell, separated by the pipe character, such as
+    red|green|blue. You'll meet it in exports that keep commas free for the
+    values.
+
     List separated by pipe character: value1|value2|value3.
     Similar to CSV but uses pipe as delimiter.
 
@@ -425,6 +455,10 @@ container.array.pipe_separated:
 container.array.semicolon_separated:
   title: "Semicolon-Separated Values"
   description: >
+    A list of values in one cell, separated by semicolons, such as
+    apple;banana;cherry. You'll meet it in European exports, where the comma
+    marks decimals.
+
     List separated by semicolon: value1;value2;value3.
     Common in European CSV exports (where comma is decimal separator).
 
@@ -456,6 +490,9 @@ container.array.semicolon_separated:
 container.array.whitespace_separated:
   title: "Whitespace-Separated Values"
   description: >
+    A list of values in one cell, separated by spaces or tabs, such as 1 2 3 4
+    5. You'll meet it in keyword lists and numeric vectors written as text.
+
     List separated by spaces or tabs: value1 value2 value3.
     Example: "one two three" or "1 2 3 4 5".
 
@@ -494,6 +531,9 @@ container.array.whitespace_separated:
 container.key_value.query_string:
   title: "Query String Parameters"
   description: >
+    Keys and values joined by = and &, such as q=python&page=1. You'll meet it
+    in the query part of web addresses, form submissions and web logs.
+
     URL query string format: key1=value1&key2=value2.
     Commonly found in URLs and HTTP POST bodies.
   designation: universal

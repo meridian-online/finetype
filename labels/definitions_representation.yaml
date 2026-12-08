@@ -28,6 +28,9 @@
 representation.numeric.integer_number:
   title: "Integer Number"
   description: >
+    A whole number with no fractional part, such as 42 or -17. You'll meet it in
+    counts, quantities and other numeric columns.
+
     Whole number without fractional part. String representation of an integer.
     Transforms to BIGINT or INTEGER depending on value range.
   designation: universal
@@ -60,6 +63,9 @@ representation.numeric.integer_number:
 representation.numeric.decimal_number:
   title: "Decimal Number"
   description: >
+    A number with a decimal point, such as 3.14 or 1,234.56. You'll meet it in
+    measurements, prices and scores.
+
     Number with decimal point (e.g., 3.14, -0.5, 1000.001), optionally with
     scientific-notation suffix (e.g., 6e-04, 1.5E+10) or with commas grouping
     the whole part in threes (e.g., 1,234.56, 12,345). String representation
@@ -125,6 +131,9 @@ representation.numeric.decimal_number:
 representation.numeric.decimal_number_comma:
   title: "Decimal Number (Comma Separator)"
   description: >
+    A number with a comma for the decimal point, such as 999,99 or 1.234,56.
+    You'll meet it in data exported with European number settings.
+
     Number with comma as decimal separator and period as thousands separator
     (e.g., 1.234,56, 999,99, -42,5). The inverse of US format where period
     is decimal and comma is thousands. Silent corruption risk: "1.234" is
@@ -170,6 +179,9 @@ representation.numeric.decimal_number_comma:
 representation.numeric.scientific_notation:
   title: "Scientific Notation"
   description: >
+    A number written with an exponent, such as 1.23e-4 or 5E+6. You'll meet it
+    in scientific measurements and in very large or very small values.
+
     Number in scientific notation (e.g., 1.23e-4, 5E+6, 3.14e10).
     Transforms to DOUBLE.
   designation: universal
@@ -204,6 +216,9 @@ representation.numeric.scientific_notation:
 representation.numeric.percentage:
   title: "Percentage"
   description: >
+    A percentage, such as 50% or 99.99%. You'll meet it in rates, shares and
+    survey results.
+
     Number as a percentage (e.g., 50%, 99.99%, 0.5%).
     May include % symbol or decimal representation. Transforms to DOUBLE as a
     fraction (45% → 0.45), as finance.rate.yield does.
@@ -251,6 +266,9 @@ representation.numeric.percentage:
 representation.numeric.si_number:
   title: "SI-Prefix Number"
   description: >
+    A number shortened with a magnitude letter, such as 12.2K, 1.5M or 2.3B.
+    You'll meet it in dashboards, reports and social media counts.
+
     Human-readable number with SI/business notation suffix indicating
     magnitude. Common in dashboards, reports, and financial summaries.
     K=thousands, M=millions, B=billions, T=trillions. May include
@@ -304,6 +322,9 @@ representation.numeric.si_number:
 representation.text.plain_text:
   title: "Plain Text"
   description: >
+    Free text: sentences, paragraphs or notes. You'll meet it in comments,
+    descriptions and survey answers.
+
     Unstructured text content (sentences, paragraphs, descriptions).
     Broad categorization.
   designation: broad_characters
@@ -339,6 +360,9 @@ representation.text.plain_text:
 representation.text.word:
   title: "Single Word"
   description: >
+    A single word or token with no spaces, such as hello or hello-world. You'll
+    meet it in tags, short labels and status values.
+
     Single word without spaces (alphanumeric or with common separators like hyphen).
   designation: universal
   locales: [UNIVERSAL]
@@ -370,6 +394,9 @@ representation.text.word:
 representation.format.color_hex:
   title: "Color (Hexadecimal)"
   description: >
+    A colour as a hexadecimal code, such as #FF0000 or #f00. You'll meet it in
+    design files, web styles and chart settings.
+
     Color as a CSS hexadecimal notation (e.g., #FF0000, #f00, #f00c, #0000ffcc).
     A # prefix with 3, 4, 6 or 8 hex digits (red, green, blue and an optional
     alpha). The bare 3- and 6-digit forms (FF0000) are accepted with a note.
@@ -413,6 +440,9 @@ representation.format.color_hex:
 representation.format.color_rgb:
   title: "Color (RGB)"
   description: >
+    A colour as red, green and blue values, such as rgb(255, 0, 0). You'll meet
+    it in web styles, design tools and image data.
+
     Color as an RGB tuple: CSS rgb()/rgba() with three integers (0-255) or three
     percentages and an optional alpha, comma-separated ("rgb(255, 0, 0)",
     "rgba(0, 0, 255, 0.5)") or space-separated with the alpha after a slash
@@ -466,6 +496,9 @@ representation.format.color_rgb:
 representation.format.color_hsl:
   title: "Color (HSL)"
   description: >
+    A colour as hue, saturation and lightness, such as hsl(120, 100%, 50%).
+    You'll meet it in web styles and design tools.
+
     Color in HSL (Hue, Saturation, Lightness) or HSLA (with alpha) CSS notation,
     in the legacy comma syntax ("hsl(120, 100%, 50%)", "hsla(240, 100%, 50%, 0.5)")
     or the CSS Color 4 space-separated syntax with an optional slash alpha
@@ -517,6 +550,9 @@ representation.format.color_hsl:
 representation.text.emoji:
   title: "Emoji"
   description: >
+    An emoji or a short run of emoji, such as 😀 or 🎉. You'll meet it in
+    reactions, ratings and social media data.
+
     Single emoji character or emoji sequence, including keycap sequences
     (a digit, # or * with an optional variation selector and U+20E3).
   designation: universal
@@ -561,6 +597,9 @@ representation.text.emoji:
 representation.text.entity_name:
   title: "Entity Name"
   description: >
+    The name of an organisation, product or work, such as The Olive Garden or
+    Game of Thrones. You'll meet it in company, product and catalogue lists.
+
     Non-person named entity: organisation names, product names, venue names,
     song/movie/book titles, brand names. Distinguished from full_name by
     containing business suffixes (Inc, Corp, Ltd), numbers, ampersands, or
@@ -607,6 +646,9 @@ representation.text.entity_name:
 representation.file.extension:
   title: "File Extension"
   description: >
+    A file extension, such as pdf, .txt or docx. You'll meet it in file
+    inventories, upload logs and document metadata.
+
     File name extension or suffix (txt, pdf, docx, jpg, etc.).
     May include or exclude leading dot.
   designation: broad_words
@@ -640,6 +682,9 @@ representation.file.extension:
 representation.file.mime_type:
   title: "MIME Type"
   description: >
+    A media type, such as text/plain or image/png, saying what kind of content a
+    file holds. You'll meet it in web logs, uploads and API data.
+
     MIME type (media type) for files and HTTP content
     (e.g., text/plain, application/json, image/png).
   designation: broad_characters
@@ -676,6 +721,9 @@ representation.file.mime_type:
 representation.file.file_size:
   title: "File Size"
   description: >
+    A file size, in bytes or with a unit, such as 1024 or 1.5 MB. You'll meet it
+    in file listings, storage reports and download logs.
+
     File size in bytes, kilobytes, megabytes, etc. (e.g., 1024, 1.5 MB, 2 GiB,
     10M). Units follow NIST and the IEC binary prefixes and the GNU coreutils
     size letters: B-suffixed units (kB, KB, MB, GB, TB, PB) are decimal powers
@@ -738,6 +786,9 @@ representation.file.file_size:
 representation.file.excel_format:
   title: "Excel Number Format String"
   description: >
+    A spreadsheet number format code, such as #,##0.00 or 0.00%. You'll meet it
+    in spreadsheet metadata and exports that keep each cell's formatting.
+
     Spreadsheet custom number format code that defines how values are
     displayed. Found in metadata, headers, or as literal strings in
     spreadsheet data exports. Uses format tokens: # (optional digit),
@@ -783,6 +834,9 @@ representation.file.excel_format:
 representation.scientific.dna_sequence:
   title: "DNA Sequence"
   description: >
+    A DNA sequence written in nucleotide letters, such as ATGCAGC. You'll meet
+    it in genomics and bioinformatics data.
+
     Deoxyribonucleic acid sequence in IUPAC notation
     (letters: A, T, G, C, and ambiguity codes).
   designation: universal
@@ -816,6 +870,9 @@ representation.scientific.dna_sequence:
 representation.scientific.rna_sequence:
   title: "RNA Sequence"
   description: >
+    An RNA sequence written in nucleotide letters, such as AUGCAGC. You'll meet
+    it in genomics and bioinformatics data.
+
     Ribonucleic acid sequence in IUPAC notation
     (letters: A, U, G, C, and ambiguity codes).
   designation: universal
@@ -848,6 +905,9 @@ representation.scientific.rna_sequence:
 representation.scientific.protein_sequence:
   title: "Protein Sequence"
   description: >
+    A protein sequence written in one-letter amino-acid codes, such as
+    MKVLLIVGS. You'll meet it in proteomics and bioinformatics data.
+
     Amino acid sequence in single-letter IUPAC notation: the 20 standard
     amino acids, the ambiguity codes B (D or N), Z (E or Q) and X (any), the
     rare residues U (selenocysteine) and O (pyrrolysine), the stop codon *
@@ -888,6 +948,9 @@ representation.scientific.protein_sequence:
 representation.scientific.measurement_unit:
   title: "Measurement Unit"
   description: >
+    A unit of measurement, as a name or symbol, such as kilogram, m or second.
+    You'll meet it in a column that says what the numbers beside it measure.
+
     Unit of measurement (meter, kilogram, second, Joule, etc.).
     May be written as symbol (m, kg, s) or full name (meter, kilogram).
     Broad categorization.
@@ -953,6 +1016,10 @@ representation.scientific.measurement_unit:
 representation.scientific.cas_number:
   title: "CAS Registry Number"
   description: >
+    A CAS Registry Number, such as 7732-18-5 for water, that identifies a
+    chemical substance. You'll meet it in chemical inventories and safety data
+    sheets.
+
     Chemical Abstracts Service registry number. Unique numeric identifier for
     chemical substances. Format: 2-7 digits, hyphen, 2 digits, hyphen, 1 check
     digit. The check digit is the weighted sum of all preceding digits mod 10,
@@ -993,6 +1060,9 @@ representation.scientific.cas_number:
 representation.scientific.inchi:
   title: "InChI Identifier"
   description: >
+    An InChI string, such as InChI=1S/H2O/h1H2, that spells out a molecule's
+    structure. You'll meet it in chemistry databases and compound registers.
+
     IUPAC International Chemical Identifier. Machine-readable string that
     encodes molecular structure. Always starts with "InChI=1S/" (standard)
     or "InChI=1/" (non-standard). Layers encode formula, connections,
@@ -1030,6 +1100,9 @@ representation.scientific.inchi:
 representation.scientific.smiles:
   title: "SMILES Notation"
   description: >
+    A SMILES string, such as CCO for ethanol, that writes a molecule as a line
+    of text. You'll meet it in chemistry and drug-discovery data.
+
     Simplified Molecular-Input Line-Entry System. Compact linear notation for
     describing chemical structures using ASCII characters. Atoms represented by
     element symbols, bonds by special characters. Widely used in cheminformatics
@@ -1090,6 +1163,9 @@ representation.scientific.smiles:
 representation.discrete.ordinal:
   title: "Ordinal Value"
   description: >
+    A value from a ranked set, such as low, medium, high or 1st, 2nd, 3rd.
+    You'll meet it in grades, priorities and ratings.
+
     Discrete value from an ordered set with ranking semantics.
     Examples: grades ("A"/"B"/"C"/"D"/"F"), priority levels ("low"/"medium"/"high"),
     star ratings (1-5), class rankings (1st/2nd/3rd).
@@ -1145,6 +1221,9 @@ representation.discrete.ordinal:
 representation.boolean.binary:
   title: "Binary Boolean (0/1)"
   description: >
+    A yes-or-no value written as 0 or 1. You'll meet it in flag columns in CSV
+    exports and database dumps.
+
     Boolean value represented as a binary digit: "0" for false, "1" for true.
     Common in CSV exports, database dumps, and flag columns.
     Transforms to DuckDB BOOLEAN type.
@@ -1175,6 +1254,9 @@ representation.boolean.binary:
 representation.boolean.initials:
   title: "Boolean Initials (T/F, Y/N)"
   description: >
+    A yes-or-no value written as one letter: T or F, Y or N. You'll meet it in
+    flag columns in exports and survey data.
+
     Boolean value represented as a single initial character:
     T/F (true/false) or Y/N (yes/no), in any case.
     Transforms to DuckDB BOOLEAN type.
@@ -1213,6 +1295,9 @@ representation.boolean.initials:
 representation.boolean.terms:
   title: "Boolean Terms (True/False, Yes/No)"
   description: >
+    A yes-or-no value written as a word, such as true, false, yes or no. You'll
+    meet it in flag and status columns.
+
     Boolean value represented as a full word or phrase:
     true/false, yes/no, on/off, enabled/disabled, active/inactive.
     Any casing (TRUE, True, true). Transforms to DuckDB BOOLEAN type.
@@ -1263,6 +1348,10 @@ representation.boolean.terms:
 representation.identifier.uuid:
   title: "UUID"
   description: >
+    A UUID: 32 hexadecimal digits in five groups, such as
+    550e8400-e29b-41d4-a716-446655440000. You'll meet it as a record key in
+    databases and APIs.
+
     Universally Unique Identifier (RFC 9562, which obsoletes RFC 4122).
     Versions include v1 (timestamp-based), v4 (random), v5 (name-based),
     and v6, v7 and v8 (time-ordered and custom layouts).
@@ -1304,6 +1393,10 @@ representation.identifier.uuid:
 representation.identifier.alphanumeric_id:
   title: "Alphanumeric Identifier"
   description: >
+    An identifier of letters and digits that follows no named standard, such as
+    SKU-12345 or C85. You'll meet it as product codes, ticket numbers and record
+    keys.
+
     Mixed letter-and-digit identifier string that doesn't match a known
     specific format. Examples: product codes ("SKU-12345"), cabin numbers
     ("C85"), ticket IDs ("A/5 21171"), lot numbers ("LOT-2024-0042"),
@@ -1345,6 +1438,9 @@ representation.identifier.alphanumeric_id:
 representation.identifier.increment:
   title: "Increment / Counter"
   description: >
+    A counter that goes up in fixed steps, usually by one, such as 1, 2, 3.
+    You'll meet it in row numbers and sequence IDs.
+
     Counter value that increases by fixed steps (often 1). May appear as
     row numbers, sequence IDs, or generation numbers.
     Broad categorization.
@@ -1381,6 +1477,9 @@ representation.identifier.increment:
 representation.identifier.numeric_code:
   title: "Numeric Code"
   description: >
+    A code made of digits whose leading zeros matter, such as 036 or 06. You'll
+    meet it in classification codes such as FIPS or numeric country codes.
+
     All-digit string where the digit pattern is meaningful and leading zeros
     must be preserved. Covers ISO country numeric codes (840, 036), FIPS
     codes, product category codes, and similar classification systems. The
