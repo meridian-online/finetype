@@ -662,6 +662,8 @@ fn golden_taxonomy_json_schema_email() {
     // `taxonomy KEY -o json-schema` adds the label extension. Other
     // derivable fields (broad-type, transform, format-string,
     // transform-ext, domain, confidence) remain dropped per PR #51.
+    // From 0.6.69 type-mode also carries `x-finetype-icon`, the one
+    // extension a reader cannot derive from the label without the taxonomy.
     assert_eq!(
         schema["x-finetype-label"].as_str(),
         Some("identity.person.email"),
@@ -671,6 +673,11 @@ fn golden_taxonomy_json_schema_email() {
         schema["x-finetype-pii"].as_bool(),
         Some(true),
         "email should be marked as PII"
+    );
+    assert_eq!(
+        schema["x-finetype-icon"].as_str(),
+        Some("mail"),
+        "x-finetype-icon should carry the definition's icon"
     );
     assert!(
         schema["x-finetype-broad-type"].is_null(),
@@ -753,7 +760,8 @@ fn golden_taxonomy_json_schema_iso_date() {
     assert_eq!(schema["type"].as_str(), Some("string"));
     assert!(schema["pattern"].is_string());
 
-    // v0.6.19 type-mode carries label + pii both. Derivable fields
+    // Type-mode carries label + pii (v0.6.19) and the definition's icon
+    // (0.6.69). Derivable fields
     // (broad-type, transform, format-string, transform-ext, domain,
     // confidence) remain dropped.
     assert_eq!(
