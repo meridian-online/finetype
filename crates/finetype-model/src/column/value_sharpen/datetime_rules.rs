@@ -212,8 +212,21 @@ pub(crate) fn disambiguate_slash_dates(values: &[String]) -> Option<String> {
 /// Disambiguate short_dmy vs short_mdy dates.
 ///
 /// Pattern: `DD-MM-YY` or `MM-DD-YY`
-/// Rule: Same as slash dates but with dash separator.
+/// Rule: Same as slash dates but with dash separator. The reading it picks must
+/// parse every `NN-NN-NN` value: when it does not (`99-12-31` has no day 99), the
+/// column takes the first reading that parses them all, as
+/// [`short_date_reading`] finds it, which may be year-first.
 pub(crate) fn disambiguate_short_dates(values: &[String]) -> Option<String> {
+    let pick = first_over_twelve_reading(values)?;
+    if short_date_fields(values).iter().all(|f| reads_as(f, pick)) {
+        return Some(pick.to_string());
+    }
+    short_date_reading(values).map(str::to_string)
+}
+
+/// The day-first or month-first reading the first two fields point to: a field
+/// over 12 can only be the day. `None` when both or neither do.
+fn first_over_twelve_reading(values: &[String]) -> Option<&'static str> {
     let mut first_over_12 = false;
     let mut second_over_12 = false;
 
@@ -234,9 +247,9 @@ pub(crate) fn disambiguate_short_dates(values: &[String]) -> Option<String> {
     }
 
     if first_over_12 && !second_over_12 {
-        Some("datetime.date.short_dmy".to_string())
+        Some("datetime.date.short_dmy")
     } else if second_over_12 && !first_over_12 {
-        Some("datetime.date.short_mdy".to_string())
+        Some("datetime.date.short_mdy")
     } else {
         None
     }
@@ -492,29 +505,42 @@ const SHORT_DATE_READINGS: [(&str, usize, usize); 3] = [
 /// leaf is the one DuckDB itself reads the column as. `None` when fewer than 90%
 /// of the non-empty values have the shape, or no reading parses them all.
 pub(crate) fn short_date_reading(values: &[String]) -> Option<&'static str> {
+    let fields = short_date_fields(values);
+    let non_empty = non_empty_trimmed(values).len();
+    if fields.is_empty() || (fields.len() as f64) < non_empty as f64 * SHAPE_RECOVERY_BAR {
+        return None;
+    }
+    SHORT_DATE_READINGS
+        .iter()
+        .map(|(leaf, _, _)| *leaf)
+        .find(|leaf| fields.iter().all(|f| reads_as(f, leaf)))
+}
+
+/// The three numeric fields of each `NN-NN-NN` value in the column; values of
+/// any other shape are skipped.
+fn short_date_fields(values: &[String]) -> Vec<[u32; 3]> {
     use std::sync::OnceLock;
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     let re = RE
         .get_or_init(|| regex::Regex::new(r"^(\d{2})-(\d{2})-(\d{2})$").expect("short date regex"));
-    let non_empty = non_empty_trimmed(values);
-    let fields: Vec<[u32; 3]> = non_empty
+    non_empty_trimmed(values)
         .iter()
         .filter_map(|v| {
             let c = re.captures(v)?;
             Some([1, 2, 3].map(|i| c[i].parse().unwrap_or(0)))
         })
-        .collect();
-    if fields.is_empty() || (fields.len() as f64) < non_empty.len() as f64 * SHAPE_RECOVERY_BAR {
-        return None;
-    }
+        .collect()
+}
+
+/// Whether one `NN-NN-NN` value's fields are a valid month and day under the
+/// named short-date leaf's reading.
+fn reads_as(fields: &[u32; 3], leaf: &str) -> bool {
     SHORT_DATE_READINGS
         .iter()
-        .find(|(_, month, day)| {
-            fields
-                .iter()
-                .all(|f| (1..=12).contains(&f[*month]) && (1..=31).contains(&f[*day]))
+        .find(|(l, _, _)| *l == leaf)
+        .is_some_and(|(_, month, day)| {
+            (1..=12).contains(&fields[*month]) && (1..=31).contains(&fields[*day])
         })
-        .map(|(leaf, _, _)| *leaf)
 }
 
 /// `iso_duration_recovery` (default ON): ISO 8601 durations the model read as an
