@@ -7,9 +7,9 @@
 //! - `emit_type_schema()` — per-type, one schema per taxonomy definition.
 //!   Call site: CLI `taxonomy KEY -o json-schema` (card 0006).
 //!
-//! Both emitters share the verbosity contract below — exactly two
-//! `x-finetype-*` extensions on emitted schemas (`x-finetype-label` and
-//! `x-finetype-pii`). A table column whose type declares `validation_notes`
+//! Both emitters share the verbosity contract below — `x-finetype-label`
+//! and `x-finetype-pii` on every emitted schema. A per-type schema also
+//! carries `x-finetype-icon` when its definition names an icon. A table column whose type declares `validation_notes`
 //! also carries `x-finetype-canonical` (`{kind, name, pattern}`) and
 //! `x-finetype-historic` (`[{value, until}]`), so `finetype validate` can
 //! report noted values from a stored schema alone.
@@ -19,10 +19,12 @@
 //!
 //! ## Verbosity contract (PR #51)
 //!
-//! Emitted JSON Schema documents carry exactly two `x-finetype-*`
-//! extensions on each column property: `x-finetype-label` and
-//! `x-finetype-pii`. The one documented exception is a table column whose
-//! type declares `validation_notes`, which also carries
+//! Emitted JSON Schema documents carry `x-finetype-label` and
+//! `x-finetype-pii` on each column property and each per-type schema. The
+//! documented exceptions are a per-type schema whose definition names an
+//! icon, which also carries `x-finetype-icon` (the glyph a UI draws beside
+//! the type, not derivable from the label without the taxonomy), and a table
+//! column whose type declares `validation_notes`, which also carries
 //! `x-finetype-canonical` and `x-finetype-historic` (see above). The other
 //! extensions (broad-type, transform,
 //! transform-ext, format-string, domain, confidence) are derivable from
