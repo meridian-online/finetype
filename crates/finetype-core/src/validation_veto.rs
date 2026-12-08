@@ -154,17 +154,40 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
     if !vetoed.starts_with("datetime.") {
         return false;
     }
+    let present: Vec<&str> = values.iter().flatten().copied().collect();
+    if present.is_empty() {
+        return false;
+    }
     taxonomy.definitions().any(|(label, def)| {
-        label != vetoed
-            && label.starts_with("datetime.")
-            && def.format_string.is_some()
-            && validate_column_for_label(values, label, taxonomy, InvalidStrategy::Quarantine)
-                .ok()
-                .is_some_and(|r| {
-                    let checked = r.stats.valid_count + r.stats.invalid_count;
-                    checked > 0 && r.stats.valid_count as f64 / checked as f64 >= VETO_THRESHOLD
-                })
+        let Some(format) = def.format_string.as_deref() else {
+            return false;
+        };
+        if label == vetoed || !label.starts_with("datetime.") {
+            return false;
+        }
+        let Some(rule) = resolve_label_validator(label, taxonomy) else {
+            return false;
+        };
+        let detect = detector_for(label);
+        let passing = present
+            .iter()
+            .filter(|v| passes_detector_or_rule(detect, &rule, v) && parses_under(v.trim(), format))
+            .count();
+        passing as f64 / present.len() as f64 >= VETO_THRESHOLD
     })
+}
+
+/// Whether a value parses under a strftime format with every field in range: a
+/// shape-only rule (`compact_mdy`'s eight digits) admits `17250000`, which has
+/// no month 17, so the rule alone cannot say a value is a date.
+fn parses_under(value: &str, format: &str) -> bool {
+    let mut parsed = chrono::format::Parsed::new();
+    chrono::format::parse(
+        &mut parsed,
+        value,
+        chrono::format::StrftimeItems::new(format),
+    )
+    .is_ok()
 }
 
 /// Fallback label for a HARD-vetoed column, decided from value shape alone
@@ -552,6 +575,31 @@ identity.person.gender_code:
             assert!(
                 !reads_as_other_datetime("datetime.date.short_dmy", &opts(other), &tax),
                 "{other:?}"
+            );
+        }
+        // Shape-only rules do not count values that are no date: eight-digit
+        // figures fit compact_mdy's eight digits but have no month 17 or 71.
+        let figures = opts(&["17250000", "17452000", "71132000", "20361000"]);
+        for vetoed in [
+            "datetime.date.compact_dmy",
+            "datetime.date.compact_ymd",
+            "datetime.component.year",
+        ] {
+            assert!(!reads_as_other_datetime(vetoed, &figures, &tax), "{vetoed}");
+        }
+        // A word with a number is no month name.
+        for ids in [
+            &[
+                "Item 10, 2020",
+                "Item 11, 2020",
+                "Item 12, 2020",
+                "Item 13, 2020",
+            ][..],
+            &["Item 1001", "Item 1002", "Item 1003", "Item 1004"][..],
+        ] {
+            assert!(
+                !reads_as_other_datetime("datetime.date.abbreviated_month", &opts(ids), &tax),
+                "{ids:?}"
             );
         }
         // Outside datetime the check never fires.

@@ -21,8 +21,8 @@ A type *round-trips* when a column of its own taxonomy examples profiles back to
 | `container.object.csv` | `representation.text.word` |
 | `datetime.date.compact_dmy` | `representation.numeric.integer_number` |
 | `datetime.date.compact_mdy` | `representation.identifier.numeric_code` |
-| `datetime.date.ordinal` | `representation.text.word` |
-| `datetime.date.weekday_full_month` | `representation.text.word` |
+| `datetime.date.ordinal` | `unknown` |
+| `datetime.date.weekday_full_month` | `unknown` |
 | `datetime.timestamp.rfc_2822_ordinal` | `representation.text.word` |
 | `geography.contact.calling_code` | `representation.text.plain_text` |
 | `identity.person.username` | `representation.text.word` |
