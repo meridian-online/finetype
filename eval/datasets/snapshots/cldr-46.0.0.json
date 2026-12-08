@@ -3,14 +3,14 @@
   "dataset_version": "46.0.0",
   "snapshot_date": "2026-12-08",
   "snapshot_mode": "full",
-  "registered_by": "scripts/dataset_register.py@f1c7a1f1f9c3",
+  "registered_by": "scripts/dataset_register.py@0d02c88d0684",
   "local_path": "repo://data/cldr",
-  "total_size_bytes": 729518,
+  "total_size_bytes": 729792,
   "file_count": 9,
   "files": {
     "README.md": {
-      "size_bytes": 10985,
-      "sha256": "ecad44395c974e8a5aa12183d2a9215d8d16cf599e125a26daf12abe81301c55"
+      "size_bytes": 11259,
+      "sha256": "2d6de91dc9b0fb1ae6d7761f43aa5d86350dcc41988a3588faf273c68fee3d72"
     },
     "cldr_calendars.tsv": {
       "size_bytes": 12993,
