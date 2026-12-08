@@ -689,6 +689,34 @@ mod tests {
     use super::*;
     use finetype_core::grade::NoteKind;
 
+    fn labels_taxonomy() -> finetype_core::Taxonomy {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labels");
+        let mut tax = finetype_core::Taxonomy::from_directory(dir).expect("load labels");
+        tax.compile_validators();
+        tax
+    }
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|v| v.to_string()).collect()
+    }
+
+    #[test]
+    fn a_date_vetoed_off_another_format_stays_unknown() {
+        let tax = labels_taxonomy();
+        let predicted = "datetime.date.dmy_space_full";
+        let dates = strings(&["Aug 10, 2020", "Aug 9, 2020", "Aug 8, 2020", "Aug 7, 2020"]);
+        assert_eq!(
+            resolve_veto_outcome(true, predicted, &dates, Some(&tax)),
+            ("unknown".to_string(), Some(predicted.to_string()), None)
+        );
+        // Eight-digit figures parse as no date, so they keep the integer fallback.
+        let figures = strings(&["17250000", "71132000", "25012600", "21601092"]);
+        let (label, _, rule) =
+            resolve_veto_outcome(true, "datetime.date.compact_dmy", &figures, Some(&tax));
+        assert_eq!(label, "representation.numeric.integer_number");
+        assert_eq!(rule, Some("veto_fallback:vocab"));
+    }
+
     #[test]
     fn column_notes_line_is_short_and_names_kinds() {
         let notes = finetype_core::ColumnNotes {

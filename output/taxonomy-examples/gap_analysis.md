@@ -25,10 +25,11 @@ value in a column parses as is now hard-vetoed whether or not the false-veto swe
 it, and the short-date rule keeps a day-first or month-first reading only when it parses
 every `NN-NN-NN` value. So `representation.text.word` (now `word`, from `short_dmy`) and
 `short_ymd` (now `short_ymd`, from `short_dmy`) round-trip. Four other gaps changed target
-without passing, each from a wrong date label to a residual: `semicolon_separated` and
-`rfc_2822_ordinal` to `word`, `datetime.date.ordinal` and `weekday_full_month` to `unknown`
-(the last because its examples parse as another date format, so the veto keeps the column
-`unknown` rather than call it a word).
+without passing. `semicolon_separated` and `rfc_2822_ordinal` moved from a wrong date label
+to `word`, and `weekday_full_month` from a wrong date label to `unknown`.
+`datetime.date.ordinal` moved from `word` to `unknown`. The last two go to `unknown` because
+their examples parse under another date format, so the veto keeps the column `unknown`
+rather than call it a word.
 
 **Update (2026-12-04): the baseline was re-locked at 233/252 on v0.6.68, 19 acknowledged gaps.**
 The July baseline (241/249) reported ten regressions and one unacknowledged fail against
