@@ -113,11 +113,11 @@ LOAD finetype;
 ```
 
 > **Version note:** the community channel builds per DuckDB version, so what you get depends on
-> which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-03 on `osx_arm64`:
+> which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-09 on `osx_arm64`:
 >
 > | DuckDB | `SELECT ft_version()` |
 > |---|---|
-> | 2.0.1 | `finetype 0.6.68` |
+> | 2.0.1 | `finetype 0.6.69` |
 > | 2.0.0 | `finetype 0.6.68` |
 > | 1.5.6 | `finetype 0.6.57` |
 > | 1.5.5 | `finetype 0.6.57` |
@@ -133,10 +133,10 @@ LOAD finetype;
 > | 1.4.1 | no build published — `INSTALL` fails with HTTP 404 |
 > | 1.4.0 | no build published — `INSTALL` fails with HTTP 404 |
 >
-> Always check what you actually got with `SELECT ft_version();` (or `SELECT finetype_version();`
-> on a build that predates the `ft_` names) rather than assuming. The table names `ft_version()`
-> because every build in it was published before the `finetype_` names; a build from 0.6.69
-> onwards answers `SELECT finetype_version()`.
+> Always check what you actually got with `SELECT finetype_version();` (on 0.6.69 onwards and
+> 0.2.0) or `SELECT ft_version();` (on 0.6.23 to 0.6.68, and as a deprecated alias on 0.6.69)
+> rather than assuming. The table header names `ft_version()` because it still answers across
+> 1.5.3 to 2.0.1; 0.6.70 removes the `ft_` aliases.
 > To run the latest, build from source with `make build-extension` and load it unsigned — see
 > [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-build).
 >
