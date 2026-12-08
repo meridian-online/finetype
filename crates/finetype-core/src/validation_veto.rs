@@ -177,15 +177,21 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
     })
 }
 
-/// Whether a value parses under a strftime format with every field in range: a
+/// Whether a value parses under a taxonomy format with every field in range: a
 /// shape-only rule (`compact_mdy`'s eight digits) admits `17250000`, which has
 /// no month 17, so the rule alone cannot say a value is a date.
+///
+/// Taxonomy formats are DuckDB strptime formats. Two of their specifiers mean
+/// something else to chrono, so they are translated first: DuckDB's `%g`
+/// (milliseconds) is chrono's `%3f`, and DuckDB's `%f` (microseconds) is
+/// chrono's `%6f`.
 fn parses_under(value: &str, format: &str) -> bool {
+    let format = format.replace("%g", "%3f").replace("%f", "%6f");
     let mut parsed = chrono::format::Parsed::new();
     chrono::format::parse(
         &mut parsed,
         value,
-        chrono::format::StrftimeItems::new(format),
+        chrono::format::StrftimeItems::new(&format),
     )
     .is_ok()
 }
@@ -602,6 +608,30 @@ identity.person.gender_code:
             assert!(
                 !reads_as_other_datetime("datetime.date.abbreviated_month", &opts(ids), &tax),
                 "{ids:?}"
+            );
+        }
+        // Fractional seconds and offsets read the way DuckDB writes them.
+        for (vetoed, values) in [
+            (
+                "datetime.timestamp.iso_8601",
+                &["2013-06-04T01:02:03.123", "2013-06-04T01:02:04.456"][..],
+            ),
+            (
+                "datetime.timestamp.sql_standard",
+                &["2024-01-15 10:30:00.123", "2024-01-15 10:30:01.987"][..],
+            ),
+            (
+                "datetime.timestamp.iso_8601",
+                &["2013-06-04T01:02:03.123456", "2013-06-04T01:02:04.000001"][..],
+            ),
+            (
+                "datetime.date.iso",
+                &["2013-06-04T01:02:03+09:30", "2013-06-04T01:02:04+0000"][..],
+            ),
+        ] {
+            assert!(
+                reads_as_other_datetime(vetoed, &opts(values), &tax),
+                "{vetoed}: {values:?}"
             );
         }
         // Outside datetime the check never fires.
