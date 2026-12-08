@@ -156,11 +156,13 @@ const EMPTY_SENTINEL: &str = "(empty)";
 /// makes some later row look more consistent — it reports the dialect and
 /// column count the file's actual first row supports.
 fn sniff_csv(
-    input_literal: &str,
+    file: &std::path::Path,
     delimiter: Option<char>,
     null_padding: bool,
     pin_first_row: bool,
 ) -> Option<CsvSniff> {
+    let raw_path = file.to_string_lossy();
+    let input_literal = crate::sql::sql_quote(&raw_path);
     let mut opts = String::from("all_varchar=true");
     if null_padding {
         opts.push_str(", null_padding=true");
@@ -180,7 +182,7 @@ fn sniff_csv(
     // JSON number, keeps the parse independent of that rendering.
     let query = format!(
         "SELECT Delimiter AS delim, Quote AS quote, SkipRows::BIGINT AS skip, \
-         len(Columns)::BIGINT AS ncols, Prompt AS prompt \
+         len(Columns)::BIGINT AS ncols, Columns AS columns, Prompt AS prompt \
          FROM sniff_csv({input_literal}, {opts});"
     );
     let out = std::process::Command::new("duckdb")
@@ -195,13 +197,67 @@ fn sniff_csv(
     let rows: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
     let row = rows.get(0)?;
     let prompt = row.get("prompt")?.as_str()?;
+    let columns: Vec<(String, String)> = row
+        .get("columns")?
+        .as_array()?
+        .iter()
+        .map(|c| {
+            Some((
+                c.get("name")?.as_str()?.to_string(),
+                c.get("type")?.as_str()?.to_string(),
+            ))
+        })
+        .collect::<Option<_>>()?;
+    let call = escape_rendered_call(&read_call_from_prompt(prompt)?, &raw_path, &columns)?;
     Some(CsvSniff {
         delim: row.get("delim")?.as_str()?.to_string(),
         quote: row.get("quote")?.as_str()?.to_string(),
         skip: row.get("skip")?.as_u64()? as usize,
         ncols: row.get("ncols")?.as_u64()? as usize,
-        call: read_call_from_prompt(prompt)?,
+        call,
     })
+}
+
+/// Double the quotes duckdb leaves raw in the `read_csv(...)` call it renders.
+///
+/// duckdb writes the file path and every sniffed column name into that call
+/// verbatim, so a single quote in either (`it's`, `o'brien.csv`) ends the SQL
+/// string early and the whole read fails, not just the column. Both strings
+/// are known exactly — the path is the one we passed, the names come from
+/// `Columns` — so their raw renderings are found by exact match and replaced
+/// with properly quoted literals. A call with no quote in either is returned
+/// unchanged. `None` when a rendering that needs escaping is not where duckdb
+/// puts it, so the caller treats the sniff as unusable rather than run a call
+/// that would not parse.
+fn escape_rendered_call(
+    call: &str,
+    raw_path: &str,
+    columns: &[(String, String)],
+) -> Option<String> {
+    use crate::sql::sql_quote;
+    let needs_escape = raw_path.contains('\'')
+        || columns
+            .iter()
+            .any(|(name, ty)| name.contains('\'') || ty.contains('\''));
+    if !needs_escape {
+        return Some(call.to_string());
+    }
+    let raw_head = format!("read_csv('{raw_path}', ");
+    let rest = call.strip_prefix(&raw_head)?;
+    let render = |quote: &dyn Fn(&str) -> String| {
+        let fields: Vec<String> = columns
+            .iter()
+            .map(|(name, ty)| format!("{}: {}", quote(name), quote(ty)))
+            .collect();
+        format!("columns={{{}}}", fields.join(", "))
+    };
+    let raw_columns = render(&|s: &str| format!("'{s}'"));
+    let (before, after) = rest.split_once(&raw_columns)?;
+    Some(format!(
+        "read_csv({}, {before}{}{after}",
+        sql_quote(raw_path),
+        render(&|s: &str| sql_quote(s)),
+    ))
 }
 
 /// Strip duckdb's `Prompt` rendering down to the bare `read_csv(...)` call.
@@ -279,7 +335,6 @@ fn single_byte(s: &str) -> Option<u8> {
 /// this fall back to whichever raw candidate exists.
 fn choose_sniff(
     file: &std::path::Path,
-    input_literal: &str,
     delimiter: Option<char>,
     strict: Option<&CsvSniff>,
     padded: Option<&CsvSniff>,
@@ -291,7 +346,7 @@ fn choose_sniff(
         .copied()
         .find(|c| header_field_count(file, c) == Some(c.ncols))
         .cloned()
-        .or_else(|| sniff_csv(input_literal, delimiter, false, true))
+        .or_else(|| sniff_csv(file, delimiter, false, true))
         .or_else(|| strict.or(padded).cloned())
 }
 
@@ -371,15 +426,9 @@ pub(crate) fn read_csv_input(
             None,
         )
     } else {
-        let strict = sniff_csv(&input_literal, delimiter, false, false);
-        let padded = sniff_csv(&input_literal, delimiter, true, false);
-        let call = match choose_sniff(
-            file,
-            &input_literal,
-            delimiter,
-            strict.as_ref(),
-            padded.as_ref(),
-        ) {
+        let strict = sniff_csv(file, delimiter, false, false);
+        let padded = sniff_csv(file, delimiter, true, false);
+        let call = match choose_sniff(file, delimiter, strict.as_ref(), padded.as_ref()) {
             Some(chosen) => {
                 // The padded sniff's own prompt already carries the option; the
                 // strict sniff's does not, and the read needs it either way.

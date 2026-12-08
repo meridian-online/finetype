@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`profile` reads a CSV with a single quote in a column name or in its file path.** A header such as `it's`, or a file named `o'brien.csv`, used to fail the whole read with a DuckDB parser error, because the read reused the `read_csv(...)` call DuckDB's CSV sniffer writes, which leaves both strings unescaped. The read now doubles the quotes in them. In the corpus sample the quality gate scores, 753 of 33,054 tables (2.3%) failed this way.
+
 ## [0.6.69] - 2026-12-08
 
 ### Added
