@@ -25,6 +25,10 @@ if [[ ! -f "$PROV" ]]; then
 fi
 
 BUILT=$(sed -n 's/.*"commit": *"\([0-9a-f]*\)".*/\1/p' "$PROV")
+if grep -q '"dirty": *true' "$PROV"; then
+    echo "  ⚠️  Standing baseline was built from a checkout with uncommitted or untracked changes" >&2
+    echo "     under crates/, labels/ or models/default, so its labels may match no commit on main." >&2
+fi
 if grep -q '"commit": *"unknown"' "$PROV"; then
     echo "  ⚠️  Standing baseline was built from a binary passed in by path, so the commit its" >&2
     echo "     labels reflect is unknown; a NO-GO may come from changes it lacks." >&2
