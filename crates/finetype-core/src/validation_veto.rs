@@ -579,7 +579,9 @@ identity.person.gender_code:
         }
         // Shape-only rules do not count values that are no date: eight-digit
         // figures fit compact_mdy's eight digits but have no month 17 or 71.
-        let figures = opts(&["17250000", "17452000", "71132000", "20361000"]);
+        let figures = opts(&[
+            "17250000", "71132000", "25012600", "21601092", "18502653", "20361000",
+        ]);
         for vetoed in [
             "datetime.date.compact_dmy",
             "datetime.date.compact_ymd",

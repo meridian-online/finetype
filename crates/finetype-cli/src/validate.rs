@@ -654,9 +654,9 @@ pub(crate) fn resolve_veto_outcome(
     }
     let disabled = std::env::var("FINETYPE_NO_VETO_FALLBACK").is_ok_and(|v| v == "1");
     let opt: Vec<Option<&str>> = values.iter().map(|s| Some(s.as_str())).collect();
-    let still_a_date =
-        taxonomy.is_some_and(|t| finetype_core::reads_as_other_datetime(predicted, &opt, t));
-    if !disabled && !still_a_date {
+    if !disabled
+        && !taxonomy.is_some_and(|t| finetype_core::reads_as_other_datetime(predicted, &opt, t))
+    {
         if let Some(fallback) = finetype_core::veto_shape_fallback(&opt) {
             // Re-asserting the SAME label the veto rejected is normally circular,
             // so a fallback equal to `predicted` demotes to `unknown`. The one
