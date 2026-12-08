@@ -109,23 +109,38 @@ CLDR provides standardised date/time format patterns (LDML) for 700+ locales acr
 4 format lengths (short, medium, long, full). These patterns are mapped to FineType
 datetime types and used to enrich synthetic training data generators.
 
-### LDML → FineType Mapping
+### Date patterns → FineType date types
 
-| CLDR pattern shape | FineType type | Locales | Example |
+`cldr_date_patterns.tsv` lists, in its `finetype_types` column, every `datetime.date.*`
+type that accepts the row's layout, comma-separated. `scripts/map_cldr_date_types.py`
+computes it from the live taxonomy: it renders each `ldml_pattern` for 2024-01-05 and
+2024-11-25 and keeps a type when its `validation.pattern` matches both renderings and,
+for a universal type with a `format_string`, parsing each rendering gives back the date
+rendered. A locale_specific type's `format_string` is one English example of the family,
+so its pattern alone decides. The mapping is by layout: names are rendered in English and
+digits in Latin, since the names and digits a locale writes have their own tables below.
+
+A row can map to more than one type: `d MMM y` (`5 Jan 2024`) is accepted by both
+`abbreviated_month` and `dmy_space_abbrev`. A row can map to none: 1,215 of the 2,823 rows
+have an empty `finetype_types`, mostly unpadded numeric layouts (`d/M/y` writes `5/1/2024`,
+and `dmy_slash` requires two-digit day and month) and year-first named layouts
+(`y MMMM d`). 22 date types are written by some locale. Rerun the script after adding or
+changing a date type; it prints the per-type counts.
+
+The column was `finetype_type`, one type per row, and named three types the taxonomy has
+since renamed (`eu_slash`, `eu_dot`, `us_slash`). It was renamed so a reader expecting the
+old single key fails loudly rather than reading a list.
+
+### Time patterns → FineType time types
+
+| CLDR pattern shape | FineType type | Patterns | Example |
 |---|---|---|---|
-| `M/d/yy`, `M/d/y` | `datetime.date.us_slash` | 33 | en-US |
-| `dd/MM/y`, `d/M/yy` | `datetime.date.eu_slash` | 468 | en-GB, fr, it |
-| `dd.MM.yy`, `d.M.y` | `datetime.date.eu_dot` | 113 | de, ch, pl |
-| `y-MM-dd` | `datetime.date.iso` | 175 | sv, lt, ISO |
-| `MMM d, y`, `d MMM y` | `datetime.date.abbreviated_month` | 628 | en, fr, de |
-| `MMMM d, y`, `d MMMM y` | `datetime.date.long_full_month` | 706 | all |
-| `EEEE, MMMM d, y` | `datetime.date.weekday_full_month` | 700 | en, fr, de |
 | `h:mm a` | `datetime.time.hm_12h` | 231 | en-US |
 | `HH:mm` | `datetime.time.hm_24h` | 475 | de, fr, es |
 | `h:mm:ss a` | `datetime.time.hms_12h` | 696 | en-US |
 | `HH:mm:ss` | `datetime.time.hms_24h` | 1422 | de, fr, es |
 
-Total: 2823 date patterns, 2824 time patterns — 100% mapped to FineType types.
+Total: 2824 time patterns, all mapped.
 
 ### CJK Exclusion
 
@@ -139,11 +154,12 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 - `scripts/extract_cldr_numbering.py` — Writes each date-pattern locale's default numbering system
 - `scripts/extract_cldr_datetime_formats.py` — Writes each date-pattern locale's date-time joining pattern
 - `scripts/extract_cldr_calendars.py` — Writes each date-pattern locale's default calendar
+- `scripts/map_cldr_date_types.py` - Maps each date pattern onto the FineType date types that accept it
 - `scripts/extract_cldr_patterns.py` — Extracted and mapped the pattern and name tables (removed; see Refreshing)
 
 ### Extracted Data Files
 
-- `data/cldr/cldr_date_patterns.tsv` — Date format patterns per locale with FineType mapping
+- `data/cldr/cldr_date_patterns.tsv` - Date format patterns per locale, with the FineType date types that accept each
 - `data/cldr/cldr_time_patterns.tsv` — Time format patterns per locale with FineType mapping
 - `data/cldr/cldr_month_names.tsv` — Month names per locale (wide + abbreviated, 706 locales)
 - `data/cldr/cldr_weekday_names.tsv` — Weekday names per locale (wide + abbreviated, 706 locales)
@@ -159,9 +175,10 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 python3 scripts/extract_cldr_numbering.py  # Default numbering system per locale
 python3 scripts/extract_cldr_datetime_formats.py  # Date-time joining pattern per locale and length
 python3 scripts/extract_cldr_calendars.py  # Default calendar per locale
+python3 scripts/map_cldr_date_types.py     # Date types accepting each date pattern (needs PyYAML)
 ```
 
-`scripts/extract_cldr_patterns.py`, which wrote the pattern and name tables, was removed with the Python training infrastructure; those tables are kept as extracted.
+`scripts/extract_cldr_patterns.py`, which wrote the pattern and name tables, was removed with the Python training infrastructure; those tables are kept as extracted, except the date table's `finetype_types` column, which `map_cldr_date_types.py` rewrites.
 
 ## Future Data Sources
 
