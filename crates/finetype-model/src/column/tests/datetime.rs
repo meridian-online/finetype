@@ -77,6 +77,34 @@ fn test_short_date_mdy_detected() {
 }
 
 #[test]
+fn test_short_date_reading_must_parse_every_value() {
+    // 99 cannot be a day, so the day-first reading the first field points to
+    // does not parse the column; the year-first one does.
+    let values = vals(&["24-01-15", "99-12-31"]);
+    assert_eq!(
+        disambiguate_short_dates(&values),
+        Some("datetime.date.short_ymd".to_string())
+    );
+    // The first field points day-first, but no reading parses 99-12-40, so no
+    // leaf is named and the label is left to the validation veto.
+    let values = vals(&["24-01-15", "99-12-40"]);
+    assert_eq!(disambiguate_short_dates(&values), None);
+    // Values of another shape are not short dates and point to no reading.
+    for other in [
+        &["2024-01-15", "2023-12-31"][..],
+        &["99-12", "88-11"][..],
+        &["100-01-20", "200-02-21"][..],
+    ] {
+        assert_eq!(disambiguate_short_dates(&vals(other)), None, "{other:?}");
+    }
+    // A long value beside a short date does not point the short date's reading.
+    assert_eq!(
+        disambiguate_short_dates(&vals(&["01-02-03", "99-12-2040"])),
+        None
+    );
+}
+
+#[test]
 fn test_year_detection() {
     let values: Vec<String> = vec![
         "2020", "2019", "2021", "2018", "2023", "2015", "2022", "2017", "2024", "2016",

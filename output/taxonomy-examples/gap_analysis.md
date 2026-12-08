@@ -9,8 +9,8 @@ which classifies a single value with no distribution and is deliberately weak; t
 is why `finetype infer -i "#FF0000"` returns `integer_number` while a *column* of
 hex values round-trips to `color_hex`).
 
-**Headline.** 233/252 round-trip (92.5%) on v0.6.68 with each column headed by its
-own leaf name, 19 acknowledged gaps (see the 2026-12-04 update). The July reading below,
+**Headline.** 236/253 round-trip (93.3%) on v0.6.69 with each column headed by its
+own leaf name, 17 acknowledged gaps (see the 2026-12-08 update). The July reading below,
 241/249 on v0.6.47 (was 229/249 at first audit), counted seven types that only passed
 with a layer no release build loads. In July the 8 that remained were the by-design
 residuals + the deferred `excel_format` guard. Bucket D — the model-blind certainty
@@ -19,7 +19,19 @@ guards — is now 8-of-9 shipped (see the 2026-07-12 batch update below).
 Adjudicated per-type against the taxonomy + guard code (workflow `wf_62d19fcb-004`,
 21 agents). `profiled_as` = what a column of the type's own examples classifies as.
 
-**Update (2026-12-04): the baseline is re-locked at 233/252 on v0.6.68, 19 acknowledged gaps.**
+**Update (2026-12-08): the baseline is re-locked at 236/253 on v0.6.69, 17 acknowledged gaps.**
+The precision defect the 2026-12-04 update recorded is fixed. A date or time type that no
+value in a column parses as is now hard-vetoed whether or not the false-veto sweep measured
+it, and the short-date rule keeps a day-first or month-first reading only when it parses
+every `NN-NN-NN` value. So `representation.text.word` (now `word`, from `short_dmy`) and
+`short_ymd` (now `short_ymd`, from `short_dmy`) round-trip. Four other gaps changed target
+without passing. `semicolon_separated` and `rfc_2822_ordinal` moved from a wrong date label
+to `word`, and `weekday_full_month` from a wrong date label to `unknown`.
+`datetime.date.ordinal` moved from `word` to `unknown`. The last two go to `unknown` because
+their examples parse under another date format, so the veto keeps the column `unknown`
+rather than call it a word.
+
+**Update (2026-12-04): the baseline was re-locked at 233/252 on v0.6.68, 19 acknowledged gaps.**
 The July baseline (241/249) reported ten regressions and one unacknowledged fail against
 the shipped binary. None of the ten is a change in what a user runs, so all eleven are now
 acknowledged gaps rather than fixes:
@@ -40,7 +52,7 @@ acknowledged gaps rather than fixes:
   so changing examples would hide the gap, not close it. `filename -> hostname` is by
   design: `filename_recovery` excludes `hostname` as a source because `gov.md` and
   `readme.md` share a shape.
-- **One gap is a real precision defect, recorded for follow-up:** a column of
+- **One gap is a real precision defect, recorded for follow-up (fixed 2026-12-08, see above):** a column of
   `hello, world, hello-world, test_123` is typed `datetime.date.short_dmy` while 0% of
   its values parse as that date (shown as an advisory low pass, not demoted).
   `short_ymd -> short_dmy` is the same class: half its values fail the day-first format.

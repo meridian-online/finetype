@@ -61,8 +61,8 @@ pub use taxonomy::{
 };
 pub use tokenizer::Tokenizer;
 pub use validation_veto::{
-    audited_safe_labels, evaluate_validation_veto, veto_shape_fallback, ValidationVeto,
-    VETO_THRESHOLD,
+    audited_safe_labels, evaluate_validation_veto, reads_as_other_datetime, veto_shape_fallback,
+    ValidationVeto, VETO_THRESHOLD,
 };
 pub use validator::{
     resolve_label_validator, validate_column, validate_column_for_label, validate_value,

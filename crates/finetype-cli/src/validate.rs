@@ -638,19 +638,25 @@ pub(crate) fn col_validation_veto(
 /// (generic id / vocabulary) instead of an unconditional `unknown` — the
 /// precedence decision the flat Sense head cannot express. The fallback
 /// never re-asserts the vetoed label itself, and
-/// `FINETYPE_NO_VETO_FALLBACK=1` restores the pre-spec demotion. Returns
+/// `FINETYPE_NO_VETO_FALLBACK=1` restores the pre-spec demotion. A column
+/// vetoed off a date or time label whose values still pass another date or
+/// time label is a date in the wrong format, so it stays `unknown` rather than
+/// take an id or vocabulary fallback. Returns
 /// `(final_label, vetoed_type, fallback_rule)`.
 pub(crate) fn resolve_veto_outcome(
     vetoed: bool,
     predicted: &str,
     values: &[String],
+    taxonomy: Option<&finetype_core::Taxonomy>,
 ) -> (String, Option<String>, Option<&'static str>) {
     if !vetoed {
         return (predicted.to_string(), None, None);
     }
     let disabled = std::env::var("FINETYPE_NO_VETO_FALLBACK").is_ok_and(|v| v == "1");
-    if !disabled {
-        let opt: Vec<Option<&str>> = values.iter().map(|s| Some(s.as_str())).collect();
+    let opt: Vec<Option<&str>> = values.iter().map(|s| Some(s.as_str())).collect();
+    if !disabled
+        && !taxonomy.is_some_and(|t| finetype_core::reads_as_other_datetime(predicted, &opt, t))
+    {
         if let Some(fallback) = finetype_core::veto_shape_fallback(&opt) {
             // Re-asserting the SAME label the veto rejected is normally circular,
             // so a fallback equal to `predicted` demotes to `unknown`. The one
@@ -682,6 +688,34 @@ pub(crate) fn resolve_veto_outcome(
 mod tests {
     use super::*;
     use finetype_core::grade::NoteKind;
+
+    fn labels_taxonomy() -> finetype_core::Taxonomy {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labels");
+        let mut tax = finetype_core::Taxonomy::from_directory(dir).expect("load labels");
+        tax.compile_validators();
+        tax
+    }
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|v| v.to_string()).collect()
+    }
+
+    #[test]
+    fn a_date_vetoed_off_another_format_stays_unknown() {
+        let tax = labels_taxonomy();
+        let predicted = "datetime.date.dmy_space_full";
+        let dates = strings(&["Aug 10, 2020", "Aug 9, 2020", "Aug 8, 2020", "Aug 7, 2020"]);
+        assert_eq!(
+            resolve_veto_outcome(true, predicted, &dates, Some(&tax)),
+            ("unknown".to_string(), Some(predicted.to_string()), None)
+        );
+        // Eight-digit figures parse as no date, so they keep the integer fallback.
+        let figures = strings(&["17250000", "71132000", "25012600", "21601092"]);
+        let (label, _, rule) =
+            resolve_veto_outcome(true, "datetime.date.compact_dmy", &figures, Some(&tax));
+        assert_eq!(label, "representation.numeric.integer_number");
+        assert_eq!(rule, Some("veto_fallback:vocab"));
+    }
 
     #[test]
     fn column_notes_line_is_short_and_names_kinds() {

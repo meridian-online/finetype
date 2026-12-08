@@ -1,21 +1,19 @@
 {
   "acknowledged_gaps": {
-    "container.array.semicolon_separated": "datetime.date.dmy_short_slash",
+    "container.array.semicolon_separated": "representation.text.word",
     "container.array.whitespace_separated": "representation.text.plain_text",
     "container.object.csv": "representation.text.word",
     "datetime.date.compact_dmy": "representation.numeric.integer_number",
     "datetime.date.compact_mdy": "representation.identifier.numeric_code",
-    "datetime.date.ordinal": "representation.text.word",
-    "datetime.date.short_ymd": "datetime.date.short_dmy",
-    "datetime.date.weekday_full_month": "datetime.date.weekday_dmy_full",
-    "datetime.timestamp.rfc_2822_ordinal": "datetime.timestamp.rfc_2822",
+    "datetime.date.ordinal": "unknown",
+    "datetime.date.weekday_full_month": "unknown",
+    "datetime.timestamp.rfc_2822_ordinal": "representation.text.word",
     "geography.contact.calling_code": "representation.text.plain_text",
     "identity.person.username": "representation.text.word",
     "representation.discrete.ordinal": "representation.text.word",
     "representation.file.excel_format": "representation.text.plain_text",
     "representation.identifier.increment": "representation.numeric.integer_number",
     "representation.scientific.inchi": "representation.text.plain_text",
-    "representation.text.word": "datetime.date.short_dmy",
     "technology.development.calver": "datetime.date.ymd_dot",
     "technology.filesystem.filename": "technology.internet.hostname",
     "technology.identifier.tsid": "technology.identifier.ulid"
@@ -67,6 +65,7 @@
     "datetime.date.month_year_slash",
     "datetime.date.short_dmy",
     "datetime.date.short_mdy",
+    "datetime.date.short_ymd",
     "datetime.date.weekday_abbreviated_month",
     "datetime.date.weekday_dmy_full",
     "datetime.date.year_month",
@@ -190,6 +189,7 @@
     "identity.medical.loinc",
     "identity.medical.ndc",
     "identity.medical.npi",
+    "identity.occupation.soc",
     "identity.person.blood_type",
     "identity.person.email",
     "identity.person.email_display",
@@ -230,6 +230,7 @@
     "representation.text.emoji",
     "representation.text.entity_name",
     "representation.text.plain_text",
+    "representation.text.word",
     "technology.cloud.aws_arn",
     "technology.cloud.s3_uri",
     "technology.code.doi",
@@ -258,5 +259,5 @@
     "technology.internet.urn",
     "technology.internet.user_agent"
   ],
-  "round_trip": "233/252"
+  "round_trip": "236/253"
 }
