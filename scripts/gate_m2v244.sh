@@ -30,6 +30,7 @@ echo "================ CORPUS-HONEST GATE: m2v-244 — $(date) ================"
 [[ -f "$MODEL/model.safetensors" ]] || { echo "FAIL: $MODEL missing"; exit 1; }
 [[ -f "$SAMPLE" ]] || { echo "FAIL: stratified sample $SAMPLE missing"; exit 1; }
 [[ -f "$BASELINE" ]] || { echo "FAIL: standing baseline $BASELINE missing — build it once with scripts/build_standing_baseline.sh"; exit 1; }
+scripts/standing_baseline_check.sh "$BASELINE"
 
 # shellcheck disable=SC1091
 source eval/gittables/.venv/bin/activate   # pyarrow/duckdb
