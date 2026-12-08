@@ -834,7 +834,9 @@ pub struct TableGroup {
 /// validation set and validation accuracy overstates what the model has learnt.
 /// Groups are shuffled with `seed` and moved to validation until it holds at
 /// least `val_fraction` of the records; a record in no group is a unit of its
-/// own. Both returned lists are sorted.
+/// own. A group with no sibling headers is the placeholder `read_training_data`
+/// makes for a flat v1/v2 file, which carries no table information, so its
+/// records count as ungrouped. Both returned lists are sorted.
 pub fn split_by_table_group(
     n_records: usize,
     groups: &[TableGroup],
@@ -847,7 +849,7 @@ pub fn split_by_table_group(
 
     let mut grouped = vec![false; n_records];
     let mut units: Vec<Vec<usize>> = Vec::with_capacity(groups.len());
-    for group in groups {
+    for group in groups.iter().filter(|g| !g.sibling_headers.is_empty()) {
         let members: Vec<usize> = group
             .record_indices
             .iter()
@@ -3211,6 +3213,19 @@ mod tests {
             assert_eq!(val.len() + train.len(), 200);
             assert!((30..=35).contains(&val.len()), "val size {}", val.len());
         }
+    }
+
+    #[test]
+    fn split_treats_a_flat_file_placeholder_as_ungrouped() {
+        // read_training_data wraps every record of a v1/v2 file in one group
+        // with no sibling headers; that must not send them all to validation.
+        let placeholder = TableGroup {
+            record_indices: (0..20).collect(),
+            sibling_headers: Vec::new(),
+        };
+        let (val, train) = split_by_table_group(20, &[placeholder], 0.15, 3);
+        assert_eq!(val.len(), 3);
+        assert_eq!(train.len(), 17);
     }
 
     #[test]
