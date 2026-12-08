@@ -144,6 +144,29 @@ pub fn evaluate_validation_veto(
     }
 }
 
+/// Whether a column vetoed off a date or time label still reads as a date or
+/// time: at least [`VETO_THRESHOLD`] of its values pass the validation of
+/// another `datetime` label that carries a parse format. Such a column is a
+/// date in a format the prediction got wrong, not an identifier or a word, so
+/// the caller keeps it `unknown` rather than apply [`veto_shape_fallback`].
+/// Always `false` for a vetoed label outside `datetime`.
+pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: &Taxonomy) -> bool {
+    if !vetoed.starts_with("datetime.") {
+        return false;
+    }
+    taxonomy.definitions().any(|(label, def)| {
+        label != vetoed
+            && label.starts_with("datetime.")
+            && def.format_string.is_some()
+            && validate_column_for_label(values, label, taxonomy, InvalidStrategy::Quarantine)
+                .ok()
+                .is_some_and(|r| {
+                    let checked = r.stats.valid_count + r.stats.invalid_count;
+                    checked > 0 && r.stats.valid_count as f64 / checked as f64 >= VETO_THRESHOLD
+                })
+    })
+}
+
 /// Fallback label for a HARD-vetoed column, decided from value shape alone
 /// (spec 2026-06-12-veto-shape-fallback). A veto means "the asserted tight
 /// type is contradicted by the values" — but the column may still carry a
@@ -508,6 +531,35 @@ identity.person.gender_code:
         assert_eq!(veto.pass_rate, Some(0.0));
         assert!(!veto.vetoed);
         assert!(veto.advisory_low);
+    }
+
+    #[test]
+    fn a_date_in_another_format_reads_as_other_datetime() {
+        let tax = real_taxonomy();
+        // Real dates, but not short_dmy ones: another date leaf validates them.
+        let dates = opts(&["Aug 10, 2020", "Aug 9, 2020", "Aug 8, 2020", "Aug 7, 2020"]);
+        assert!(reads_as_other_datetime(
+            "datetime.date.short_dmy",
+            &dates,
+            &tax
+        ));
+        // Words, ratios and ids pass no date leaf.
+        for other in [
+            &["hello", "world", "hello-world", "test_123"][..],
+            &["3:1", "3:1", "2:1", "3:1"][..],
+            &["N200", "N201", "N202", "N203"][..],
+        ] {
+            assert!(
+                !reads_as_other_datetime("datetime.date.short_dmy", &opts(other), &tax),
+                "{other:?}"
+            );
+        }
+        // Outside datetime the check never fires.
+        assert!(!reads_as_other_datetime(
+            "identity.person.gender_code",
+            &dates,
+            &tax
+        ));
     }
 
     // === veto_shape_fallback (spec 2026-06-12-veto-shape-fallback) ===

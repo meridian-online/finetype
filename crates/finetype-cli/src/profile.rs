@@ -293,7 +293,7 @@ fn decide_label(
     let (validation_pass_rate, validation_vetoed, validation_advisory_low) =
         col_validation_veto(predicted, values, taxonomy, veto_safe, veto_enabled);
     let (label, vetoed_type, fallback_rule) =
-        resolve_veto_outcome(validation_vetoed, predicted, values);
+        resolve_veto_outcome(validation_vetoed, predicted, values, taxonomy);
     let detected_locale = if validation_vetoed {
         None
     } else {

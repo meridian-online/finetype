@@ -638,19 +638,25 @@ pub(crate) fn col_validation_veto(
 /// (generic id / vocabulary) instead of an unconditional `unknown` — the
 /// precedence decision the flat Sense head cannot express. The fallback
 /// never re-asserts the vetoed label itself, and
-/// `FINETYPE_NO_VETO_FALLBACK=1` restores the pre-spec demotion. Returns
+/// `FINETYPE_NO_VETO_FALLBACK=1` restores the pre-spec demotion. A column
+/// vetoed off a date or time label whose values still pass another date or
+/// time label is a date in the wrong format, so it stays `unknown` rather than
+/// take an id or vocabulary fallback. Returns
 /// `(final_label, vetoed_type, fallback_rule)`.
 pub(crate) fn resolve_veto_outcome(
     vetoed: bool,
     predicted: &str,
     values: &[String],
+    taxonomy: Option<&finetype_core::Taxonomy>,
 ) -> (String, Option<String>, Option<&'static str>) {
     if !vetoed {
         return (predicted.to_string(), None, None);
     }
     let disabled = std::env::var("FINETYPE_NO_VETO_FALLBACK").is_ok_and(|v| v == "1");
-    if !disabled {
-        let opt: Vec<Option<&str>> = values.iter().map(|s| Some(s.as_str())).collect();
+    let opt: Vec<Option<&str>> = values.iter().map(|s| Some(s.as_str())).collect();
+    let still_a_date =
+        taxonomy.is_some_and(|t| finetype_core::reads_as_other_datetime(predicted, &opt, t));
+    if !disabled && !still_a_date {
         if let Some(fallback) = finetype_core::veto_shape_fallback(&opt) {
             // Re-asserting the SAME label the veto rejected is normally circular,
             // so a fallback equal to `predicted` demotes to `unknown`. The one
