@@ -65,7 +65,20 @@ pub(crate) fn cmd_mcp() -> Result<()> {
 ///
 /// `detected_locale` is omitted to keep the 6-column TSV contract parsed by
 /// `scripts/compare_composed_records.py` stable.
-pub(crate) fn cmd_resharpen(input: PathBuf, output: PathBuf, model: PathBuf) -> Result<()> {
+///
+/// The taxonomy is read from `taxonomy` (default `labels`, relative to the
+/// working directory), as every other command reads it, so the same binary run
+/// from a checkout with older YAML labels columns differently. It once did: a
+/// gate run from a checkout that predated the alpha-3 country-code leaf lost 24
+/// alpha-3 recoveries, and a rerun from an up-to-date checkout regained them,
+/// which read as nondeterminism. So the run names the taxonomy it loaded and
+/// warns when that differs from the one compiled into the binary.
+pub(crate) fn cmd_resharpen(
+    input: PathBuf,
+    output: PathBuf,
+    model: PathBuf,
+    taxonomy: Option<PathBuf>,
+) -> Result<()> {
     use finetype_model::{ColumnClassifier, ColumnConfig};
     use std::io::{BufRead, BufReader, BufWriter, Write};
 
@@ -76,7 +89,16 @@ pub(crate) fn cmd_resharpen(input: PathBuf, output: PathBuf, model: PathBuf) -> 
     let mb = load_multi_branch_classifier(&model)?;
     let mut cc = ColumnClassifier::with_multi_branch(mb, config);
     wire_model2vec(&mut cc);
-    let mut taxonomy = load_taxonomy(&PathBuf::from("labels"))?;
+    // An explicit --taxonomy must exist: falling back to the built-in copy would
+    // label the run with a taxonomy nobody asked for.
+    if let Some(path) = &taxonomy {
+        if !path.exists() {
+            anyhow::bail!("resharpen: taxonomy {} not found", path.display());
+        }
+    }
+    let taxonomy_path = taxonomy.unwrap_or_else(|| PathBuf::from("labels"));
+    let mut taxonomy = load_taxonomy(&taxonomy_path)?;
+    report_resharpen_taxonomy(&taxonomy_path, &taxonomy);
     taxonomy.compile_validators();
     taxonomy.compile_locale_validators();
     cc.set_taxonomy(taxonomy);
@@ -123,6 +145,66 @@ pub(crate) fn cmd_resharpen(input: PathBuf, output: PathBuf, model: PathBuf) -> 
     out.flush()?;
     eprintln!("resharpen: composed {} columns -> {}", n, output.display());
     Ok(())
+}
+
+/// Print, on stderr, which taxonomy a `resharpen` run loaded, and warn when it
+/// differs from the taxonomy compiled into this binary.
+fn report_resharpen_taxonomy(taxonomy_path: &std::path::Path, taxonomy: &finetype_core::Taxonomy) {
+    if !taxonomy_path.exists() {
+        eprintln!(
+            "resharpen: taxonomy built into this binary ({} leaves; {} not found)",
+            taxonomy.len(),
+            taxonomy_path.display()
+        );
+        return;
+    }
+    let shown =
+        std::fs::canonicalize(taxonomy_path).unwrap_or_else(|_| taxonomy_path.to_path_buf());
+    eprintln!(
+        "resharpen: taxonomy from {} ({} leaves)",
+        shown.display(),
+        taxonomy.len()
+    );
+    #[cfg(feature = "embed-models")]
+    if let Ok(built_in) = finetype_core::Taxonomy::from_yamls(embedded::TAXONOMY_YAMLS) {
+        let diff = taxonomy_differences(taxonomy, &built_in);
+        if !diff.is_empty() {
+            let list = |keys: &[String]| {
+                let first: Vec<&str> = keys.iter().take(5).map(String::as_str).collect();
+                let more = if keys.len() > first.len() {
+                    ", ..."
+                } else {
+                    ""
+                };
+                format!("{}{more}", first.join(", "))
+            };
+            let mut parts = Vec::new();
+            if !diff.only_in_second.is_empty() {
+                parts.push(format!(
+                    "{} leaves missing from it ({})",
+                    diff.only_in_second.len(),
+                    list(&diff.only_in_second)
+                ));
+            }
+            if !diff.only_in_first.is_empty() {
+                parts.push(format!(
+                    "{} leaves the binary does not know ({})",
+                    diff.only_in_first.len(),
+                    list(&diff.only_in_first)
+                ));
+            }
+            if !diff.changed.is_empty() {
+                parts.push(format!("{} leaves defined differently", diff.changed.len()));
+            }
+            eprintln!(
+                "resharpen: warning: {} is not the taxonomy this binary was built with: {}. \
+                 Results follow the taxonomy on disk, so a run from another checkout can label \
+                 columns differently; pass --taxonomy to choose it.",
+                shown.display(),
+                parts.join("; ")
+            );
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

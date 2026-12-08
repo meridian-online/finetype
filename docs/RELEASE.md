@@ -121,7 +121,7 @@ every emitted field — and `evidence/half-precision-value-encoder.md` is the re
 produced, with the committed diff JSONs beside it. Use
 `scripts/compare_composed_records.py` for the fields Sharpen can move.
 
-Two traps that measurement found, both of which will bite the next person:
+Three traps that measurement found, each of which will bite the next person:
 
 - **Always run a same-binary repeat first when measuring a whole-record diff.** Earlier builds before locale tie-handling was fixed moved `detected_locale` from run to run on tied locale patterns (eight consecutive profiles of one fixed column returned six distinct locales); `detect_locale_from_validation` now omits locale on ties so `detected_locale` is run-to-run stable, but running a same-binary repeat first still verifies the noise floor before attributing any field flip to a dtype change.
 - **The fast corpus-honest gate cannot see an encoder change at all.**
@@ -130,6 +130,13 @@ Two traps that measurement found, both of which will bite the next person:
   cached sense labels without the value encode. Both arms therefore carry the *same*
   encoder output whatever the artifact says, so the gate returns green by construction. Do
   not quote it here.
+- **`resharpen` reads the taxonomy from `labels/` in the working directory**, not from the
+  binary. Run from a checkout with older YAML, the same binary labels columns differently:
+  a run from a checkout that predated the alpha-3 country-code leaf lost all 24 of its
+  recoveries on the 33k sample, and a rerun from an up-to-date checkout regained them,
+  which looked like nondeterminism. Each run now prints the taxonomy it loaded and warns
+  when it is not the one the binary was built with; pin it with `--taxonomy <dir>` when the
+  output lives in another checkout.
 
 Use the `profile` path, not the offline one, and know why. The offline scorer,
 `predict_multibranch`, takes its branch features **precomputed** from an FTMB, so whether
