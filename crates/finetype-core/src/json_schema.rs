@@ -285,9 +285,13 @@ fn attach_enum_domain(prop: &mut serde_json::Map<String, Value>, col: &TableSche
 /// surfaces sample values as JSON Schema `examples`.
 ///
 /// Verbosity contract (PR #51, extended to type-mode in card 0006): the
-/// returned schema carries exactly two `x-finetype-*` extensions —
-/// `x-finetype-label` (the canonical type key) and `x-finetype-pii`
-/// (boolean from the taxonomy). (`x-finetype-canonical` and
+/// returned schema carries `x-finetype-label` (the canonical type key),
+/// `x-finetype-pii` (boolean from the taxonomy) and, when the definition
+/// names one, `x-finetype-icon` (its library-agnostic icon name, the glyph a
+/// UI draws beside the type; absent for a definition without an icon, never
+/// null or empty). The icon is the one extension here not derivable from the
+/// label by a reader without the taxonomy, which is why it is carried.
+/// (`x-finetype-canonical` and
 /// `x-finetype-historic` are the documented exception, and only on a table
 /// column schema; a per-type schema never carries them.) The pre-existing CLI emitter only
 /// surfaced `x-finetype-pii`; card 0006 adds `x-finetype-label` so both
@@ -333,9 +337,12 @@ pub fn emit_type_schema(label: &str, def: &Definition) -> Value {
         }
     }
 
-    // Verbosity contract: label + pii only.
+    // Verbosity contract: label + pii, plus the icon when the definition names one.
     schema.insert("x-finetype-label".into(), json!(label));
     schema.insert("x-finetype-pii".into(), json!(def.pii.unwrap_or(false)));
+    if let Some(icon) = def.icon.as_deref().filter(|i| !i.trim().is_empty()) {
+        schema.insert("x-finetype-icon".into(), json!(icon));
+    }
 
     Value::Object(schema)
 }
@@ -557,7 +564,37 @@ identity.test.plain:
     }
 
     #[test]
-    fn emit_type_schema_email_carries_label_and_pii_only() {
+    fn emit_type_schema_carries_the_definition_icon() {
+        let taxonomy = Taxonomy::from_directory(labels_path()).expect("load taxonomy");
+        let def = taxonomy
+            .get("finance.banking.aba_routing")
+            .expect("aba_routing definition present");
+        let schema = emit_type_schema("finance.banking.aba_routing", def);
+        assert_eq!(
+            schema.get("x-finetype-icon").and_then(|v| v.as_str()),
+            Some("building-bank"),
+        );
+    }
+
+    #[test]
+    fn emit_type_schema_omits_the_icon_when_the_definition_has_none() {
+        let taxonomy = Taxonomy::from_yaml(
+            r#"
+identity.test.noicon:
+  title: "No icon"
+  validation:
+    type: string
+"#,
+        )
+        .expect("parse taxonomy");
+        let def = taxonomy.get("identity.test.noicon").expect("definition");
+        let schema = emit_type_schema("identity.test.noicon", def);
+        assert!(schema.get("x-finetype-icon").is_none());
+        assert_eq!(schema.get("x-finetype-pii"), Some(&json!(false)));
+    }
+
+    #[test]
+    fn emit_type_schema_email_carries_label_pii_and_icon_only() {
         let taxonomy = Taxonomy::from_directory(labels_path()).expect("load taxonomy");
         let def = taxonomy
             .get("identity.person.email")
@@ -585,6 +622,11 @@ identity.test.plain:
             schema.get("x-finetype-pii").and_then(|v| v.as_bool()),
             Some(true),
             "email is PII"
+        );
+        assert_eq!(
+            schema.get("x-finetype-icon").and_then(|v| v.as_str()),
+            Some("mail"),
+            "x-finetype-icon should carry the definition's icon"
         );
 
         // Dropped extensions absent (verbosity contract from PR #51).
