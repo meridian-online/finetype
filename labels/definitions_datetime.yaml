@@ -2579,10 +2579,17 @@ datetime.timestamp.sql_microseconds_offset:
   title: SQL Timestamp with Microseconds and Offset
   description: >
     A date and time to the microsecond with a full UTC offset, such as
-    2024-01-15 14:30:00.123456+00:00. You'll meet it in PostgreSQL output.
+    2024-06-01 08:15:30.789012+05:30. You'll meet it in Python and PostgreSQL
+    output.
 
-    PostgreSQL TIMESTAMPTZ output format. Space-separated date and time
-    with 6-digit microseconds and full timezone offset.
+    Space-separated date and time with 6-digit microseconds and a +HH:MM
+    offset. Python's str() of a datetime with an offset writes this form when
+    the microseconds are non-zero (2024-01-15 14:30:00.123456+00:00), and
+    isoformat(sep=' ', timespec='microseconds') writes it always, a zero
+    fraction included. PostgreSQL's ISO output style for TIMESTAMPTZ writes it
+    only when the offset has minutes and the fraction is non-zero: it writes a
+    whole-hour offset as hours only (-05) and leaves out a zero fraction, the
+    form pg_short_offset covers.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMPTZ
@@ -2610,8 +2617,10 @@ datetime.timestamp.sql_microseconds_offset:
   canonical: "https://www.iso.org/standard/76583.html"
   references: null
   notes: >
-    New in format coverage expansion. PostgreSQL TIMESTAMPTZ default output.
-    Distinct from iso_8601_micros_offset by space (not T) separator.
+    New in format coverage expansion. PostgreSQL's TIMESTAMPTZ output matches
+    it only for an offset with minutes (+05:30) and a non-zero fraction; see
+    https://www.postgresql.org/docs/current/datatype-datetime.html (Date/Time
+    Output). Distinct from iso_8601_micros_offset by space (not T) separator.
 
 datetime.timestamp.pg_short_offset:
   title: PostgreSQL Short Offset
