@@ -166,6 +166,7 @@ cannot see the upload. Set it to the model repository's current head, which hold
 
 ```bash
 REV=$(curl -sf https://huggingface.co/api/models/meridian-online/finetype-model | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+printf '%s' "$REV" | grep -Eq '^[0-9a-f]{40}$' || { echo "could not read the model repository's head; pin left unchanged"; exit 1; }
 sed -i.bak "s/^[0-9a-f]\{40\}$/$REV/" .github/model-revision && rm .github/model-revision.bak
 curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/{model_name}/model.safetensors" >/dev/null && echo "pinned $REV"
 ```
