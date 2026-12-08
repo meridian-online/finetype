@@ -545,7 +545,7 @@ test_release test_debug test_extension_release test_extension_debug: export FINE
 model_revision_pinned:
 	@test -n "$(MODEL_REVISION)" || { echo "ERROR: .github/model-revision holds no 40-character commit id; the SQL tests will not load the model from main." >&2; exit 1; }
 
-test_extension_release test_extension_debug: model_revision_pinned
+test_extension_release_internal test_extension_debug_internal: model_revision_pinned
 
 clean_ext:     clean_build
 clean_ext_all: clean_configure clean_build
