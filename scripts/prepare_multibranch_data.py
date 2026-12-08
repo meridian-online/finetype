@@ -931,24 +931,58 @@ def filter_eval_leakage(columns_by_type, eval_hashes, min_values):
                 # Defensive: handle 3-tuples (label, values, header) if seen
                 header = entry[-1]
                 values = entry[-2]
-
-            stats["total_values_seen"] += len(values)
-            filtered_values = []
-            column_affected = False
-            for v in values:
-                if _eval_row_hash(header or "", str(v)) in eval_hashes:
-                    stats["values_removed"] += 1
-                    column_affected = True
-                    continue
-                filtered_values.append(v)
-            if column_affected:
-                stats["columns_affected"] += 1
-            if len(filtered_values) >= min_values:
+            filtered_values = _filter_column_leakage(
+                values, header, eval_hashes, min_values, stats)
+            if filtered_values is not None:
                 kept_cols.append((filtered_values, header))
-            else:
-                stats["columns_dropped"] += 1
         if kept_cols:
             out[type_key] = kept_cols
+    return out, stats
+
+
+def _filter_column_leakage(values, header, eval_hashes, min_values, stats):
+    """Drop one column's values that hash into the eval set (ac-07).
+
+    Returns the surviving values, or None when fewer than min_values remain.
+    Counts into stats as filter_eval_leakage documents.
+    """
+    stats["total_values_seen"] += len(values)
+    filtered_values = []
+    column_affected = False
+    for v in values:
+        if _eval_row_hash(header or "", str(v)) in eval_hashes:
+            stats["values_removed"] += 1
+            column_affected = True
+            continue
+        filtered_values.append(v)
+    if column_affected:
+        stats["columns_affected"] += 1
+    if len(filtered_values) >= min_values:
+        return filtered_values
+    stats["columns_dropped"] += 1
+    return None
+
+
+def filter_eval_leakage_ordered(ordered_columns, eval_hashes, min_values):
+    """filter_eval_leakage for the source-ordered (label, values, header) list.
+
+    The table-grouped (v3/v4) build reads the ordered list, not the per-type
+    dict, so the firewall has to reach it too. Returns (filtered_list, stats).
+    """
+    stats = {
+        "total_values_seen": 0,
+        "values_removed": 0,
+        "columns_dropped": 0,
+        "columns_affected": 0,
+    }
+    if not eval_hashes:
+        return ordered_columns, stats
+    out = []
+    for label, values, header in ordered_columns:
+        filtered_values = _filter_column_leakage(
+            values, header, eval_hashes, min_values, stats)
+        if filtered_values is not None:
+            out.append((label, filtered_values, header))
     return out, stats
 
 
@@ -1480,8 +1514,8 @@ def decontaminate_subtypes(columns_by_type, min_values=5):
 
         filtered_cols = []
         for vals, hdr in original_cols:
-            clean_vals = [v for v in vals if not pattern.match(str(v))]
-            if len(clean_vals) >= min_values:
+            clean_vals = _decontaminate_column(pattern, vals, min_values)
+            if clean_vals is not None:
                 filtered_cols.append((clean_vals, hdr))
 
         values_removed = original_values - sum(len(vals) for vals, _ in filtered_cols)
@@ -1508,6 +1542,108 @@ def decontaminate_subtypes(columns_by_type, min_values=5):
         stats["total_columns_dropped"] += cols_dropped
 
     return columns_by_type, stats
+
+
+def _decontaminate_column(pattern, vals, min_values):
+    """One column's values without those matching the subtype pattern, or None
+    when fewer than min_values remain (the column is dropped)."""
+    clean_vals = [v for v in vals if not pattern.match(str(v))]
+    return clean_vals if len(clean_vals) >= min_values else None
+
+
+def decontaminate_ordered(ordered_columns, min_values=5):
+    """decontaminate_subtypes for the source-ordered (label, values, header) list,
+    applying the same per-value rule so the table-grouped build sees the same
+    values as the per-type dict."""
+    out = []
+    for label, vals, hdr in ordered_columns:
+        rule = _DECONTAMINATION_RULES.get(label)
+        if rule is None:
+            out.append((label, vals, hdr))
+            continue
+        clean_vals = _decontaminate_column(rule["pattern"], vals, min_values)
+        if clean_vals is not None:
+            out.append((label, clean_vals, hdr))
+    return out
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Source-ordered distilled list
+#
+# Distilled columns are held twice: per type (`distilled`, a dict read by the
+# cap, blend and coverage steps) and in source-file order (`ordered_distilled`,
+# the list the table-grouped v3/v4 build groups by proximity and writes). A step
+# that changes one must change the other, or the build writes columns the step
+# meant to drop or alter. sync_ordered_distilled carries a column-selecting step
+# across; value-changing steps have an *_ordered twin; check_ordered_in_sync
+# refuses a build whose two views disagree.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+def _column_key(label, values, header):
+    return (label, tuple(values), header)
+
+
+def sync_ordered_distilled(ordered_columns, columns_by_type):
+    """Keep the ordered entries whose column survives in columns_by_type.
+
+    Source order is preserved and duplicates are matched one for one, so a
+    column the dict kept once is kept once here.
+    """
+    remaining = Counter(
+        _column_key(label, vals, hdr)
+        for label, cols in columns_by_type.items()
+        for vals, hdr in cols
+    )
+    kept = []
+    for label, vals, hdr in ordered_columns:
+        key = _column_key(label, vals, hdr)
+        if remaining[key] > 0:
+            remaining[key] -= 1
+            kept.append((label, vals, hdr))
+    return kept
+
+
+def check_ordered_in_sync(ordered_columns, columns_by_type):
+    """Return a description of how the two views differ, or None when they hold
+    the same columns."""
+    in_dict = Counter(
+        _column_key(label, vals, hdr)
+        for label, cols in columns_by_type.items()
+        for vals, hdr in cols
+    )
+    in_ordered = Counter(_column_key(*entry) for entry in ordered_columns)
+    if in_dict == in_ordered:
+        return None
+    only_ordered = sum((in_ordered - in_dict).values())
+    only_dict = sum((in_dict - in_ordered).values())
+    return (f"{only_ordered} column(s) only in the ordered list, "
+            f"{only_dict} only in the per-type dict")
+
+
+def augment_ordered_columns(ordered_columns, augmentation_rate, rng):
+    """augment_columns for the source-ordered (label, values, header) list."""
+    stats = {"total_columns": 0, "augmented_columns": 0, "by_type": Counter()}
+    out = []
+    for label, values, header in ordered_columns:
+        stats["total_columns"] += 1
+        if rng.random() < augmentation_rate:
+            aug_values, aug_type = augment_column(values, rng)
+            if aug_type:
+                stats["augmented_columns"] += 1
+                stats["by_type"][aug_type] += 1
+                out.append((label, aug_values, header))
+                continue
+        out.append((label, values, header))
+    return out, stats
+
+
+def columns_by_label(ordered_columns):
+    """Rebuild the per-type dict from the ordered list."""
+    out = defaultdict(list)
+    for label, vals, hdr in ordered_columns:
+        out[label].append((vals, hdr))
+    return dict(out)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -2984,13 +3120,9 @@ def main():
         print(f"  Total columns dropped: {decontam_stats['total_columns_dropped']}")
         print(f"  Remaining: {total_d_cols_after} columns across {len(distilled)} types")
         total_d_cols = total_d_cols_after
-        # Rebuild ordered_distilled to match decontaminated distilled
-        # (ordered_distilled still has original values — rebuild from columns_by_type)
-        ordered_distilled = [
-            (label, vals, hdr) for label, vals, hdr in ordered_distilled
-            if label not in _DECONTAMINATION_RULES
-            or not all(_DECONTAMINATION_RULES[label]["pattern"].match(str(v)) for v in vals)
-        ]
+        # The table-grouped build reads ordered_distilled: apply the same
+        # per-value rule to it.
+        ordered_distilled = decontaminate_ordered(ordered_distilled, min_values)
 
     # ─── Cap distilled columns per type (v13 AC-04) ───────────────
     if distilled_cap > 0:
@@ -3003,6 +3135,9 @@ def main():
             print(f"  Total dropped: {cap_stats['total_dropped_columns']} columns")
             print(f"  Remaining: {total_d_cols_after} columns across {len(distilled)} types")
             total_d_cols = total_d_cols_after
+            # The table-grouped build reads ordered_distilled: drop the capped
+            # columns there too.
+            ordered_distilled = sync_ordered_distilled(ordered_distilled, distilled)
         else:
             print(f"  No types exceeded cap")
 
@@ -3018,15 +3153,7 @@ def main():
         print(f"  Excluded {excluded} columns ({excluded/max(total_d_cols,1):.1%} of distilled)")
         print(f"  Remaining: {total_d_cols_after} columns across {len(distilled)} types")
         total_d_cols = total_d_cols_after
-        # Rebuild ordered_distilled to match filtered distilled
-        distilled_set = set()
-        for type_key, cols in distilled.items():
-            for vals, hdr in cols:
-                distilled_set.add((type_key, tuple(vals), hdr))
-        ordered_distilled = [
-            (label, vals, hdr) for label, vals, hdr in ordered_distilled
-            if (label, tuple(vals), hdr) in distilled_set
-        ]
+        ordered_distilled = sync_ordered_distilled(ordered_distilled, distilled)
 
     # ─── Eval dataset contamination check (AC-5f) ───────────────
     # Note: Sherlock distilled data doesn't carry source-file metadata, so
@@ -3186,6 +3313,9 @@ def main():
                 for cols in list(distilled.values()) + list(synthetic.values())
             )
             distilled, d_leak = filter_eval_leakage(distilled, eval_hashes, min_values)
+            # The table-grouped build reads ordered_distilled: firewall it too.
+            ordered_distilled, _ = filter_eval_leakage_ordered(
+                ordered_distilled, eval_hashes, min_values)
             synthetic, s_leak = filter_eval_leakage(synthetic, eval_hashes, min_values)
             print(f"  Distilled: removed {d_leak['values_removed']:,} / "
                   f"{d_leak['total_values_seen']:,} values "
@@ -3257,11 +3387,34 @@ def main():
             print(f"  Review blend_ratio_stats in manifest before proceeding.")
             # Don't halt automatically — the overnight script checks the manifest
 
+    # ─── The table-grouped build reads ordered_distilled ────────
+    # Every step above that changed `distilled` must have changed
+    # ordered_distilled the same way; refuse to build a corpus where they differ.
+    if output_format != "v2":
+        mismatch = check_ordered_in_sync(ordered_distilled, distilled)
+        if mismatch:
+            print(f"ERROR: distilled columns the table-grouped build would write "
+                  f"differ from the filtered set: {mismatch}", file=sys.stderr)
+            sys.exit(1)
+
     # ─── Apply augmentation (AC-2) ──────────────────────────────
     augmentation_stats = None
     if augmentation_rate > 0:
         print(f"\nApplying value-level augmentation ({augmentation_rate:.0%} of columns)...")
-        blended, augmentation_stats = augment_columns(blended, augmentation_rate, rng)
+        if output_format == "v2":
+            blended, augmentation_stats = augment_columns(blended, augmentation_rate, rng)
+        else:
+            # The table-grouped build reads synthetic + ordered_distilled, not
+            # `blended`, so augment the columns it writes.
+            synthetic, s_aug = augment_columns(synthetic, augmentation_rate, rng)
+            ordered_distilled, d_aug = augment_ordered_columns(
+                ordered_distilled, augmentation_rate, rng)
+            distilled = columns_by_label(ordered_distilled)
+            augmentation_stats = {
+                "total_columns": s_aug["total_columns"] + d_aug["total_columns"],
+                "augmented_columns": s_aug["augmented_columns"] + d_aug["augmented_columns"],
+                "by_type": s_aug["by_type"] + d_aug["by_type"],
+            }
         print(f"  Augmented {augmentation_stats['augmented_columns']}/{augmentation_stats['total_columns']} columns")
         print(f"  Augmentation types: {dict(augmentation_stats['by_type'])}")
 

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""The table-grouped training build writes the columns its filters chose.
+
+prepare_multibranch_data.py holds distilled columns twice: per type, where the
+cap, decontamination, eval-leakage filter and augmentation run, and in source
+order, which is what the table-grouped (v3/v4) build groups and writes. Each of
+those steps once changed only the per-type copy, so the written corpus carried
+capped, contaminated, eval-leaked and unaugmented columns. These tests run
+main() with the finetype binary stubbed out and inspect what reaches the build.
+
+Run: python3 scripts/test_prepare_corpus_wiring.py
+"""
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import prepare_multibranch_data as pmd  # noqa: E402
+from eval_leakage import row_hash  # noqa: E402  # pyright: ignore[reportMissingImports]
+
+LABEL = "representation.text.word"
+URL = "technology.internet.url"
+SYN = "representation.numeric.integer_number"
+
+
+def _distilled(columns):
+    """Fake load_distilled_columns: columns is a list of (label, values, header)."""
+    def load(path, min_values, label_remap=None, include_column_level_types=False):
+        by_type = {}
+        for label, vals, hdr in columns:
+            by_type.setdefault(label, []).append((list(vals), hdr))
+        ordered = [(label, list(vals), hdr) for label, vals, hdr in columns]
+        stats = dict.fromkeys(
+            ["total_rows", "qualifying_rows", "sparse_rows", "parse_errors",
+             "empty_label", "excluded_column_types", "remapped_labels",
+             "total_values"], 0)
+        return by_type, ordered, stats
+    return load
+
+
+def run_main(columns, extra_args, eval_hashes=()):
+    """Run main() on the given distilled columns; return what the build got."""
+    captured = {}
+
+    def fake_pipeline(synthetic, ordered_distilled, finetype_bin, output_path, *a, **kw):
+        captured["synthetic"] = synthetic
+        captured["ordered"] = ordered_distilled
+        Path(output_path).write_bytes(b"")
+        return 0, 0, 0
+
+    def fake_synthetic(finetype_bin, n, seed, min_values, **kw):
+        return {SYN: [([str(i * 10 + j) for j in range(10)], "count") for i in range(4)]}
+
+    saved = {name: getattr(pmd, name) for name in
+             ("load_taxonomy_types", "load_distilled_columns",
+              "generate_synthetic_columns", "_run_v3_pipeline")}
+    saved_argv = sys.argv
+    try:
+        pmd.load_taxonomy_types = lambda bin_: {LABEL, URL, SYN}
+        pmd.load_distilled_columns = _distilled(columns)
+        pmd.generate_synthetic_columns = fake_synthetic
+        pmd._run_v3_pipeline = fake_pipeline
+        with tempfile.TemporaryDirectory() as tmp:
+            hashes = Path(tmp) / "row_hashes.tsv"
+            hashes.write_text("".join(f"ds\tcol\trow\t{h}\n" for h in eval_hashes))
+            sys.argv = ["prepare_multibranch_data.py",
+                        "--distilled", str(Path(tmp) / "unused.csv.gz"),
+                        "--distilled-v4-dir", str(Path(tmp) / "no-v4"),
+                        "--label-remap", str(Path(tmp) / "no-remap.json"),
+                        "--eval-row-hashes", str(hashes),
+                        "--output", str(Path(tmp) / "out.ftmb"),
+                        "--format", "v4", "--skip-preflight",
+                        *extra_args]
+            pmd.main()
+    finally:
+        for name, fn in saved.items():
+            setattr(pmd, name, fn)
+        sys.argv = saved_argv
+    return captured
+
+
+def _words(n_cols, prefix="w"):
+    return [(LABEL, [f"{prefix}{i}_{j}" for j in range(8)], f"h{i}") for i in range(n_cols)]
+
+
+def test_cap_binds_without_label_validation():
+    got = run_main(_words(10), ["--distilled-cap", "3"])
+    n = sum(1 for label, _, _ in got["ordered"] if label == LABEL)
+    assert n == 3, f"cap of 3 let {n} columns reach the build"
+
+
+def test_augmentation_reaches_the_build():
+    original = pmd.augment_column
+    pmd.augment_column = lambda values, rng: ([v + "~aug" for v in values], "marker")
+    try:
+        got = run_main(_words(5), ["--augmentation-rate", "1.0"])
+    finally:
+        pmd.augment_column = original
+    for label, vals, _ in got["ordered"]:
+        assert all(v.endswith("~aug") for v in vals), f"distilled {label} column not augmented"
+    for label, cols in got["synthetic"].items():
+        for vals, _ in cols:
+            assert all(v.endswith("~aug") for v in vals), f"synthetic {label} column not augmented"
+
+
+def test_eval_leakage_filter_reaches_distilled():
+    cols = _words(3)
+    leaked_label, leaked_vals, leaked_hdr = cols[0]
+    got = run_main(cols, [], eval_hashes=[row_hash(leaked_hdr, leaked_vals[0])])
+    written = [v for _, vals, _ in got["ordered"] for v in vals]
+    assert leaked_vals[0] not in written, "an eval value reached the build"
+    assert len(written) == 3 * 8 - 1
+
+
+def test_decontamination_reaches_distilled():
+    vals = ["https://a.example/1", "data:text/plain,x", "https://a.example/2",
+            "https://a.example/3", "https://a.example/4", "https://a.example/5"]
+    got = run_main([(URL, vals, "link")] + _words(2), ["--decontaminate"])
+    urls = [v for label, vs, _ in got["ordered"] if label == URL for v in vs]
+    assert "data:text/plain,x" not in urls, "a data: URI stayed in a url column"
+    assert len(urls) == 5
+
+
+def test_shipped_recipe_flags_pass_the_consistency_guard():
+    # The flags scripts/overnight_m2v_244.sh passes. main() exits non-zero when
+    # the per-type and ordered views disagree, so reaching the build is the check.
+    vals = ["https://a.example/1", "data:text/plain,x", "https://a.example/2",
+            "https://a.example/3", "https://a.example/4", "https://a.example/5"]
+    cols = [(URL, vals, "link")] + _words(12) + _words(3, prefix="v")
+    got = run_main(cols, ["--ratio-distilled", "0.7", "--augmentation-rate", "0.35",
+                          "--filter-distilled", "--decontaminate", "--distilled-cap", "4",
+                          "--hard-negatives", "3", "--accounting-negatives", "2",
+                          "--status-negatives", "1", "--seed", "42"])
+    assert sum(1 for label, _, _ in got["ordered"] if label == LABEL) == 4
+
+
+def test_sync_keeps_source_order_and_duplicates():
+    a = (LABEL, ["x"], "h")
+    b = (URL, ["y"], "h")
+    ordered = [a, b, a, b, a]
+    kept = pmd.sync_ordered_distilled(ordered, {LABEL: [(["x"], "h")] * 2, URL: [(["y"], "h")]})
+    assert kept == [a, b, a]
+
+
+def test_check_ordered_in_sync_reports_a_difference():
+    ordered = [(LABEL, ["x"], "h"), (LABEL, ["z"], "h")]
+    assert pmd.check_ordered_in_sync(ordered, {LABEL: [(["x"], "h"), (["z"], "h")]}) is None
+    assert pmd.check_ordered_in_sync(ordered, {LABEL: [(["x"], "h")]}) is not None
+
+
+if __name__ == "__main__":
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
+    failed = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"ok   {name}")
+        except AssertionError as e:
+            failed += 1
+            print(f"FAIL {name}: {e}")
+    print(f"{len(tests) - failed}/{len(tests)} passed")
+    sys.exit(1 if failed else 0)
