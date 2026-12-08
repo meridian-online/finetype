@@ -130,6 +130,13 @@ Two traps that measurement found, both of which will bite the next person:
   cached sense labels without the value encode. Both arms therefore carry the *same*
   encoder output whatever the artifact says, so the gate returns green by construction. Do
   not quote it here.
+- **`resharpen` reads the taxonomy from `labels/` in the working directory**, not from the
+  binary. Run from a checkout with older YAML, the same binary labels columns differently:
+  a run from a checkout that predated the alpha-3 country-code leaf lost all 24 of its
+  recoveries on the 33k sample, and a rerun from an up-to-date checkout regained them,
+  which looked like nondeterminism. Each run now prints the taxonomy it loaded and warns
+  when it is not the one the binary was built with; pin it with `--taxonomy <dir>` when the
+  output lives in another checkout.
 
 Use the `profile` path, not the offline one, and know why. The offline scorer,
 `predict_multibranch`, takes its branch features **precomputed** from an FTMB, so whether

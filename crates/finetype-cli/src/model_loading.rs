@@ -106,6 +106,47 @@ pub(crate) fn wire_model2vec(cc: &mut finetype_model::ColumnClassifier) {
 }
 
 /// Load taxonomy from a file or directory.
+/// How two taxonomies differ, leaf by leaf, each list sorted.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct TaxonomyDifferences {
+    /// Leaves only the first taxonomy defines.
+    pub only_in_first: Vec<String>,
+    /// Leaves only the second taxonomy defines.
+    pub only_in_second: Vec<String>,
+    /// Leaves both define, with some field (validator, enum, transform, text)
+    /// written differently.
+    pub changed: Vec<String>,
+}
+
+impl TaxonomyDifferences {
+    pub fn is_empty(&self) -> bool {
+        self.only_in_first.is_empty() && self.only_in_second.is_empty() && self.changed.is_empty()
+    }
+}
+
+pub(crate) fn taxonomy_differences(first: &Taxonomy, second: &Taxonomy) -> TaxonomyDifferences {
+    let mut out = TaxonomyDifferences::default();
+    for key in first.labels() {
+        match second.get(key) {
+            None => out.only_in_first.push(key.clone()),
+            Some(other) => {
+                let a = serde_json::to_value(first.get(key)).ok();
+                let b = serde_json::to_value(other).ok();
+                if a != b {
+                    out.changed.push(key.clone());
+                }
+            }
+        }
+    }
+    out.only_in_second = second
+        .labels()
+        .iter()
+        .filter(|k| first.get(k).is_none())
+        .cloned()
+        .collect();
+    out
+}
+
 pub(crate) fn load_taxonomy(path: &PathBuf) -> Result<Taxonomy> {
     if path.exists() {
         if path.is_dir() {
