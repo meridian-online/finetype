@@ -377,6 +377,8 @@ that bundled DuckDB 1.5.3 triggers. Train from source with
 `cargo run --features train -- train-multi-branch ...`; the GPU training
 scripts already pass `--features metal`/`cuda`, so they get it automatically.
 
+`FINETYPE_INJECT_LABEL=<label>` replaces the model's label before Sharpen runs, only in a build with the non-default `inject-label` feature. It exists so another model's predictions can be scored through the real Sharpen stack: `scripts/compose_predictions.py` builds such a binary under `target/inject-label` and uses it. No shipped build, CLI or extension, reads the variable.
+
 The hide mechanism is `#[command(hide = true)]` on the clap variant — no wrapper scripts, no env-var gating, no separate binary. Hidden ≠ removed: `finetype check` continues to power `make ci` and `finetype generate` continues to power training data prep.
 
 `--model` is no longer a subcommand flag. The model directory is configured exclusively via the `FINETYPE_MODEL` env var (default: `models/default`).

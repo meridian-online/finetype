@@ -1009,6 +1009,13 @@ jobs:
           cargo test -p finetype-cli --test cli_golden golden_profile_uppercase_uuid_column -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_json_reports_noted_values_apart_from_rejects -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_one_column_ -- --ignored
+      - name: FINETYPE_INJECT_LABEL reaches only an inject-label build
+        # The first run holds what ships: the variable changes no label. The
+        # second holds the evaluation build `scripts/compose_predictions.py`
+        # relies on, where the variable must still take effect.
+        run: |
+          cargo test -p finetype-cli --test inject_label -- --ignored
+          cargo test -p finetype-cli --features inject-label --test inject_label -- --ignored
 
   label-stability:
     # THE JOB THAT TELLS A LABEL FIX FROM A LUCKY DRAW.

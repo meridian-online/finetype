@@ -7,6 +7,9 @@ predict_multibranch emits RAW pre-veto Sense (0 unknowns); the gate's baseline i
 with FINETYPE_INJECT_LABEL=<the model's Sense> so the native veto+Sharpen run on the real
 values — yielding composed predictions comparable to the baseline. No model-native needed.
 
+Only a build with the `inject-label` feature reads that variable: point BIN at one
+(`cargo build --release -p finetype-cli --features inject-label`) before reusing this.
+
 Parallel (ProcessPoolExecutor) — per-column profile is the bottleneck, like the extract pass.
 
 Usage:

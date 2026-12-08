@@ -1510,7 +1510,9 @@ impl ColumnClassifier {
         // Honest-gate composition (FINETYPE_INJECT_LABEL): override the Sense label
         // with an externally-supplied one (another model's prediction), then run the
         // REAL Sharpen stack on it — lets us compose any model's predictions without
-        // that model being in the binary. Diagnostic only; empty/unset = no-op.
+        // that model being in the binary. Empty/unset = no-op. Compiled only with
+        // the `inject-label` feature, so a shipped build never reads the variable.
+        #[cfg(feature = "inject-label")]
         if !self.skip_sharpen {
             if let Ok(inj) = std::env::var("FINETYPE_INJECT_LABEL") {
                 if !inj.is_empty() {

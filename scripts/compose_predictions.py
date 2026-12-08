@@ -7,6 +7,9 @@ value-based (decision 0048) and decoupled from the embedding. This injects the m
 predicted label as the Sense result (FINETYPE_INJECT_LABEL) and runs the real profile
 Sharpen on it — giving composed predictions for any model, no candle needed.
 
+Only a build with the `inject-label` feature reads that variable, so this script builds
+one itself, under target/inject-label, and leaves target/release alone.
+
 Usage:
   compose_predictions.py --preds <standalone.tsv> --out <composed.tsv>
   # standalone.tsv: file_content_sha256<TAB>column_name<TAB>predicted_label[...]
@@ -25,9 +28,16 @@ if _S not in sys.path:
     sys.path.insert(0, _S)
 from score_gold_anchor import SEP, _vendored_values, load_gold  # noqa: E402
 
-BIN = str(Path("target/release/finetype").resolve())
+TARGET_DIR = "target/inject-label"
+BIN = str(Path(TARGET_DIR, "release", "finetype").resolve())
 GOLD = "eval/gold/gold_corpus.tsv"
 COLS = "eval/gittables/corpus_pass/columns.parquet"
+
+
+def build_binary():
+    subprocess.run(["cargo", "build", "--release", "-p", "finetype-cli",
+                    "--features", "inject-label", "--target-dir", TARGET_DIR],
+                   check=True)
 
 
 def compose_one(column_name, values, inject_label):
@@ -52,6 +62,7 @@ def main():
     ap.add_argument("--preds", required=True, help="standalone predictions TSV")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
+    build_binary()
 
     import pyarrow.parquet as pq
     preds = {(r["file_content_sha256"], r["column_name"]): r["predicted_label"]

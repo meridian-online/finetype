@@ -32,6 +32,9 @@ embed-models = []
 # Dev/eval-only: expose finetype-model's RHH runtime toggle so a single binary can
 # A/B a Sharpen rule on/off via RHH_DISABLE_HINTS. Never in the default (shipped) build.
 rhh-instrumentation = ["finetype-model/rhh-instrumentation"]
+# Eval-only: FINETYPE_INJECT_LABEL replaces the model's label (see
+# `scripts/compose_predictions.py`). Never in the default (shipped) build.
+inject-label = ["finetype-model/inject-label"]
 # Opt-in trainer for CPU-host training (`cargo run --features train -- \
 # train-multi-branch ...`). Gates the `train-multi-branch` subcommand; `cuda`
 # and `metal` enable it transitively.

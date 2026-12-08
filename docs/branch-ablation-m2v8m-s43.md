@@ -186,7 +186,7 @@ Of a type's true columns that the model missed, the share that landed on the abs
 
 ```sh
 cargo build --release --bin predict_multibranch -p finetype-train
-cargo build --release   # compose_predictions.py shells out to `finetype profile`
+# compose_predictions.py builds the `finetype` it shells out to (the inject-label feature)
 
 # the --zero-* flags pass straight through score_clean_label.sh's trailing "$@"
 scripts/score_clean_label.sh models/m2v8m-s43 \
