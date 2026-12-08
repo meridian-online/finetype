@@ -48,7 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **The CLI and the DuckDB extension no longer let `FINETYPE_INJECT_LABEL` replace the model's label.** When the variable was set, `profile` (without `--raw-model`) and the extension's inference, profiling and unpacking functions used its value as the model's answer at confidence 1.0. It is an evaluation hook, and is now compiled only into a build with the non-default `inject-label` feature.
+- **The CLI and the DuckDB extension no longer let `FINETYPE_INJECT_LABEL` replace the model's label.** When the variable was set, `profile` (without `--raw-model`), `infer` where it ran the model, and the extension functions that classify a column used its value as the model's answer at confidence 1.0. It is an evaluation hook, and is now compiled only into a build with the non-default `inject-label` feature.
 - **`profile` reads a CSV with DuckDB 2.0.1 on PATH as it did with 2.0.0.** DuckDB 2.0.1 prints an unsigned integer as a quoted string in its JSON output, so `profile` could not read the number of leading rows `sniff_csv` says to skip, set every dialect guess aside, and fell back to plain auto-detection. On a column of prose that holds semicolons, that fallback can split the column at `;`: a 100-row sample of NAICS industry descriptions was read as three columns where it holds one. `profile` now asks for those counts as signed integers, which DuckDB 2.0.0 and 2.0.1 both print as JSON numbers.
 - **`finetype_cast` and `finetype_unpack` return NULL for a NULL row.** Over a column, a NULL row came back as whatever text the result vector last held: a fragment of another row's answer. A NULL literal already gave NULL.
 
