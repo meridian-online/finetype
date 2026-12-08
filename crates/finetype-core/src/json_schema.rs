@@ -8,9 +8,10 @@
 //!   Call site: CLI `taxonomy KEY -o json-schema` (card 0006).
 //!
 //! Both emitters share the verbosity contract below — `x-finetype-label`
-//! and `x-finetype-pii` on every emitted schema. A per-type schema also
-//! carries `x-finetype-icon` when its definition names an icon. A table column whose type declares `validation_notes`
-//! also carries `x-finetype-canonical` (`{kind, name, pattern}`) and
+//! and `x-finetype-pii` on every typed column and per-type schema. A
+//! per-type schema also carries `x-finetype-icon` when its definition names
+//! an icon. A table column whose type declares `validation_notes` also
+//! carries `x-finetype-canonical` (`{kind, name, pattern}`) and
 //! `x-finetype-historic` (`[{value, until}]`), so `finetype validate` can
 //! report noted values from a stored schema alone.
 //!
@@ -43,6 +44,11 @@
 //! when a reason is available — a human-readable "why this is untyped" string
 //! (card 0020 honest typing). Like the `--stats` diagnostics, it is an
 //! analyst-facing annotation outside the typed-column verbosity contract.
+//!
+//! Two more table-column annotations sit outside the contract the same way:
+//! `x-finetype-nominated` marks a label a person declared rather than one the
+//! model inferred, and `x-finetype-enum` describes a bounded value domain when
+//! one is detected. Both describe this column of this input, not the type.
 
 use crate::enum_domain::{detect_enum_domain, label_is_enum_keyword_eligible, EnumConfig};
 use crate::{Definition, Taxonomy};
