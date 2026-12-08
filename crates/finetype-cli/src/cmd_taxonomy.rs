@@ -157,6 +157,7 @@ pub(crate) fn cmd_taxonomy(
                 if let Some(title) = &def.title {
                     println!("  {}", title);
                 }
+                println!("  {}", json_schema::type_docs_url(key));
             }
 
             println!("\n{} definitions shown", defs.len());
@@ -176,6 +177,7 @@ pub(crate) fn cmd_taxonomy(
                             "transform": d.transform,
                             "locales": d.locales,
                         });
+                        insert_type_urls(&mut short, key);
                         if let Some(display) = &d.display {
                             short["display"] = to_json_value(display);
                         }
@@ -299,7 +301,18 @@ pub(crate) fn definition_to_full_json(
         obj.insert("display".into(), to_json_value(display));
     }
 
-    serde_json::Value::Object(obj)
+    let mut value = serde_json::Value::Object(obj);
+    insert_type_urls(&mut value, key);
+    value
+}
+
+/// Add a type's schema `$id`, documentation page and markdown copy to its
+/// `taxonomy -o json` record, as `schema_id`, `docs_url` and
+/// `docs_markdown_url`.
+pub(crate) fn insert_type_urls(record: &mut serde_json::Value, key: &str) {
+    record["schema_id"] = json!(json_schema::type_schema_id(key));
+    record["docs_url"] = json!(json_schema::type_docs_url(key));
+    record["docs_markdown_url"] = json!(json_schema::type_docs_markdown_url(key));
 }
 
 /// Simple Levenshtein distance for type name suggestions.
