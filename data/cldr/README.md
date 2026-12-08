@@ -137,6 +137,7 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 
 - `scripts/download_cldr.sh` — Downloads CLDR JSON packages to `data/cldr/json/`
 - `scripts/extract_cldr_numbering.py` — Writes each date-pattern locale's default numbering system
+- `scripts/extract_cldr_datetime_formats.py` — Writes each date-pattern locale's date-time joining pattern
 - `scripts/extract_cldr_patterns.py` — Extracted and mapped the pattern and name tables (removed; see Refreshing)
 
 ### Extracted Data Files
@@ -147,12 +148,14 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 - `data/cldr/cldr_weekday_names.tsv` — Weekday names per locale (wide + abbreviated, 706 locales)
 - `data/cldr/cldr_mapping_report.txt` — Coverage analysis and unmapped pattern report
 - `data/cldr/cldr_numbering_systems.tsv` — Each date-pattern locale's default numbering system (`cldr-numbers-full`, 706 locales). A pattern says where the fields go, not which digits write them: `ar-SA` writes `d/M/y` as `١٥/١/٢٠٢٤` because its default is `arab`. 82 locales default to digits other than `latn`.
+- `data/cldr/cldr_datetime_formats.tsv` — The pattern each date-pattern locale joins a date and a time with, per length (`cldr-dates-full`, Gregorian `dateTimeFormats`, 706 locales × 4 lengths). `{1}` is the formatted date and `{0}` the formatted time: en writes `{1}, {0}`, fr's short form is `{1} {0}`, ee puts the time first with `{0} {1}`. CLDR picks the joining pattern by the date's length, so a timestamp is that length's date pattern, joined by this pattern, to a time pattern. Quoted text (`{1} 'kl'. {0}`) is a literal, as in LDML. The `-atTime` variants (`{1} 'at' {0}`), which phrase an event in prose rather than write a timestamp, are left out.
 
 ### Refreshing
 
 ```bash
 ./scripts/download_cldr.sh          # Download CLDR v46.0.0
 python3 scripts/extract_cldr_numbering.py  # Default numbering system per locale
+python3 scripts/extract_cldr_datetime_formats.py  # Date-time joining pattern per locale and length
 ```
 
 `scripts/extract_cldr_patterns.py`, which wrote the pattern and name tables, was removed with the Python training infrastructure; those tables are kept as extracted.

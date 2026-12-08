@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **`data/cldr/cldr_datetime_formats.tsv` says how each date-pattern locale joins a date and a time.** CLDR writes a timestamp as a date pattern and a time pattern joined by a third pattern, where `{1}` is the date and `{0}` the time: en uses `{1}, {0}`, fr's short form `{1} {0}`, and 15 rows put the time first (`{0} {1}`). The table carries all 706 locales in `cldr_date_patterns.tsv` at each of the four lengths, 2,824 rows with 14 distinct patterns, from CLDR 46's `cldr-dates-full`. With it, which locales write a given timestamp shape can be worked out from the CLDR tables alone. `scripts/extract_cldr_datetime_formats.py` writes it, standard library only and byte-identical on a rerun.
+
 ### Fixed
 
 - **A date or time label goes when not one of a column's values parses as it.** A column of `hello`, `world`, `hello-world`, `test_123` was profiled as `datetime.date.short_dmy` at 77% confidence with a validation pass rate of 0, shown as an advisory warning, because the hard veto covered only the types a corpus sweep had measured. A type with a parse format (a `format_string`, which 69 of the 89 date and time types carry and no other type does) that no value in the column matches is now vetoed whether or not it was measured, since its transform would turn every value into NULL; the column then falls back as any vetoed column does (`unknown` here). A pass rate above 0 and below one half on an unmeasured type is still advisory.
