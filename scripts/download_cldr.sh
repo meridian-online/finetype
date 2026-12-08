@@ -4,7 +4,8 @@
 # Fetches cldr-dates-full and cldr-numbers-full npm packages to data/cldr/json/.
 # These provide locale-specific date/time format patterns, month/day names,
 # and number formatting rules. extract_cldr_numbering.py reads the default
-# numbering system from cldr-numbers-full.
+# numbering system from cldr-numbers-full; extract_cldr_datetime_formats.py
+# reads the date-time joining patterns from cldr-dates-full.
 #
 # Usage: ./scripts/download_cldr.sh
 #
