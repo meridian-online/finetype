@@ -57,7 +57,8 @@ enum Commands {
     /// Re-sharpen cached Sense predictions (diagnostic: corpus-honest gate fast path).
     ///
     /// Reads a TSV of `id<TAB>header<TAB>sense_label<TAB>sense_conf<TAB>values(0x1f-joined)`
-    /// and writes `id<TAB>composed_label`, running the real Sharpen stack WITHOUT the
+    /// and writes one composed record per column (`id`, label, confidence, quality band,
+    /// runner-up, disambiguation rule), running the real Sharpen stack WITHOUT the
     /// value-encode (compose_from_sense). Lets a Sharpen-rule change be corpus-honest-gated
     /// in minutes instead of re-encoding the 33k sample. Spec 2026-06-27-composed-accuracy-roadmap.
     #[command(hide = true)]
@@ -65,12 +66,19 @@ enum Commands {
         /// Input TSV (id, header, sense_label, sense_conf, 0x1f-joined values)
         #[arg(short, long)]
         input: PathBuf,
-        /// Output TSV (id, composed_label)
+        /// Output TSV (id, label, confidence, quality_band, runner_up, disambiguation_rule)
         #[arg(short, long)]
         output: PathBuf,
         /// Model directory
         #[arg(short, long, default_value = "models/default")]
         model: PathBuf,
+        /// Taxonomy directory. Without it, `labels` in the working directory, or
+        /// the taxonomy built into the binary when there is none; a run from another
+        /// checkout reads that checkout's YAML. The run prints which one it loaded
+        /// and warns when it differs from the built-in one. A path given here that
+        /// does not exist is an error.
+        #[arg(long)]
+        taxonomy: Option<PathBuf>,
     },
     /// Classify text input
     Infer {
@@ -600,7 +608,8 @@ fn main() -> Result<()> {
             input,
             output,
             model,
-        } => cmd_resharpen(input, output, model),
+            taxonomy,
+        } => cmd_resharpen(input, output, model, taxonomy),
 
         Commands::Profile {
             file,

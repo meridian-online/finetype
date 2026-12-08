@@ -231,3 +231,76 @@ fn default_model_ships_a_matching_snapshot() {
     let expected: Vec<String> = serde_json::from_value(config["type_index_keys"].clone()).unwrap();
     assert_eq!(snapshot.keys().cloned().collect::<Vec<_>>(), expected);
 }
+
+// ── resharpen taxonomy provenance ──────────────────────────────────────────
+//    `resharpen` reads `labels/` from the working directory, so a run from a
+//    checkout with older YAML labels columns differently. `taxonomy_differences`
+//    is what its warning reports.
+
+const ONE_LEAF: &str = r#"
+geography.location.country_code:
+  title: "Country code"
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: VARCHAR
+  validation:
+    type: string
+    pattern: "^[A-Z]{2}$"
+"#;
+
+const ALPHA3_LEAF: &str = r#"
+geography.location.country_code_alpha3:
+  title: "Country code (alpha-3)"
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: VARCHAR
+  validation:
+    type: string
+    pattern: "^[A-Z]{3}$"
+"#;
+
+#[test]
+fn taxonomy_differences_names_a_leaf_only_one_side_has() {
+    let old = finetype_core::Taxonomy::from_yamls(&[ONE_LEAF]).unwrap();
+    let new = finetype_core::Taxonomy::from_yamls(&[ONE_LEAF, ALPHA3_LEAF]).unwrap();
+    let alpha3 = vec!["geography.location.country_code_alpha3".to_string()];
+    let d = taxonomy_differences(&old, &new);
+    assert_eq!(d.only_in_second, alpha3);
+    assert!(d.only_in_first.is_empty() && d.changed.is_empty());
+    let d = taxonomy_differences(&new, &old);
+    assert_eq!(d.only_in_first, alpha3);
+    assert!(d.only_in_second.is_empty() && d.changed.is_empty());
+}
+
+#[test]
+fn taxonomy_differences_names_a_leaf_whose_validator_changed() {
+    let a = finetype_core::Taxonomy::from_yamls(&[ONE_LEAF]).unwrap();
+    let edited = ONE_LEAF.replace("^[A-Z]{2}$", "^[A-Za-z]{2}$");
+    let b = finetype_core::Taxonomy::from_yamls(&[edited.as_str()]).unwrap();
+    let d = taxonomy_differences(&a, &b);
+    assert_eq!(
+        d.changed,
+        vec!["geography.location.country_code".to_string()]
+    );
+    assert!(d.only_in_first.is_empty() && d.only_in_second.is_empty());
+}
+
+#[test]
+fn taxonomy_differences_is_empty_for_the_same_taxonomy() {
+    let a = finetype_core::Taxonomy::from_yamls(&[ONE_LEAF, ALPHA3_LEAF]).unwrap();
+    let b = finetype_core::Taxonomy::from_yamls(&[ALPHA3_LEAF, ONE_LEAF]).unwrap();
+    assert!(taxonomy_differences(&a, &b).is_empty());
+}
+
+/// The repository's `labels/` and the copy compiled into the binary come from
+/// the same files, so a build run from its own checkout warns about nothing.
+#[cfg(feature = "embed-models")]
+#[test]
+fn repo_labels_match_the_built_in_taxonomy() {
+    let on_disk = finetype_core::Taxonomy::from_directory(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("labels"),
+    )
+    .unwrap();
+    let built_in = finetype_core::Taxonomy::from_yamls(embedded::TAXONOMY_YAMLS).unwrap();
+    assert!(taxonomy_differences(&on_disk, &built_in).is_empty());
+}
