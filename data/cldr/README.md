@@ -153,11 +153,11 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 ### Scripts
 
 - `scripts/download_cldr.sh` — Downloads CLDR JSON packages to `data/cldr/json/`
+- `scripts/extract_cldr_patterns.py` - Writes the date and time pattern tables, the month and weekday name tables and the coverage report
 - `scripts/extract_cldr_numbering.py` — Writes each date-pattern locale's default numbering system
 - `scripts/extract_cldr_datetime_formats.py` — Writes each date-pattern locale's date-time joining pattern
 - `scripts/extract_cldr_calendars.py` — Writes each date-pattern locale's default calendar
 - `scripts/map_cldr_date_types.py` - Maps each date pattern onto the FineType date types that accept it
-- `scripts/extract_cldr_patterns.py` — Extracted and mapped the pattern and name tables (removed; see Refreshing)
 
 ### Extracted Data Files
 
@@ -174,13 +174,14 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 
 ```bash
 ./scripts/download_cldr.sh          # Download CLDR v46.0.0
+python3 scripts/extract_cldr_patterns.py    # Date and time patterns, month and weekday names, coverage report
 python3 scripts/extract_cldr_numbering.py  # Default numbering system per locale
 python3 scripts/extract_cldr_datetime_formats.py  # Date-time joining pattern per locale and length
 python3 scripts/extract_cldr_calendars.py  # Default calendar per locale
 python3 scripts/map_cldr_date_types.py     # Date types accepting each date pattern (needs PyYAML)
 ```
 
-`scripts/extract_cldr_patterns.py`, which wrote the pattern and name tables, was removed with the Python training infrastructure; those tables are kept as extracted, except the date table's `finetype_types` column, which `map_cldr_date_types.py` rewrites.
+Run `extract_cldr_patterns.py` first: the other extractors read their locales from `cldr_date_patterns.tsv`. It does not map date patterns onto types. A date row whose locale, length and pattern are unchanged keeps its `finetype_types`; a new or changed row is left empty and the script says how many, so `map_cldr_date_types.py` must run after it. Every script here is byte-identical on a rerun.
 
 ## Future Data Sources
 
