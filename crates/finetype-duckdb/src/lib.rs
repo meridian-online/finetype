@@ -105,6 +105,24 @@ const EXTENSION_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// HuggingFace repository for the default FineType multi-branch model.
 const HF_REPO: &str = "meridian-online/finetype-model";
 
+/// Names the commit of [`HF_REPO`] to download from in place of its `main`. The
+/// extension's SQL tests set it (the Makefile exports the commit
+/// `.github/model-revision` pins), so a re-upload to the model repository cannot
+/// change what they test. Unset, the extension follows `main` as before.
+const MODEL_REVISION_ENV: &str = "FINETYPE_MODEL_REVISION";
+
+/// The repository revision to download: the trimmed value of
+/// [`MODEL_REVISION_ENV`], or `main` when it is unset or blank.
+fn model_repo(revision: Option<String>) -> hf_hub::Repo {
+    let repo_id = HF_REPO.to_string();
+    match revision.map(|r| r.trim().to_string()) {
+        Some(r) if !r.is_empty() => {
+            hf_hub::Repo::with_revision(repo_id, hf_hub::RepoType::Model, r)
+        }
+        _ => hf_hub::Repo::new(repo_id, hf_hub::RepoType::Model),
+    }
+}
+
 /// Files required for the multi-branch model.
 const MODEL_FILES: &[&str] = &["model.safetensors", "label_map.json", "config.json"];
 
@@ -141,11 +159,12 @@ fn resolve_model_dir() -> std::result::Result<PathBuf, Box<dyn Error>> {
     }
 
     // 2. Download from HuggingFace Hub (cached after first download)
+    let repo = model_repo(std::env::var(MODEL_REVISION_ENV).ok());
     tracing::info!(
-        "Downloading FineType model from HuggingFace Hub: {}",
-        HF_REPO
+        "Downloading FineType model from HuggingFace Hub: {} at {}",
+        HF_REPO,
+        repo.revision()
     );
-    let repo = hf_hub::Repo::new(HF_REPO.to_string(), hf_hub::RepoType::Model);
     let api = hf_hub::api::sync::Api::new()?;
     let api = api.repo(repo);
 
@@ -911,6 +930,18 @@ mod tests {
     fn missing_snapshot_does_not_fail_the_load() {
         let got = fetch_optional_snapshot(|_| Err::<PathBuf, _>("404 Not Found".to_string()));
         assert_eq!(got, None);
+    }
+
+    #[test]
+    fn a_named_revision_is_downloaded_in_place_of_main() {
+        let sha = "9ae2112f37e4e949605ac18dccb002c935417406";
+        assert_eq!(model_repo(Some(format!(" {sha}\n"))).revision(), sha);
+    }
+
+    #[test]
+    fn an_unset_or_blank_revision_follows_main() {
+        assert_eq!(model_repo(None).revision(), "main");
+        assert_eq!(model_repo(Some("  ".to_string())).revision(), "main");
     }
 
     #[test]
