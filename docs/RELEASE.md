@@ -121,7 +121,7 @@ every emitted field — and `evidence/half-precision-value-encoder.md` is the re
 produced, with the committed diff JSONs beside it. Use
 `scripts/compare_composed_records.py` for the fields Sharpen can move.
 
-Two traps that measurement found, both of which will bite the next person:
+Three traps that measurement found, each of which will bite the next person:
 
 - **Always run a same-binary repeat first when measuring a whole-record diff.** Earlier builds before locale tie-handling was fixed moved `detected_locale` from run to run on tied locale patterns (eight consecutive profiles of one fixed column returned six distinct locales); `detect_locale_from_validation` now omits locale on ties so `detected_locale` is run-to-run stable, but running a same-binary repeat first still verifies the noise floor before attributing any field flip to a dtype change.
 - **The fast corpus-honest gate cannot see an encoder change at all.**

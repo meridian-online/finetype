@@ -72,11 +72,13 @@ enum Commands {
         /// Model directory
         #[arg(short, long, default_value = "models/default")]
         model: PathBuf,
-        /// Taxonomy directory. Relative to the working directory, so a run from
-        /// another checkout reads that checkout's YAML; the run prints which one it
-        /// loaded and warns when it differs from the one built into the binary.
-        #[arg(long, default_value = "labels")]
-        taxonomy: PathBuf,
+        /// Taxonomy directory. Without it, `labels` in the working directory, or
+        /// the taxonomy built into the binary when there is none; a run from another
+        /// checkout reads that checkout's YAML. The run prints which one it loaded
+        /// and warns when it differs from the built-in one. A path given here that
+        /// does not exist is an error.
+        #[arg(long)]
+        taxonomy: Option<PathBuf>,
     },
     /// Classify text input
     Infer {

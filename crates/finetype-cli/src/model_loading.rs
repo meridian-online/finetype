@@ -107,6 +107,7 @@ pub(crate) fn wire_model2vec(cc: &mut finetype_model::ColumnClassifier) {
 
 /// Load taxonomy from a file or directory.
 /// How two taxonomies differ, leaf by leaf, each list sorted.
+#[cfg(any(feature = "embed-models", test))]
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct TaxonomyDifferences {
     /// Leaves only the first taxonomy defines.
@@ -118,12 +119,14 @@ pub(crate) struct TaxonomyDifferences {
     pub changed: Vec<String>,
 }
 
+#[cfg(any(feature = "embed-models", test))]
 impl TaxonomyDifferences {
     pub fn is_empty(&self) -> bool {
         self.only_in_first.is_empty() && self.only_in_second.is_empty() && self.changed.is_empty()
     }
 }
 
+#[cfg(any(feature = "embed-models", test))]
 pub(crate) fn taxonomy_differences(first: &Taxonomy, second: &Taxonomy) -> TaxonomyDifferences {
     let mut out = TaxonomyDifferences::default();
     for key in first.labels() {

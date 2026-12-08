@@ -77,7 +77,7 @@ pub(crate) fn cmd_resharpen(
     input: PathBuf,
     output: PathBuf,
     model: PathBuf,
-    taxonomy_path: PathBuf,
+    taxonomy: Option<PathBuf>,
 ) -> Result<()> {
     use finetype_model::{ColumnClassifier, ColumnConfig};
     use std::io::{BufRead, BufReader, BufWriter, Write};
@@ -89,6 +89,14 @@ pub(crate) fn cmd_resharpen(
     let mb = load_multi_branch_classifier(&model)?;
     let mut cc = ColumnClassifier::with_multi_branch(mb, config);
     wire_model2vec(&mut cc);
+    // An explicit --taxonomy must exist: falling back to the built-in copy would
+    // label the run with a taxonomy nobody asked for.
+    if let Some(path) = &taxonomy {
+        if !path.exists() {
+            anyhow::bail!("resharpen: taxonomy {} not found", path.display());
+        }
+    }
+    let taxonomy_path = taxonomy.unwrap_or_else(|| PathBuf::from("labels"));
     let mut taxonomy = load_taxonomy(&taxonomy_path)?;
     report_resharpen_taxonomy(&taxonomy_path, &taxonomy);
     taxonomy.compile_validators();
