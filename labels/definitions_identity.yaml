@@ -973,8 +973,8 @@ identity.commerce.isbn:
 identity.commerce.issn:
   title: "ISSN"
   description: >
-    An ISSN, the eight-character number for a journal, magazine or newspaper,
-    such as 0028-0836. You'll meet it in library and publishing data.
+    An ISSN, two groups of four characters such as 0028-0836, that identifies
+    a journal, magazine or newspaper. You'll meet it in library and publishing data.
 
     International Standard Serial Number. 8-digit identifier for periodicals
     (magazines, journals, newspapers). Format: XXXX-XXXX. Last digit is check character.
