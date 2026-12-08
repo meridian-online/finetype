@@ -12,8 +12,11 @@
 # then join the gated-YDF oracle. Rebuild whenever models/default changes.
 #
 # Output: output/corpus-honest-gate/standing/baseline_<tag>.parquet, plus
-#         baseline_<tag>.provenance.json naming the commit it was built from, which
-#         scripts/standing_baseline_check.sh reads to warn when the baseline is stale.
+#         baseline_<tag>.provenance.json naming the newest label-moving commit the labels
+#         include, which scripts/standing_baseline_check.sh reads to warn when it is stale.
+# With no candidate-bin, the script builds the release binary from this checkout first, so
+# the recorded commit describes the binary that produced the labels. A binary passed in is
+# recorded as commit "unknown": the script cannot tell what it was compiled from.
 # Build from a clean checkout of current main: every Sharpen rule or taxonomy change merged
 # after the build shows up in later gate runs as a NO-GO the gated change did not cause.
 # Usage:  scripts/build_standing_baseline.sh [candidate-bin] [tag]
@@ -31,8 +34,14 @@ PROV="$OUT/baseline_${TAG}.provenance.json"
 # branch's own commits, but a label-path commit on main survives, so the check can find it.
 COMMIT=$(git rev-list -1 HEAD -- crates labels models/default)
 DIRTY=false
-git diff --quiet HEAD -- crates labels models/default || DIRTY=true
-[ "$DIRTY" = false ] || echo "WARN: crates/, labels/ or models/default differ from HEAD; the provenance records dirty=true"
+[ -z "$(git status --porcelain -- crates labels models/default)" ] || DIRTY=true
+[ "$DIRTY" = false ] || echo "WARN: crates/, labels/ or models/default differ from HEAD (incl. untracked files); the provenance records dirty=true"
+if [ -z "${1:-}" ]; then
+    echo "── build the release binary from this checkout — $(date) ──"
+    cargo build --release -p finetype-cli
+else
+    COMMIT="unknown"
+fi
 [ -x "$BIN" ] || { echo "FAIL: candidate binary $BIN missing"; exit 1; }
 [ -f "$ORACLE" ] || { echo "FAIL: gated-YDF oracle $ORACLE missing"; exit 1; }
 mkdir -p "$WD"

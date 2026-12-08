@@ -25,6 +25,11 @@ if [[ ! -f "$PROV" ]]; then
 fi
 
 BUILT=$(sed -n 's/.*"commit": *"\([0-9a-f]*\)".*/\1/p' "$PROV")
+if grep -q '"commit": *"unknown"' "$PROV"; then
+    echo "  ⚠️  Standing baseline was built from a binary passed in by path, so the commit its" >&2
+    echo "     labels reflect is unknown; a NO-GO may come from changes it lacks." >&2
+    exit 0
+fi
 if [[ -z "$BUILT" ]] || ! git cat-file -e "${BUILT}^{commit}" 2>/dev/null; then
     echo "  ⚠️  Standing baseline names label-path commit '${BUILT:-?}', which this checkout" >&2
     echo "     does not have; cannot tell whether it is stale." >&2
