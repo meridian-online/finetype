@@ -27,7 +27,9 @@ OUT="output/corpus-honest-gate/standing"
 WD="$OUT/_build"
 DEST="$OUT/baseline_${TAG}.parquet"
 PROV="$OUT/baseline_${TAG}.provenance.json"
-COMMIT=$(git rev-parse HEAD)
+# The newest commit that moves composed labels, not HEAD: a squash merge rewrites the build
+# branch's own commits, but a label-path commit on main survives, so the check can find it.
+COMMIT=$(git rev-list -1 HEAD -- crates labels models/default)
 DIRTY=false
 git diff --quiet HEAD -- crates labels models/default || DIRTY=true
 [ "$DIRTY" = false ] || echo "WARN: crates/, labels/ or models/default differ from HEAD; the provenance records dirty=true"
@@ -38,6 +40,8 @@ mkdir -p "$WD"
 echo "── raw-Sense cache (one sibling-aware encode pass over the stratified sample) — $(date) ──"
 $PY scripts/gate_candidate_from_cache.py --bin "$BIN" --workdir "$WD/cache" --out /dev/null \
     --raw-sense-tsv "$WD/sense_cache.tsv"
+
+[ -s "$WD/sense_cache.tsv" ] || { echo "FAIL: raw-Sense cache is empty (every profile chunk failed; check models/ is complete)"; exit 1; }
 
 echo "── resharpen with the current default (rules ON) -> composed labels ──"
 $BIN resharpen -i "$WD/sense_cache.tsv" -o "$WD/pass.tsv"
