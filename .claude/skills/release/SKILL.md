@@ -160,6 +160,18 @@ Release the extension afterwards; it logs a warning when it finds no snapshot.
 ln -sfn {model_name} models/default
 ```
 
+Then move the revision pin. CI, the release build and the extension's SQL tests download only
+from the HuggingFace commit `.github/model-revision` names, never `main`, so until it moves they
+cannot see the upload. Set it to the model repository's current head, which holds the upload:
+
+```bash
+REV=$(curl -sf https://huggingface.co/api/models/meridian-online/finetype-model | python3 -c 'import json,sys; print(json.load(sys.stdin)["sha"])')
+sed -i.bak "s/^[0-9a-f]\{40\}$/$REV/" .github/model-revision && rm .github/model-revision.bak
+curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/{model_name}/model.safetensors" >/dev/null && echo "pinned $REV"
+```
+
+The pin moves in the same pull request as the symlink, `FINETYPE_CI_MODEL` and `DEFAULT_MODEL`.
+
 ### 4. Update Card & CLAUDE.md
 
 If eval results exist (check `<model_dir>/eval/` or `eval/eval_output/profile_results.json`):
@@ -173,14 +185,14 @@ If no eval results exist, note this and skip — the eval must run before CLAUDE
 
 Stage and commit:
 ```bash
-git add models/default CLAUDE.md
+git add models/default .github/model-revision CLAUDE.md
 git commit -m "Publish {model_name} to HuggingFace, update default model"
 git push
 ```
 
 ### 6. Verify CI Download
 
-The CI download script (`.github/scripts/download-model.sh`) reads `models/default` to determine which model to fetch. After pushing, CI will automatically download the new model on next run.
+The CI download script (`.github/scripts/download-model.sh`) reads `models/default` to determine which model to fetch, and fetches it from the commit `.github/model-revision` pins. After pushing, CI downloads the new model on its next run.
 
 Optionally, dry-run the download script locally:
 ```bash
@@ -225,15 +237,16 @@ Run these and **stop on any failure** — a binary release that fails build ship
    # (bump FINETYPE_CI_MODEL in both workflows, or revert the symlink).
    ```
 
-6. **Default model is published on HuggingFace** — bumping `FINETYPE_CI_MODEL` is useless if the weights aren't uploaded; CI's download 404s. Confirm the `models/default` target is fetchable before tagging:
+6. **Default model is published at the pinned commit** — bumping `FINETYPE_CI_MODEL` is useless if the weights aren't at the HuggingFace commit `.github/model-revision` pins; release.yml downloads from that commit only, so it 404s or embeds older weights. Confirm the `models/default` target is fetchable there before tagging:
 
    ```bash
-   curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/$DEFAULT/model.safetensors" >/dev/null \
-     && echo "$DEFAULT published" || echo "MISSING — run /release model first"
+   REV=$(grep -E '^[0-9a-f]{40}$' .github/model-revision)
+   curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/$DEFAULT/model.safetensors" >/dev/null \
+     && echo "$DEFAULT published at $REV" || echo "MISSING at $REV — run /release model first, or move the pin"
    # Dual-encoder defaults: the value encoder must be fetchable too, or
    # download-model.sh installs a model that cannot load at profile time.
    [ -d "models/$DEFAULT/value_model2vec" ] && \
-     { curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/$DEFAULT/value_model2vec/model.safetensors" >/dev/null \
+     { curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/$DEFAULT/value_model2vec/model.safetensors" >/dev/null \
        && echo "$DEFAULT value encoder published" || echo "VALUE ENCODER MISSING — rerun /release model"; }
    ```
 

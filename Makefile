@@ -535,7 +535,7 @@ test_debug:   test_extension_debug
 # change what a pull request's extension build is tested against. A
 # target-specific export reaches the test runner's environment and every
 # prerequisite's recipe; the extension reads it as FINETYPE_MODEL_REVISION.
-MODEL_REVISION := $(shell grep -v '^[[:space:]]*\#' .github/model-revision | tr -d '[:space:]')
+MODEL_REVISION := $(shell grep -E '^[0-9a-f]{40}$$' .github/model-revision)
 test_release test_debug test_extension_release test_extension_debug: export FINETYPE_MODEL_REVISION := $(MODEL_REVISION)
 
 clean_ext:     clean_build
