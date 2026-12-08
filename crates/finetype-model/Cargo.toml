@@ -21,6 +21,10 @@ metal = ["candle-core/metal", "candle-nn/metal", "candle-transformers/metal"]
 # every check compiles to a constant `false` and there is zero overhead.
 # See spec 2026-04-24-remove-header-hints ac-02.
 rhh-instrumentation = []
+# Eval-only: lets FINETYPE_INJECT_LABEL replace the model's label before Sharpen
+# runs, so `scripts/compose_predictions.py` can score another model's
+# predictions. Never in the default (shipped) build.
+inject-label = []
 
 [dependencies]
 finetype-core = { workspace = true }

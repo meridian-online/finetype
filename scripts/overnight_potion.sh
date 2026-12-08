@@ -331,8 +331,13 @@ for S in "${SEEDS[@]}"; do
   "$PM" --model "$OUT" --data "$GOLDFTMB" --out "$raw" "${PM_VE[@]}"
   { echo -e "file_content_sha256\tcolumn_name\tpredicted_label\tconfidence";
     tail -n +2 "$raw" | awk -F'\t' '{split($1,a,"\037"); print a[1]"\t"a[2]"\t"$2"\t"$3}'; } > "$sense"
-  "$PY" scripts/compose_predictions.py --preds "$sense" --out "$comp" >/dev/null 2>&1 || cp "$sense" "$comp"
-  s=$(score_one "$sense" ""); c=$(score_one "$comp" "")
+  s=$(score_one "$sense" ""); c=""
+  # A failed compose scores ERR, never the standalone predictions under the composed heading.
+  if "$PY" scripts/compose_predictions.py --preds "$sense" --out "$comp" >"/tmp/${TAG}_s${S}_compose.log" 2>&1; then
+    c=$(score_one "$comp" "")
+  else
+    echo "compose failed for s$S: see /tmp/${TAG}_s${S}_compose.log" >&2
+  fi
   echo "| s$S | ${s:-ERR} | ${c:-ERR} |"
 done
 echo
