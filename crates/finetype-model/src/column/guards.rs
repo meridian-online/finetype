@@ -129,41 +129,6 @@ fn is_multi_grouped_integer(v: &str, group: char) -> bool {
     group_count(v, group).is_some_and(|n| n >= 2)
 }
 
-#[cfg(test)]
-mod grouping_tests {
-    use super::{is_grouped_decimal, is_multi_grouped_integer};
-
-    #[test]
-    fn multi_grouped_integer_needs_two_well_formed_groups() {
-        for v in ["1,000,000", "-12,345,678", "999,999,999,999"] {
-            assert!(is_multi_grouped_integer(v, ','), "{v}");
-        }
-        for v in [
-            "1,234",
-            "1234567",
-            "0,125,000",
-            "1,23,456",
-            "1,2345,678",
-            "1,000,000.5",
-            ",000,000",
-            "1,000,",
-        ] {
-            assert!(!is_multi_grouped_integer(v, ','), "{v}");
-        }
-        assert!(is_multi_grouped_integer("1.000.000", '.'));
-        assert!(!is_multi_grouped_integer("1.000.000", ','));
-    }
-
-    #[test]
-    fn grouped_decimal_needs_one_group_and_a_fraction() {
-        assert!(is_grouped_decimal("1,234.56", ',', '.'));
-        assert!(is_grouped_decimal("1.234,56", '.', ','));
-        for v in ["234.56", "1,234", "0,125.5", "1,23.4", "1,234."] {
-            assert!(!is_grouped_decimal(v, ',', '.'), "{v}");
-        }
-    }
-}
-
 impl ColumnClassifier {
     /// Guards that must fire on the POST-sharpen label — including labels a
     /// header hint created via an early `return` inside `apply_header_sharpen`.
@@ -2818,6 +2783,41 @@ impl ColumnClassifier {
                 "amount_bare_number_veto",
                 header,
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod grouping_tests {
+    use super::{is_grouped_decimal, is_multi_grouped_integer};
+
+    #[test]
+    fn multi_grouped_integer_needs_two_well_formed_groups() {
+        for v in ["1,000,000", "-12,345,678", "999,999,999,999"] {
+            assert!(is_multi_grouped_integer(v, ','), "{v}");
+        }
+        for v in [
+            "1,234",
+            "1234567",
+            "0,125,000",
+            "1,23,456",
+            "1,2345,678",
+            "1,000,000.5",
+            ",000,000",
+            "1,000,",
+        ] {
+            assert!(!is_multi_grouped_integer(v, ','), "{v}");
+        }
+        assert!(is_multi_grouped_integer("1.000.000", '.'));
+        assert!(!is_multi_grouped_integer("1.000.000", ','));
+    }
+
+    #[test]
+    fn grouped_decimal_needs_one_group_and_a_fraction() {
+        assert!(is_grouped_decimal("1,234.56", ',', '.'));
+        assert!(is_grouped_decimal("1.234,56", '.', ','));
+        for v in ["234.56", "1,234", "0,125.5", "1,23.4", "1,234."] {
+            assert!(!is_grouped_decimal(v, ',', '.'), "{v}");
         }
     }
 }
