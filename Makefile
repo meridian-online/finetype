@@ -175,6 +175,13 @@ leakage-guard:
 	python3 scripts/audit_gold_anchor_leakage.py
 	python3 scripts/eval_leakage/test_validate_corpus_firewall.py
 
+# Paired-disagreement gate (docs/PAIRED_DISAGREEMENT_GATE.md): unit tests plus an
+# end-to-end run on tiny parquet inputs with a stub judge. Needs the duckdb CLI;
+# calls no model.
+.PHONY: test-paired-gate
+test-paired-gate:
+	python3 scripts/test_paired_disagreement_gate.py
+
 # Taxonomy examples round-trip: a column of each type's own `examples` array must
 # profile back to that type. Regression-gated against
 # output/taxonomy-examples/baseline.json (exit 1 on a regression or a new
