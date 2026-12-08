@@ -169,9 +169,14 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
             return false;
         };
         let detect = detector_for(label);
+        let alt = def.format_string_alt.as_deref();
         let passing = present
             .iter()
-            .filter(|v| passes_detector_or_rule(detect, &rule, v) && parses_under(v.trim(), format))
+            .filter(|v| {
+                passes_detector_or_rule(detect, &rule, v)
+                    && (parses_under(v.trim(), format)
+                        || alt.is_some_and(|f| parses_under(v.trim(), f)))
+            })
             .count();
         passing as f64 / present.len() as f64 >= VETO_THRESHOLD
     })
@@ -187,15 +192,22 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
 /// is: chrono's `%f` reads one to nine fraction digits, as wide as the rules
 /// beside it (`time.iso` admits `.123` and nine-digit fractions), and only
 /// whether the value parses matters here.
+///
+/// A format with a `.%f` fraction also reads a whole-second value, as the
+/// transforms do (`pg_short_offset`'s rule admits `2022-01-06 18:00:00+03`, and
+/// its transform tries the fraction-less format first).
 fn parses_under(value: &str, format: &str) -> bool {
-    let format = format.replace("%g", "%3f").replace("%z", "%#z");
-    let mut parsed = chrono::format::Parsed::new();
-    chrono::format::parse(
-        &mut parsed,
-        value,
-        chrono::format::StrftimeItems::new(&format),
-    )
-    .is_ok()
+    let parses = |format: &str| {
+        let format = format.replace("%g", "%3f").replace("%z", "%#z");
+        let mut parsed = chrono::format::Parsed::new();
+        chrono::format::parse(
+            &mut parsed,
+            value,
+            chrono::format::StrftimeItems::new(&format),
+        )
+        .is_ok()
+    };
+    parses(format) || (format.contains(".%f") && parses(&format.replace(".%f", "")))
 }
 
 /// Fallback label for a HARD-vetoed column, decided from value shape alone
@@ -629,6 +641,14 @@ identity.person.gender_code:
             (
                 "datetime.timestamp.sql_standard",
                 &["10:30:00.123", "10:31:00.456"][..],
+            ),
+            (
+                "datetime.date.iso",
+                &["2022-01-06 18:00:00+03", "2022-01-07 09:00:00-05"][..],
+            ),
+            (
+                "datetime.date.iso",
+                &["2024-01-15 14:30:00.5-05", "2024-01-15 14:31:00.25+01"][..],
             ),
             (
                 "datetime.timestamp.sql_standard",
