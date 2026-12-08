@@ -10,7 +10,10 @@
 //! Both emitters share the verbosity contract below — `x-finetype-label`
 //! and `x-finetype-pii` on every typed column and per-type schema. A
 //! per-type schema also carries `x-finetype-icon` when its definition names
-//! an icon. A table column whose type declares `validation_notes` also
+//! an icon, and `x-finetype-docs` / `x-finetype-docs-markdown`: the type's
+//! documentation page and its markdown copy on meridian.online, built from
+//! the key by `type_docs_url()` and `type_docs_markdown_url()`. A table
+//! column whose type declares `validation_notes` also
 //! carries `x-finetype-canonical` (`{kind, name, pattern}`) and
 //! `x-finetype-historic` (`[{value, until}]`), so `finetype validate` can
 //! report noted values from a stored schema alone.
@@ -24,7 +27,9 @@
 //! `x-finetype-pii` on each column property and each per-type schema. The
 //! documented exceptions are a per-type schema whose definition names an
 //! icon, which also carries `x-finetype-icon` (the glyph a UI draws beside
-//! the type, not derivable from the label without the taxonomy), and a table
+//! the type, not derivable from the label without the taxonomy), the
+//! per-type schema's two documentation URLs (derivable from the label, like
+//! `$id`, but carried so a reader need not know the URL rule), and a table
 //! column whose type declares `validation_notes`, which also carries
 //! `x-finetype-canonical` and `x-finetype-historic` (see above). The other
 //! extensions (broad-type, transform,
@@ -299,6 +304,8 @@ fn attach_enum_domain(prop: &mut serde_json::Map<String, Value>, col: &TableSche
 /// UI draws beside the type; absent for a definition without an icon, never
 /// null or empty). The icon is the one extension here not derivable from the
 /// label by a reader without the taxonomy, which is why it is carried.
+/// `x-finetype-docs` and `x-finetype-docs-markdown` name the type's
+/// documentation page and its markdown copy, beside `$id`.
 /// (`x-finetype-canonical` and
 /// `x-finetype-historic` are the documented exception, and only on a table
 /// column schema; a per-type schema never carries them.) The pre-existing CLI emitter only
@@ -313,10 +320,7 @@ pub fn emit_type_schema(label: &str, def: &Definition) -> Value {
         "$schema".into(),
         json!("https://json-schema.org/draft/2020-12/schema"),
     );
-    schema.insert(
-        "$id".into(),
-        json!(format!("https://meridian.online/schemas/{}", label)),
-    );
+    schema.insert("$id".into(), json!(type_schema_id(label)));
 
     if let Some(title) = &def.title {
         schema.insert("title".into(), json!(title));
@@ -345,14 +349,43 @@ pub fn emit_type_schema(label: &str, def: &Definition) -> Value {
         }
     }
 
-    // Verbosity contract: label + pii, plus the icon when the definition names one.
+    // Verbosity contract: label + pii, the icon when the definition names one,
+    // and the type's documentation page and markdown copy.
     schema.insert("x-finetype-label".into(), json!(label));
     schema.insert("x-finetype-pii".into(), json!(def.pii.unwrap_or(false)));
     if let Some(icon) = def.icon.as_deref().filter(|i| !i.trim().is_empty()) {
         schema.insert("x-finetype-icon".into(), json!(icon));
     }
+    schema.insert("x-finetype-docs".into(), json!(type_docs_url(label)));
+    schema.insert(
+        "x-finetype-docs-markdown".into(),
+        json!(type_docs_markdown_url(label)),
+    );
 
     Value::Object(schema)
+}
+
+/// Prefix of every per-type schema `$id`.
+pub const TYPE_SCHEMA_ID_BASE: &str = "https://meridian.online/schemas/";
+
+/// Prefix of every type's documentation page on meridian.online.
+pub const TYPE_DOCS_BASE: &str = "https://meridian.online/docs/finetype/types/";
+
+/// The `$id` of a type's JSON Schema: `https://meridian.online/schemas/<key>`.
+pub fn type_schema_id(label: &str) -> String {
+    format!("{TYPE_SCHEMA_ID_BASE}{label}")
+}
+
+/// A type's documentation page: the key with each dot made a slash, under
+/// `https://meridian.online/docs/finetype/types/`, with no trailing slash.
+pub fn type_docs_url(label: &str) -> String {
+    format!("{TYPE_DOCS_BASE}{}", label.replace('.', "/"))
+}
+
+/// The markdown copy of a type's documentation page (served as
+/// `text/markdown`): the page URL plus `.md`.
+pub fn type_docs_markdown_url(label: &str) -> String {
+    format!("{}.md", type_docs_url(label))
 }
 
 #[cfg(test)]
@@ -599,6 +632,42 @@ identity.test.noicon:
         let schema = emit_type_schema("identity.test.noicon", def);
         assert!(schema.get("x-finetype-icon").is_none());
         assert_eq!(schema.get("x-finetype-pii"), Some(&json!(false)));
+    }
+
+    #[test]
+    fn type_urls_are_built_from_the_key_with_each_dot_a_slash() {
+        let key = "finance.securities.figi";
+        assert_eq!(
+            type_schema_id(key),
+            "https://meridian.online/schemas/finance.securities.figi"
+        );
+        assert_eq!(
+            type_docs_url(key),
+            "https://meridian.online/docs/finetype/types/finance/securities/figi"
+        );
+        assert_eq!(
+            type_docs_markdown_url(key),
+            "https://meridian.online/docs/finetype/types/finance/securities/figi.md"
+        );
+    }
+
+    #[test]
+    fn emit_type_schema_carries_its_docs_urls() {
+        let taxonomy = Taxonomy::from_directory(labels_path()).expect("load taxonomy");
+        let key = "container.object.yaml";
+        let schema = emit_type_schema(key, taxonomy.get(key).expect("yaml present"));
+        assert_eq!(
+            schema["$id"],
+            json!("https://meridian.online/schemas/container.object.yaml")
+        );
+        assert_eq!(
+            schema["x-finetype-docs"],
+            json!("https://meridian.online/docs/finetype/types/container/object/yaml")
+        );
+        assert_eq!(
+            schema["x-finetype-docs-markdown"],
+            json!("https://meridian.online/docs/finetype/types/container/object/yaml.md")
+        );
     }
 
     #[test]

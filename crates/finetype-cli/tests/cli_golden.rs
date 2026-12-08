@@ -123,6 +123,70 @@ fn taxonomy_json_includes_display() {
     }
 }
 
+/// Run `finetype taxonomy <args>` and return its raw stdout.
+fn run_taxonomy_raw(args: &[&str]) -> String {
+    let mut all = vec!["run", "-p", "finetype-cli", "--", "taxonomy"];
+    all.extend_from_slice(args);
+    let output = Command::new("cargo")
+        .args(&all)
+        .current_dir(workspace_root())
+        .output()
+        .expect("failed to run finetype taxonomy");
+    assert!(
+        output.status.success(),
+        "taxonomy failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("invalid utf8")
+}
+
+/// Every type, in every taxonomy output that lists types as records,
+/// names its schema `$id`, its documentation page and that page's markdown
+/// copy, each built from the key with each dot made a slash.
+#[test]
+fn taxonomy_reports_each_types_docs_urls() {
+    let docs = |key: &str| {
+        format!(
+            "https://meridian.online/docs/finetype/types/{}",
+            key.replace('.', "/")
+        )
+    };
+    let json_short: Value =
+        serde_json::from_str(&run_taxonomy_raw(&["-o", "json"])).expect("json parses");
+    let json_full: Value =
+        serde_json::from_str(&run_taxonomy_raw(&["-o", "json", "--full"])).expect("json parses");
+    let schemas: Value = serde_json::from_str(&run_taxonomy_raw(&["*", "-o", "json-schema"]))
+        .expect("schemas parse");
+    let plain = run_taxonomy_raw(&[]);
+
+    let short = json_short.as_array().expect("array");
+    assert!(short.len() > 200, "expected the whole taxonomy");
+    for records in [short, json_full.as_array().expect("array")] {
+        assert_eq!(records.len(), short.len());
+        for r in records {
+            let key = r["key"].as_str().expect("key");
+            assert_eq!(
+                r["schema_id"],
+                format!("https://meridian.online/schemas/{key}")
+            );
+            assert_eq!(r["docs_url"], docs(key));
+            assert_eq!(r["docs_markdown_url"], format!("{}.md", docs(key)));
+            assert!(
+                plain.contains(&format!("  {}\n", docs(key))),
+                "plain listing lacks the docs URL for {key}"
+            );
+        }
+    }
+    let schemas = schemas.as_array().expect("array");
+    assert_eq!(schemas.len(), short.len());
+    for s in schemas {
+        let key = s["x-finetype-label"].as_str().expect("label");
+        assert_eq!(s["$id"], format!("https://meridian.online/schemas/{key}"));
+        assert_eq!(s["x-finetype-docs"], docs(key));
+        assert_eq!(s["x-finetype-docs-markdown"], format!("{}.md", docs(key)));
+    }
+}
+
 /// Run `finetype infer -i <input> --mode <mode> --output json` and return
 /// parsed JSON.
 fn run_infer_json(input: &str, mode: &str) -> Value {
