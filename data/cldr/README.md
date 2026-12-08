@@ -114,17 +114,19 @@ datetime types and used to enrich synthetic training data generators.
 `cldr_date_patterns.tsv` lists, in its `finetype_types` column, every `datetime.date.*`
 type that accepts the row's layout, comma-separated. `scripts/map_cldr_date_types.py`
 computes it from the live taxonomy: it renders each `ldml_pattern` for 2024-01-05 and
-2024-11-25 and keeps a type when its `validation.pattern` matches both renderings and,
-for a universal type with a `format_string`, parsing each rendering gives back the date
-rendered. A locale_specific type's `format_string` is one English example of the family,
-so its pattern alone decides. The mapping is by layout: names are rendered in English and
+2024-11-25 and keeps a type when its `validation.pattern` matches both renderings and
+each rendering means the date rendered. For a universal type with a `format_string`, that
+is parsing the rendering with it and getting the date back. A locale_specific type's
+`format_string` is one English example of a family of layouts, and its pattern takes any
+word as a month or weekday name, so the rendering must hold exactly the names its format
+names, at those widths (`Jan` for `%b`, `January` for `%B`), plus the day and the year. The mapping is by layout: names are rendered in English and
 digits in Latin, since the names and digits a locale writes have their own tables below.
 
 A row can map to more than one type: `d MMM y` (`5 Jan 2024`) is accepted by both
-`abbreviated_month` and `dmy_space_abbrev`. A row can map to none: 1,215 of the 2,823 rows
+`abbreviated_month` and `dmy_space_abbrev`. A row can map to none: 1,218 of the 2,823 rows
 have an empty `finetype_types`, mostly unpadded numeric layouts (`d/M/y` writes `5/1/2024`,
 and `dmy_slash` requires two-digit day and month) and year-first named layouts
-(`y MMMM d`). 22 date types are written by some locale. Rerun the script after adding or
+(`y MMMM d`), and layouts with a word no type holds (`MMMM d 'lia' y`). 22 date types are written by some locale. Rerun the script after adding or
 changing a date type; it prints the per-type counts.
 
 The column was `finetype_type`, one type per row, and named three types the taxonomy has
@@ -163,7 +165,7 @@ filtered out. This may be revisited when CJK datetime types are added to the tax
 - `data/cldr/cldr_time_patterns.tsv` — Time format patterns per locale with FineType mapping
 - `data/cldr/cldr_month_names.tsv` — Month names per locale (wide + abbreviated, 706 locales)
 - `data/cldr/cldr_weekday_names.tsv` — Weekday names per locale (wide + abbreviated, 706 locales)
-- `data/cldr/cldr_mapping_report.txt` — Coverage analysis and unmapped pattern report
+- `data/cldr/cldr_mapping_report.txt` - Time-pattern and month and weekday name coverage; the date-type mapping is in `cldr_date_patterns.tsv`
 - `data/cldr/cldr_numbering_systems.tsv` — Each date-pattern locale's default numbering system (`cldr-numbers-full`, 706 locales). A pattern says where the fields go, not which digits write them: `ar-SA` writes `d/M/y` as `١٥/١/٢٠٢٤` because its default is `arab`. 82 locales default to digits other than `latn`.
 - `data/cldr/cldr_datetime_formats.tsv` — The pattern each date-pattern locale joins a date and a time with, per length (`cldr-dates-full`, Gregorian `dateTimeFormats`, 706 locales × 4 lengths). `{1}` is the formatted date and `{0}` the formatted time: en writes `{1}, {0}`, fr's short form is `{1} {0}`, ee puts the time first with `{0} {1}`. CLDR picks the joining pattern by the date's length, so a timestamp is that length's date pattern, joined by this pattern, to a time pattern. Quoted text (`{1} 'kl'. {0}`) is a literal, as in LDML. The `-atTime` variants (`{1} 'at' {0}`), which phrase an event in prose rather than write a timestamp, are left out.
 - `data/cldr/cldr_calendars.tsv` — Each date-pattern locale's region and that region's default calendar (`cldr-core` supplemental `calendarPreferenceData`, the first calendar in the region's list; 706 locales). A pattern says where the year goes, not which calendar counts it: `th` and `shn-TH` write 2024 as 2567 because Thailand's default is `buddhist`. A locale naming no region takes the one `likelySubtags` gives it (`th` → `TH`, `fa` → `IR`); a region the preference data does not list, macro-regions such as `419` included, takes the world (`001`) list, which is `gregorian`. 13 locales default to a calendar other than `gregorian` (2 `buddhist`, 11 `persian`).

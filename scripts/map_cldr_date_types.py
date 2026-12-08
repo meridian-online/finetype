@@ -5,10 +5,12 @@ Reads data/cldr/cldr_date_patterns.tsv and labels/definitions_datetime.yaml,
 renders each row's ldml_pattern for two fixed dates, and rewrites the
 `finetype_types` column with every `datetime.date.*` type whose rule accepts
 both renderings. A type accepts a rendering when its `validation.pattern`
-matches it and, for a universal type with a `format_string`, parsing the
-rendering with that format gives back the date that was rendered. A
-locale_specific type's `format_string` is one English example of the family,
-not its rule, so its pattern alone decides.
+matches it and, when the type has a `format_string`, the rendering means the
+date rendered. For a universal type that is parsing the rendering with the
+format and getting the date back. A locale_specific type's `format_string` is
+one English example of a family of layouts, so it is read only for the fields
+it names: the rendering must hold exactly those month and weekday names, at
+the widths named, plus the day and the year.
 
 The mapping is by layout. Month and weekday names are rendered in English and
 digits in Latin, because the names and digits a locale writes are recorded in
@@ -69,18 +71,44 @@ def render(pattern: str, date: dt.date) -> str:
     return FIELD_RE.sub(field, pattern)
 
 
+NAME_DIRECTIVE_RE = re.compile(r"%[aAbB]")
+WORD_RE = re.compile(r"[^\W\d_]+")
+NUMBER_RE = re.compile(r"\d+")
+
+
+def fields_match(fmt: str, text: str, date: dt.date) -> bool:
+    """Whether a rendering holds exactly the fields a locale_specific type names.
+
+    The type's validation pattern takes any word for a month or weekday name,
+    so it cannot tell `Jan` from `January`, or a month from a literal such as
+    the Ewe ordinal `lia`. Its `format_string` names which fields it holds:
+    the rendering must carry exactly those names (at the widths named), a day
+    and a year, and nothing else, in whatever order the pattern allows.
+    """
+    names = sorted(date.strftime(d) for d in NAME_DIRECTIVE_RE.findall(fmt))
+    if sorted(WORD_RE.findall(text)) != names:
+        return False
+    numbers = NUMBER_RE.findall(text)
+    years = {str(date.year), f"{date.year % 100:02d}"}
+    return len(numbers) == 2 and any(
+        int(a) == date.day and b in years for a, b in (numbers, numbers[::-1])
+    )
+
+
 def accepts(rule: dict, text: str, date: dt.date) -> bool:
     pattern = (rule.get("validation") or {}).get("pattern")
     if not pattern or not re.search(pattern, text):
         return False
     fmt = rule.get("format_string")
-    if fmt and rule.get("designation") != "locale_specific":
-        try:
-            parsed = dt.datetime.strptime(text, fmt).date()
-        except ValueError:
-            return False
-        return parsed == date
-    return True
+    if not fmt:
+        return True
+    if rule.get("designation") == "locale_specific":
+        return fields_match(fmt, text, date)
+    try:
+        parsed = dt.datetime.strptime(text, fmt).date()
+    except ValueError:
+        return False
+    return parsed == date
 
 
 def main() -> int:
