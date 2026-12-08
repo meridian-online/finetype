@@ -715,17 +715,12 @@ mod tests {
         );
     }
 
+    // Needs the duckdb CLI, so it is #[ignore]d in the default suite and run
+    // by name in CI's smoke job, which installs duckdb: there it fails rather
+    // than skips.
     #[test]
-    fn sniff_survives_quotes_in_header_and_path() {
-        let available = std::process::Command::new("duckdb")
-            .arg("--version")
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false);
-        if !available {
-            eprintln!("duckdb not on PATH — skipping sniff test");
-            return;
-        }
+    #[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+    fn sniff_survives_single_quote_in_header_and_path() {
         // Without the escaping every sniff is refused and the read falls back
         // to unpinned auto-detection, which reads these files the same way:
         // only the sniff itself can tell the two apart.
