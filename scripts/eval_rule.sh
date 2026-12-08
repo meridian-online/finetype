@@ -212,6 +212,7 @@ STANDING_BASELINE="output/corpus-honest-gate/standing/baseline_m2v8m-s43.parquet
 if [[ -z "$GATE_BASELINE" ]]; then
     if [[ -f "$STANDING_BASELINE" ]]; then
         GATE_BASELINE="$STANDING_BASELINE"
+        scripts/standing_baseline_check.sh "$STANDING_BASELINE"
         echo "  (no --gate-baseline; using the standing current-default reference:" >&2
         echo "   $STANDING_BASELINE — a new rule's transition is isolated against the" >&2
         echo "   shipped default. For a single-rule verdict of maximal precision, prefer" >&2

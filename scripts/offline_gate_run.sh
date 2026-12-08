@@ -21,6 +21,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "================ OFFLINE GATE: potion-8M + code-16M — $(date) ================"
 [[ -x ./target/release/predict_multibranch ]] || { echo "FAIL: predict_multibranch missing"; exit 1; }
 [[ -f "$BASELINE" ]] || { echo "FAIL: standing baseline $BASELINE missing — build it once with scripts/build_standing_baseline.sh"; exit 1; }
+scripts/standing_baseline_check.sh "$BASELINE"
 
 echo "── Build both candidates' predictions (shared extract pass) — $(date) ──"
 "$PY" scripts/offline_corpus_gate.py --source "$SRC" \
