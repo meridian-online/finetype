@@ -176,7 +176,7 @@ The descriptions and examples are in the `DOCS` table of `crates/finetype-duckdb
 
 ## DuckDB Extension SQL Surface (`finetype_` functions)
 
-The extension exposes a `profile → schema → validate` flow that mirrors the CLI, so an analyst answers "what type is this column?" and "is this table valid?" in SQL — not just "what type is this one value?". Every function is `finetype_`-prefixed.
+The extension exposes a `profile → schema → validate` flow that mirrors the CLI, so you can answer "what type is this column?" and "is this table valid?" in SQL — not just "what type is this one value?". Every function is `finetype_`-prefixed.
 
 **Deprecated: the `ft_` names.** Each function also answers to its `ft_` name (`ft_infer`, `ft_profile`, `ft_detail`, `ft_validate`, `ft_validate_text`, `ft_cast`, `ft_unpack`, `ft_version`), the surface from 0.6.23 to 0.6.68. Each alias is the same implementation registered under the other name, so a query written against the DuckDB 1.x line runs unchanged. **0.6.70 stops registering them.** `scripts/check_duckdb_catalog.py` fails when an `ft_` name has no `finetype_` twin of the same kind, return type and parameters, and `test/sql/finetype.test` runs each function under both names and compares the results.
 
@@ -312,7 +312,7 @@ SELECT finetype_validate_text('not-an-email',
 
 ### Reusing accepted labels from a Data Package
 
-`finetype_package_labels(path)` reads a Frictionless `datapackage.json` and returns one row per field of every resource: `resource`, `field`, `label` (the field's `x-finetype-label`, NULL when it has none) and `nominated` (`true` when the field carries `x-finetype-nominated: true`, the marker `profile --nominations` writes and other tools write when an analyst accepts a label). A query uses it to take an accepted label as given and run `finetype_profile` only on the columns nobody has decided yet.
+`finetype_package_labels(path)` reads a Frictionless `datapackage.json` and returns one row per field of every resource: `resource`, `field`, `label` (the field's `x-finetype-label`, NULL when it has none) and `nominated` (`true` when the field carries `x-finetype-nominated: true`, the marker `profile --nominations` writes and other tools write when an explorer accepts a label). A query uses it to take an accepted label as given and run `finetype_profile` only on the columns nobody has decided yet.
 
 ```sql
 LOAD './target/release/finetype.duckdb_extension';
@@ -344,7 +344,7 @@ It reads the file through `read_text`, as `finetype_validate` reads a schema fil
 
 ### Nested-column guard (Precision Principle)
 
-`COLUMNS(*)::VARCHAR` flattens a STRUCT / LIST to DuckDB **display** text (`{'city': London}` — inner quotes lost, not valid JSON), which would silently FALSE-reject. Both table macros guard nested columns: `finetype_validate` and `finetype_profile` surface them as an explicit skip row (NULL counts) telling the analyst to `unnest` / `to_json` / extract first, rather than reporting bogus rejects or profiling display text.
+`COLUMNS(*)::VARCHAR` flattens a STRUCT / LIST to DuckDB **display** text (`{'city': London}` — inner quotes lost, not valid JSON), which would silently FALSE-reject. Both table macros guard nested columns: `finetype_validate` and `finetype_profile` surface them as an explicit skip row (NULL counts) telling you to `unnest` / `to_json` / extract first, rather than reporting bogus rejects or profiling display text.
 
 ```
 │ addr │ NULL │ NULL │ nested STRUCT(city VARCHAR) column — unnest / to_json / extract before validating │

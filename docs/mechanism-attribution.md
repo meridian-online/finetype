@@ -9,8 +9,8 @@ back at ≥99% row validity is a failure to explain — and the explanation
 matters because the fix path is different for each kind of failure.
 
 The harness's **attribution cascade** classifies every failing column
-into one of four mechanism buckets so analysts can act on the report
-without reading Rust. This document is the analyst-facing companion to
+into one of four mechanism buckets so you can act on the report
+without reading Rust. This document is the plain-language companion to
 that cascade. It tells you what each bucket means in plain language,
 what failure shape triggers it, a concrete example from the iter-2
 corpus, and what to do about it.

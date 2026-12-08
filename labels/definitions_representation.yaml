@@ -1512,7 +1512,7 @@ representation.identifier.numeric_code:
   icon: id
   references: null
   notes: >
-    Added in v0.5.2. Addresses the #2 analyst frustration:
+    Added in v0.5.2. Addresses the #2 frustration from the taxonomy research:
     leading zeros stripped when numeric-looking codes are auto-inferred as
     integers. Column-level disambiguation (header hints, consistent length,
     leading-zero presence) differentiates from plain integer_number.
