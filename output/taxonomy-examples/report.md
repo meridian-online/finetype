@@ -10,11 +10,7 @@ A type *round-trips* when a column of its own taxonomy examples profiles back to
 
 - Regressions (were passing, now fail): **0**
 - New unacknowledged fails: **0**
-- Graduated (acknowledged gap now passes): **2**
-
-### Graduated (rerun --update-baseline to lock)
-- `datetime.date.short_ymd`
-- `representation.text.word`
+- Graduated (acknowledged gap now passes): **0**
 
 ## All non-round-tripping types
 
