@@ -3285,3 +3285,81 @@ fn grouped_point_decimal_recovery_leaves_other_labels() {
     );
     assert_eq!(r.label, "finance.currency.amount");
 }
+
+#[test]
+fn grouped_point_decimal_recovery_takes_a_grouped_whole_number_column() {
+    // 1,000,000 has two commas, so it can only be grouping: the column's
+    // 1,234 is a thousand and more, not 1.234.
+    let r = grouped_recover(
+        "population",
+        &["1,234", "12,345", "999", "1,000,000", "45,678"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(
+        r.label, "representation.numeric.decimal_number",
+        "rule was {:?}",
+        r.disambiguation_rule
+    );
+}
+
+#[test]
+fn grouped_point_decimal_recovery_takes_multi_grouped_values_from_each_source() {
+    let vals = ["1,000,000", "2,500,000", "12,345,678"];
+    for sense in [
+        "representation.numeric.decimal_number_comma",
+        "finance.currency.amount_comma",
+        "representation.numeric.integer_number",
+        "unknown",
+    ] {
+        let r = grouped_recover("count", &vals, sense);
+        assert_eq!(
+            r.label, "representation.numeric.decimal_number",
+            "from {sense}"
+        );
+    }
+}
+
+#[test]
+fn grouped_point_decimal_recovery_leaves_point_grouped_whole_numbers() {
+    // Nine comma-grouped millions would move the column (and clear the 90%
+    // rule gate), but one point-grouped 1.000.000 says the column may group
+    // with points, so its commas may be decimal marks.
+    let r = grouped_recover(
+        "einwohner",
+        &[
+            "1,000,000",
+            "2,500,000",
+            "3,750,000",
+            "4,125,000",
+            "5,000,000",
+            "6,200,000",
+            "7,300,000",
+            "8,400,000",
+            "9,500,000",
+            "1.000.000",
+        ],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_moves_the_same_column_without_the_mirror() {
+    // The control for the test above: the nine comma-grouped values alone move.
+    let r = grouped_recover(
+        "einwohner",
+        &[
+            "1,000,000",
+            "2,500,000",
+            "3,750,000",
+            "4,125,000",
+            "5,000,000",
+            "6,200,000",
+            "7,300,000",
+            "8,400,000",
+            "9,500,000",
+        ],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number");
+}
