@@ -2836,7 +2836,7 @@ datetime.timestamp.iso_space_zulu:
     minLength: 20
     maxLength: 20
   tier: [TIMESTAMP, timestamp]
-  aliases: [sqlite_utc]
+  aliases: []
   samples:
     - "2024-01-15 14:30:00Z"
     - "2023-12-31 23:59:59Z"
