@@ -126,7 +126,8 @@ representation.numeric.decimal_number:
     so a column of comma-grouped point decimals validates and casts cleanly.
     A column in which every value is grouped is read by the model as a
     comma-decimal type; the grouped_point_decimal_recovery Sharpen guard moves
-    it here when one value is comma groups followed by a point fraction.
+    it here when one value is comma groups followed by a point fraction, or a
+    whole number with two or more comma groups (1,000,000).
 
 representation.numeric.decimal_number_comma:
   title: "Decimal Number (Comma Separator)"

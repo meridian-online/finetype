@@ -114,6 +114,31 @@ fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
     count > 0
 }
 
+/// True when `v` is a whole number grouped by `group` in threes with at least
+/// two separators: `1,000,000` for `,`, `1.000.000` for `.`. One separator
+/// (`1,234`) is grouping or a decimal mark; two can only be grouping, since no
+/// number has two decimal marks. The lead group cannot start with `0`.
+fn is_multi_grouped_integer(v: &str, group: char) -> bool {
+    let v = v.strip_prefix('-').unwrap_or(v);
+    let mut groups = v.split(group);
+    let lead = groups.next().unwrap_or("");
+    if lead.is_empty()
+        || lead.len() > 3
+        || lead.starts_with('0')
+        || !lead.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let mut count = 0;
+    for g in groups {
+        if g.len() != 3 || !g.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        count += 1;
+    }
+    count >= 2
+}
+
 impl ColumnClassifier {
     /// Guards that must fire on the POST-sharpen label — including labels a
     /// header hint created via an early `return` inside `apply_header_sharpen`.
@@ -803,11 +828,17 @@ impl ColumnClassifier {
     /// reads the comma as the decimal mark; F5b can also turn a decimal_number
     /// with no `f64`-parseable value into integer_number, whose rule rejects the
     /// commas. Promote when >=90% of values pass decimal_number's own rule AND at
-    /// least one value is comma groups followed by a point fraction, a form only
-    /// point-decimal grouping writes, AND no value is the mirror form (point
-    /// groups followed by a comma fraction, `1.234,56`). A column of bare
-    /// `1,234` stays where it is: one comma before three digits is grouping or a
-    /// comma decimal, and the values cannot say which. No header gate: the
+    /// least one value is a form only comma grouping writes, AND no value is
+    /// its mirror. The comma-grouping forms are comma groups followed by a
+    /// point fraction (`1,234.56`) and a whole number with two or more comma
+    /// groups (`1,000,000`, since no number has two decimal marks); the mirrors
+    /// are `1.234,56` and `1.000.000`. A comma-grouped whole-number column
+    /// (`1,234`, `12,345`, `1,000,000`) is read as decimal_number_comma, whose
+    /// cast turns 1,234 into 1.234; it moves to decimal_number, whose rule
+    /// takes grouped whole numbers and whose cast drops the commas
+    /// (integer_number's rule takes no grouping). A column of bare `1,234`
+    /// stays where it is: one comma before three digits is grouping or a comma
+    /// decimal, and the values cannot say which. No header gate: the
     /// unambiguous value is the evidence. Value-based (0048), RHH-disableable.
     fn grouped_point_decimal_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
         if rhh::is_disabled("grouped_point_decimal_recovery") {
@@ -830,10 +861,20 @@ impl ColumnClassifier {
         if non_empty.len() < 3 {
             return;
         }
-        if !non_empty.iter().any(|v| is_grouped_decimal(v, ',', '.')) {
+        // Evidence of comma grouping: a comma-grouped point decimal
+        // (`1,234.56`) or a whole number with two or more comma groups
+        // (`1,000,000`). Either mirror form (`1.234,56`, `1.000.000`) says the
+        // column groups with points, so its commas may be decimal marks.
+        if !non_empty
+            .iter()
+            .any(|v| is_grouped_decimal(v, ',', '.') || is_multi_grouped_integer(v, ','))
+        {
             return;
         }
-        if non_empty.iter().any(|v| is_grouped_decimal(v, '.', ',')) {
+        if non_empty
+            .iter()
+            .any(|v| is_grouped_decimal(v, '.', ',') || is_multi_grouped_integer(v, '.'))
+        {
             return;
         }
         if !label_validates_sample(tax, LEAF, sample) {

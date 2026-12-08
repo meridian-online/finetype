@@ -515,6 +515,28 @@ fn golden_profile_grouped_point_decimals() {
     }
 }
 
+/// Whole numbers grouped by commas, one of them with two commas
+/// (`1,000,000`), which only grouping writes. The column must profile as
+/// decimal_number with a cast that drops the commas, not as the comma-decimal
+/// type whose cast reads 1,234 as 1.234.
+#[test]
+#[ignore]
+fn golden_profile_grouped_whole_numbers() {
+    let profile = run_profile_json(&fixture_path("grouped_whole_numbers.csv"));
+    let columns = profile["columns"].as_array().expect("columns array");
+    assert_eq!(columns.len(), 1);
+    let col = &columns[0];
+    assert_eq!(
+        col["type"], "representation.numeric.decimal_number",
+        "{col}"
+    );
+    assert_eq!(col["validation_pass_rate"], 1.0, "{col}");
+    assert_eq!(
+        col["transform"], "CAST(REPLACE({col}, ',', '') AS DOUBLE)",
+        "{col}"
+    );
+}
+
 #[test]
 #[ignore]
 fn golden_profile_categoricals() {

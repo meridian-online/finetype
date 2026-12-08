@@ -3285,3 +3285,58 @@ fn grouped_point_decimal_recovery_leaves_other_labels() {
     );
     assert_eq!(r.label, "finance.currency.amount");
 }
+
+#[test]
+fn grouped_point_decimal_recovery_takes_a_grouped_whole_number_column() {
+    // 1,000,000 has two commas, so it can only be grouping: the column's
+    // 1,234 is a thousand and more, not 1.234.
+    let r = grouped_recover(
+        "population",
+        &["1,234", "12,345", "999", "1,000,000", "45,678"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(
+        r.label, "representation.numeric.decimal_number",
+        "rule was {:?}",
+        r.disambiguation_rule
+    );
+}
+
+#[test]
+fn grouped_point_decimal_recovery_takes_multi_grouped_values_from_each_source() {
+    let vals = ["1,000,000", "2,500,000", "12,345,678"];
+    for sense in [
+        "representation.numeric.decimal_number_comma",
+        "finance.currency.amount_comma",
+        "representation.numeric.integer_number",
+        "unknown",
+    ] {
+        let r = grouped_recover("count", &vals, sense);
+        assert_eq!(
+            r.label, "representation.numeric.decimal_number",
+            "from {sense}"
+        );
+    }
+}
+
+#[test]
+fn grouped_point_decimal_recovery_leaves_point_grouped_whole_numbers() {
+    // 1.000.000 groups with points, so the column's 1,5 is a comma decimal.
+    let r = grouped_recover(
+        "einwohner",
+        &["1.000.000", "1,5", "12,345", "2,75"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+}
+
+#[test]
+fn grouped_point_decimal_recovery_needs_two_groups_in_a_whole_number() {
+    // A lead group of 0 (0,125,000) or a short group (1,23,456) is not grouping.
+    let r = grouped_recover(
+        "measure",
+        &["0,125,000", "1,23,456", "12,345", "1,234"],
+        "representation.numeric.decimal_number_comma",
+    );
+    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+}
