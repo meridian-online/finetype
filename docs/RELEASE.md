@@ -51,7 +51,7 @@ If `extension-ci-tools` has a tag or branch for the new release, move the submod
 
 ## Promotion flow (new model → release)
 
-After the v0.6.17 release we decoupled CI from the `models/default` symlink (see `spec 2026-04-20-ci-decouple-default-symlink`). The 3-step flow:
+After the v0.6.17 release we decoupled CI from the `models/default` symlink (see `spec 2026-04-20-ci-decouple-default-symlink`). The 4-step flow:
 
 1. **Publish to HuggingFace** — upload the trained model directory to `meridian-online/finetype-model` on HF.
 2. **Bump the pins** — `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml` (workflow-level `env:` blocks), `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`, and the `models/<new-model>/` line in `.gitignore`.
