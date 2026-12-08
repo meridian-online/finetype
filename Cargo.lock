@@ -1612,7 +1612,6 @@ dependencies = [
  "finetype-train",
  "indexmap",
  "jsonschema",
- "rand 0.8.5",
  "rayon",
  "serde",
  "serde_json",
