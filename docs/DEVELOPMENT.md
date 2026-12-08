@@ -433,7 +433,7 @@ An unknown key at any level and a missing `label` are checked once, before any f
 
 ## Model-Name Env Vars
 
-Three env vars exist — each is read by exactly one consumer. Do not conflate.
+Three env vars name the model — each is read by exactly one consumer. Do not conflate. A fourth, `FINETYPE_MODEL_REVISION`, names the HuggingFace commit to download from rather than a model: `download-model.sh` and the DuckDB extension both read it, and the Makefile sets it from `.github/model-revision` for the extension's SQL tests (see "The revision pin" in `RELEASE.md`).
 
 ```
 | Env var              | Consumer                           | Purpose                                     |

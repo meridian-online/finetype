@@ -24,7 +24,8 @@ on:
   # The build compiles finetype_duckdb and the crates it depends on, embeds
   # the taxonomy and membership sets from labels/, runs the SQL tests in
   # test/sql, and the stamp job runs scripts/check_extension_stamp.py. Model
-  # weights are fetched at first use, not embedded, so models/ is not an input.
+  # weights are fetched at first use, not embedded, so models/ is not an input;
+  # the SQL tests fetch them at the commit .github/model-revision pins, so that is.
   # No required check comes from this workflow, so a skipped run blocks no merge.
   # Adding a workspace crate to finetype_duckdb's dependencies means adding it here.
   pull_request:
@@ -43,6 +44,8 @@ on:
       - 'rust-toolchain.toml'
       - '.cargo/**'
       - 'Makefile'
+      # The model commit the SQL tests load (exported by the Makefile).
+      - '.github/model-revision'
       - 'extension-ci-tools'
       - '.gitmodules'
       - 'scripts/check_extension_stamp.py'

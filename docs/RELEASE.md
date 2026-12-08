@@ -51,13 +51,16 @@ If `extension-ci-tools` has a tag or branch for the new release, move the submod
 
 ## Promotion flow (new model → release)
 
-After the v0.6.17 release we decoupled CI from the `models/default` symlink (see `spec 2026-04-20-ci-decouple-default-symlink`). The 3-step flow:
+After the v0.6.17 release we decoupled CI from the `models/default` symlink (see `spec 2026-04-20-ci-decouple-default-symlink`). The 4-step flow:
 
 1. **Publish to HuggingFace** — upload the trained model directory to `meridian-online/finetype-model` on HF.
 2. **Bump the pins** — `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml` (workflow-level `env:` blocks), `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`, and the `models/<new-model>/` line in `.gitignore`.
 3. **Flip `models/default`** — `ln -sfn <new-model> models/default`.
+4. **Move the revision pin** — set `.github/model-revision` to the HuggingFace commit that holds the upload (the model repository's commit history lists it).
 
-Steps 2 and 3 ship in the same PR: CI fails while any of the five pins names a model other than `models/default`'s. Step 1 must precede step 2 — CI's download 404s on a model that is not on HuggingFace yet.
+Steps 2 to 4 ship in the same PR: CI fails while any of the five pins names a model other than `models/default`'s, and CI downloads from the pinned commit, so until step 4 it cannot see the new upload. Step 1 must precede step 2 — CI's download 404s on a model that is not on HuggingFace yet.
+
+**The revision pin.** Every model CI, the release build and the DuckDB extension's SQL tests download comes from the one commit `.github/model-revision` names, never the model repository's `main`. A commit id cannot move, so a re-upload on HuggingFace changes no pull request's result until a commit in this repository moves the pin. `.github/scripts/download-model.sh` refuses a branch name there; the Makefile exports it to `make test_release` as `FINETYPE_MODEL_REVISION`, which the extension reads in place of `main`. An installed extension sets no revision and still loads the model repository's `main`. Any change on HuggingFace that CI should see, a new snapshot or encoder file included, moves the pin.
 
 **Quality gates before any of this.** A candidate clears the promotion-order scoreboard *before* the flip (CLAUDE.md "Promotion order"): gold-anchor → drift proxy → gold + rare-type scoreboard → **representative accuracy (advisory)** → **external-data band (advisory)** → **paired-disagreement gate (advisory, model retrains only)** → corpus-honest gate (**blocking**). The representative band (`eval/repr/representative_corpus.tsv`, scored `score_gold_anchor.py … --reframe`) is reported alongside gold and flags an advisory drop on the candidate-vs-v19 delta; it never blocks on its own. The external-data band (`scripts/external_band.py` over `eval/datasets/gold_external/`, held labels live-derived from `gold_corpus.tsv`) profiles whole real external tables the model never trained on and reports the same candidate-vs-baseline delta; also advisory, also never blocking. For a retrained model, the paired-disagreement gate (`scripts/paired_disagreement_gate.py`, see `docs/PAIRED_DISAGREEMENT_GATE.md`) has a blind panel judge a stratified sample of the columns where the candidate and the shipped model disagree and reports the candidate's win rate with a 95% interval; it is advisory, and the swap waits on the author's own pass over its spot-check sheet. Only gold + the corpus-honest relocation gate block. See specs `2026-06-18-representative-accuracy-gate` and `output/external-band/2026-07-11-first-reading.md`.
 

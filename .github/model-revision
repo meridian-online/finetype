@@ -1,0 +1,7 @@
+# The commit of huggingface.co/meridian-online/finetype-model that CI, the
+# release build and the DuckDB extension's SQL tests download the model from.
+# A commit id is immutable, so a re-upload to the model repository cannot change
+# what a pull request is tested against until a commit here moves this line.
+# Move it when a new model is published, in the same pull request that makes it
+# the default. Read by .github/scripts/download-model.sh and the Makefile.
+9ae2112f37e4e949605ac18dccb002c935417406

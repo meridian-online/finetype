@@ -1062,9 +1062,12 @@ jobs:
     # rather than a library call that skips the reader. That is also why duckdb
     # is installed here, exactly as the `smoke` job installs it.
     #
-    # NOT a required status check. Adding it to the required set is a
-    # branch-protection edit, which is repository configuration rather than
-    # anything a workflow file can do.
+    # A REQUIRED status check: branch protection on main lists "Label
+    # stability baseline", so a red run here blocks the merge. That list is
+    # repository configuration, not this file, so renaming the job means
+    # editing it too. The labels are measured on a fixed seed against the model
+    # at the commit .github/model-revision pins, so a re-upload to the model
+    # repository cannot move them.
     name: Label stability baseline
     runs-on: ubuntu-latest
     timeout-minutes: 45

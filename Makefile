@@ -537,5 +537,22 @@ debug:   build_extension_library_debug   build_extension_with_metadata_debug
 test_release: test_extension_release
 test_debug:   test_extension_debug
 
+# The SQL tests load the model from the model repository at the commit
+# .github/model-revision pins, not its moving main, so a re-upload there cannot
+# change what a pull request's extension build is tested against. A
+# target-specific export reaches the test runner's environment and every
+# prerequisite's recipe; the extension reads it as FINETYPE_MODEL_REVISION.
+# Carriage returns are stripped first, so a CRLF checkout reads the same pin,
+# and a missing or malformed pin fails the tests rather than leaving the
+# extension to follow main.
+MODEL_REVISION := $(shell tr -d '\r' < .github/model-revision 2>/dev/null | grep -E '^[[:space:]]*[0-9a-f]{40}[[:space:]]*$$' | tr -d '[:space:]')
+test_release test_debug test_extension_release test_extension_debug: export FINETYPE_MODEL_REVISION := $(MODEL_REVISION)
+
+.PHONY: model_revision_pinned
+model_revision_pinned:
+	@test -n "$(MODEL_REVISION)" || { echo "ERROR: .github/model-revision holds no 40-character commit id; the SQL tests will not load the model from main." >&2; exit 1; }
+
+test_extension_release_internal test_extension_debug_internal: model_revision_pinned
+
 clean_ext:     clean_build
 clean_ext_all: clean_configure clean_build

@@ -147,6 +147,47 @@ run_snapshot_case "f_snapshot_not_overwritten_by_remote" 'echo remote >"$5"; exi
 run_snapshot_case "g_snapshot_absent_remote_404_ok" 'exit 22' "" "<absent>"
 run_snapshot_case "h_snapshot_fetched_when_absent" 'while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done; echo remote >"$out"' "" "remote"
 
+# Revision pin: every URL is built on the commit .github/model-revision names,
+# so a re-upload to the model repository cannot change what CI downloads.
+REVISION_BLOCK=$(awk '/revision-resolve:begin/{f=1;next} /revision-resolve:end/{f=0} f' "${DOWNLOAD_SCRIPT}")
+COMMITTED_REVISION_FILE="${SCRIPT_DIR}/../model-revision"
+run_revision_case() {
+  # The block finds model-revision one directory above the script that holds it,
+  # so it runs as workdir/scripts/block.sh and the file goes in workdir.
+  local name="$1" expected_status="$2" pattern="$3" file_src="$4"
+  shift 4
+  local workdir; workdir=$(mktemp -d)
+  mkdir "${workdir}/scripts"
+  [ -n "${file_src}" ] && cp "${file_src}" "${workdir}/model-revision"
+  printf 'set -euo pipefail\n%s\necho "URL ${REPO}"\n' "${REVISION_BLOCK}" >"${workdir}/scripts/block.sh"
+  local status=0 out
+  out=$(cd "${workdir}" && env -i HOME="${HOME}" PATH="${PATH}" "$@" \
+    bash scripts/block.sh 2>&1) || status=$?
+  if [ "${status}" = "${expected_status}" ] && grep -qE "${pattern}" <<<"${out}"; then
+    echo "  [PASS] ${name}"; PASS=$((PASS + 1))
+  else
+    echo "  [FAIL] ${name}: status ${status}, output: ${out}"; FAIL=$((FAIL + 1))
+  fi
+  rm -rf "${workdir}"
+}
+COMMITTED_REVISION=$(grep -v '^[[:space:]]*#' "${COMMITTED_REVISION_FILE}" | tr -d '[:space:]')
+run_revision_case "i_committed_revision_is_used" \
+  "0" "^URL https://huggingface.co/meridian-online/finetype-model/resolve/${COMMITTED_REVISION}$" \
+  "${COMMITTED_REVISION_FILE}"
+run_revision_case "j_branch_name_refused" \
+  "1" "not a 40-character commit id" "" \
+  FINETYPE_MODEL_REVISION=main
+run_revision_case "k_missing_file_refused" \
+  "1" "not a 40-character commit id" ""
+run_revision_case "l_env_commit_overrides_file" \
+  "0" "/resolve/0123456789abcdef0123456789abcdef01234567$" "${COMMITTED_REVISION_FILE}" \
+  FINETYPE_MODEL_REVISION=0123456789abcdef0123456789abcdef01234567
+if grep -n 'resolve/main' "${DOWNLOAD_SCRIPT}"; then
+  echo "  [FAIL] m_no_url_on_main: download-model.sh still builds a URL on main"; FAIL=$((FAIL + 1))
+else
+  echo "  [PASS] m_no_url_on_main"; PASS=$((PASS + 1))
+fi
+
 echo
 echo "Results: ${PASS} passed, ${FAIL} failed"
 if [ "${FAIL}" -ne 0 ]; then

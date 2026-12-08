@@ -7,9 +7,11 @@
 #      symlinks as plain text files.
 # If all three yield an empty/whitespace name, the script exits non-zero
 # with a clear error — no malformed URLs reach curl.
+#
+# Every file comes from one commit of the model repository, the one
+# .github/model-revision names, never its moving `main`. FINETYPE_MODEL_REVISION
+# overrides it for a local download of another commit.
 set -euo pipefail
-
-REPO="https://huggingface.co/meridian-online/finetype-model/resolve/main"
 
 # Use `${VAR:-}` (colon-dash) so empty string is treated as unset under `set -u`.
 MODEL_DIR="${FINETYPE_CI_MODEL:-}"
@@ -27,6 +29,21 @@ if [ -z "${MODEL_DIR}" ]; then
 fi
 
 echo "Active model: ${MODEL_DIR}"
+
+# revision-resolve:begin
+REVISION_FILE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/model-revision"
+REVISION="${FINETYPE_MODEL_REVISION:-}"
+if [ -z "${REVISION}" ]; then
+  REVISION=$(grep -v '^[[:space:]]*#' "${REVISION_FILE}" 2>/dev/null | tr -d '[:space:]' || true)
+fi
+if ! printf '%s' "${REVISION}" | grep -Eq '^[0-9a-f]{40}$'; then
+  echo "ERROR: model revision '${REVISION}' is not a 40-character commit id." >&2
+  echo "       Set it in ${REVISION_FILE} (or FINETYPE_MODEL_REVISION); a branch name such as main is refused." >&2
+  exit 1
+fi
+REPO="https://huggingface.co/meridian-online/finetype-model/resolve/${REVISION}"
+echo "Model revision: ${REVISION}"
+# revision-resolve:end
 mkdir -p "models/${MODEL_DIR}"
 
 # Check if this is a tiered model by looking for a manifest file
