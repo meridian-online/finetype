@@ -182,14 +182,13 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
 /// no month 17, so the rule alone cannot say a value is a date.
 ///
 /// Taxonomy formats are DuckDB strptime formats, translated to chrono's
-/// dialect first: DuckDB's `%g` (exactly three fraction digits) is chrono's
-/// `%3f`, its `%f` (exactly six) is `%6f`, and its `%z`, which takes `+05`,
-/// `+0500` and `+05:00`, is `%#z`.
+/// dialect first: DuckDB's `%g` (milliseconds) is chrono's `%3f`, and its
+/// `%z`, which takes `+05`, `+0500` and `+05:00`, is `%#z`. `%f` stays as it
+/// is: chrono's `%f` reads one to nine fraction digits, as wide as the rules
+/// beside it (`time.iso` admits `.123` and nine-digit fractions), and only
+/// whether the value parses matters here.
 fn parses_under(value: &str, format: &str) -> bool {
-    let format = format
-        .replace("%g", "%3f")
-        .replace("%f", "%6f")
-        .replace("%z", "%#z");
+    let format = format.replace("%g", "%3f").replace("%z", "%#z");
     let mut parsed = chrono::format::Parsed::new();
     chrono::format::parse(
         &mut parsed,
@@ -626,6 +625,14 @@ identity.person.gender_code:
             (
                 "datetime.timestamp.iso_8601",
                 &["2013-06-04T01:02:03.123456", "2013-06-04T01:02:04.000001"][..],
+            ),
+            (
+                "datetime.timestamp.sql_standard",
+                &["10:30:00.123", "10:31:00.456"][..],
+            ),
+            (
+                "datetime.timestamp.sql_standard",
+                &["10:30:00.123456789", "10:31:00.000000001"][..],
             ),
             (
                 "datetime.date.iso",
