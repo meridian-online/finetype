@@ -2824,10 +2824,11 @@ datetime.timestamp.iso_space_zulu:
   title: ISO with Space Separator and Z
   description: >
     A date and time with a space before the time and Z for UTC, such as
-    2024-01-15 14:30:00Z. You'll meet it in SQLite output and cloud logs.
+    2024-01-15 14:30:00Z. You'll meet it in some cloud service logs.
 
     RFC 3339 variant using space instead of T separator with UTC Z indicator.
-    SQLite datetime('now') output and some cloud service log formats.
+    SQLite reads this form (the Z changes nothing), but its datetime() writes
+    no Z: that output is datetime.timestamp.sql_standard.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2846,7 +2847,7 @@ datetime.timestamp.iso_space_zulu:
     minLength: 20
     maxLength: 20
   tier: [TIMESTAMP, timestamp]
-  aliases: [sqlite_utc]
+  aliases: []
   samples:
     - "2024-01-15 14:30:00Z"
     - "2023-12-31 23:59:59Z"
@@ -2856,7 +2857,9 @@ datetime.timestamp.iso_space_zulu:
   references: null
   notes: >
     New in format coverage expansion. RFC 3339 permits space instead of T.
-    SQLite datetime('now'), AWS CloudWatch, GCP logs.
+    AWS CloudWatch, GCP logs. SQLite accepts a trailing Z on input as a
+    no-op, but datetime('now') writes YYYY-MM-DD HH:MM:SS with no Z
+    (https://sqlite.org/lang_datefunc.html).
 
 datetime.timestamp.dot_ymd_24h:
   title: Dot YMD Timestamp (24h)
