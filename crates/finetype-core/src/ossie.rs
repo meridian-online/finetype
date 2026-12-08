@@ -54,8 +54,8 @@ fn validation_as_stated(v: &Validation) -> Value {
 pub const OSSIE_ONTOLOGY_VERSION: &str = "0.3.0.dev0";
 
 /// Namespace the `finetype:` prefix abbreviates. Matches the `$id` base of the
-/// per-type JSON Schemas.
-pub const FINETYPE_IRI_BASE: &str = "https://meridian.online/schemas/";
+/// per-type JSON Schemas, and is that constant.
+pub const FINETYPE_IRI_BASE: &str = crate::json_schema::TYPE_SCHEMA_ID_BASE;
 
 /// Ossie built-in value type for a DuckDB target type.
 pub fn builtin_for_broad_type(broad_type: Option<&str>) -> &'static str {
