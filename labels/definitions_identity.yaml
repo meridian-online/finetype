@@ -929,8 +929,8 @@ identity.commerce.ean:
 identity.commerce.isbn:
   title: "ISBN"
   description: >
-    An ISBN, the 10- or 13-character number that identifies a book, such as
-    978-0-13-110362-7. You'll meet it in library, publishing and bookshop data.
+    An ISBN, the number that identifies a book, such as 978-0-13-110362-7 or
+    0-13-110362-8. You'll meet it in library, publishing and bookshop data.
 
     International Standard Book Number. ISBN-10 (10 digits with check digit)
     or ISBN-13 (13 digits with check digit). Also accepts with hyphens or
