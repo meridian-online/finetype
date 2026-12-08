@@ -84,7 +84,7 @@ fn is_place_state_code(upper: &str) -> bool {
 /// The number of `group` separators in `whole` when it is a whole number
 /// grouped in threes (`1,234,567` gives 2), else `None`. The lead group is one
 /// to three digits and cannot start with `0`: no grouping convention writes a
-/// lead group of `0` (`0,125` is a comma decimal). `1234` gives `Some(0)`.
+/// lead group of `0` (`0,125` is a comma decimal). `123` gives `Some(0)`, and `1234` gives `None`.
 fn group_count(whole: &str, group: char) -> Option<usize> {
     let mut groups = whole.split(group);
     let lead = groups.next().unwrap_or("");
