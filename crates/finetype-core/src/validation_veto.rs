@@ -155,7 +155,14 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
         return false;
     }
     let present: Vec<&str> = values.iter().flatten().copied().collect();
-    if present.is_empty() {
+    // Bare digit strings keep the numeric and epoch fallbacks: an eight-digit
+    // id such as 10072489 parses as compact_mdy (month 10, day 07, year 2489),
+    // and nothing in the digits says it is a date.
+    if present.is_empty()
+        || present
+            .iter()
+            .all(|v| !v.trim().is_empty() && v.trim().bytes().all(|b| b.is_ascii_digit()))
+    {
         return false;
     }
     taxonomy.definitions().any(|(label, def)| {
@@ -602,6 +609,13 @@ identity.person.gender_code:
         let figures = opts(&[
             "17250000", "71132000", "25012600", "21601092", "18502653", "20361000",
         ]);
+        // Digit ids that happen to parse as a date are still digit ids.
+        let ids = opts(&["10072489", "10171712", "10072482", "10007291"]);
+        assert!(!reads_as_other_datetime(
+            "datetime.date.compact_ymd",
+            &ids,
+            &tax
+        ));
         for vetoed in [
             "datetime.date.compact_dmy",
             "datetime.date.compact_ymd",
