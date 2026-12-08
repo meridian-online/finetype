@@ -81,6 +81,30 @@ fn is_place_state_code(upper: &str) -> bool {
     STATE_CODES.contains(&upper) && !matches!(upper, "AA" | "AE" | "AP")
 }
 
+/// The number of `group` separators in `whole` when it is a whole number
+/// grouped in threes (`1,234,567` gives 2), else `None`. The lead group is one
+/// to three digits and cannot start with `0`: no grouping convention writes a
+/// lead group of `0` (`0,125` is a comma decimal). `1234` gives `Some(0)`.
+fn group_count(whole: &str, group: char) -> Option<usize> {
+    let mut groups = whole.split(group);
+    let lead = groups.next().unwrap_or("");
+    if lead.is_empty()
+        || lead.len() > 3
+        || lead.starts_with('0')
+        || !lead.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let mut count = 0;
+    for g in groups {
+        if g.len() != 3 || !g.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        count += 1;
+    }
+    Some(count)
+}
+
 /// True when `v` is a whole part grouped by `group` in threes followed by
 /// `point` and a fraction: `1,234.56` for (`,`, `.`), `1.234,56` for (`.`, `,`).
 /// At least one group separator is required, so `234.56` is not grouped, and
@@ -93,25 +117,7 @@ fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
     if fraction.is_empty() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
-    let mut groups = whole.split(group);
-    let lead = groups.next().unwrap_or("");
-    // No grouping convention writes a lead group of `0` (`0,125` is a comma
-    // decimal), so a leading zero is not grouping.
-    if lead.is_empty()
-        || lead.len() > 3
-        || lead.starts_with('0')
-        || !lead.bytes().all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    let mut count = 0;
-    for g in groups {
-        if g.len() != 3 || !g.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
-        }
-        count += 1;
-    }
-    count > 0
+    group_count(whole, group).is_some_and(|n| n >= 1)
 }
 
 /// True when `v` is a whole number grouped by `group` in threes with at least
@@ -120,23 +126,42 @@ fn is_grouped_decimal(v: &str, group: char, point: char) -> bool {
 /// number has two decimal marks. The lead group cannot start with `0`.
 fn is_multi_grouped_integer(v: &str, group: char) -> bool {
     let v = v.strip_prefix('-').unwrap_or(v);
-    let mut groups = v.split(group);
-    let lead = groups.next().unwrap_or("");
-    if lead.is_empty()
-        || lead.len() > 3
-        || lead.starts_with('0')
-        || !lead.bytes().all(|b| b.is_ascii_digit())
-    {
-        return false;
-    }
-    let mut count = 0;
-    for g in groups {
-        if g.len() != 3 || !g.bytes().all(|b| b.is_ascii_digit()) {
-            return false;
+    group_count(v, group).is_some_and(|n| n >= 2)
+}
+
+#[cfg(test)]
+mod grouping_tests {
+    use super::{is_grouped_decimal, is_multi_grouped_integer};
+
+    #[test]
+    fn multi_grouped_integer_needs_two_well_formed_groups() {
+        for v in ["1,000,000", "-12,345,678", "999,999,999,999"] {
+            assert!(is_multi_grouped_integer(v, ','), "{v}");
         }
-        count += 1;
+        for v in [
+            "1,234",
+            "1234567",
+            "0,125,000",
+            "1,23,456",
+            "1,2345,678",
+            "1,000,000.5",
+            ",000,000",
+            "1,000,",
+        ] {
+            assert!(!is_multi_grouped_integer(v, ','), "{v}");
+        }
+        assert!(is_multi_grouped_integer("1.000.000", '.'));
+        assert!(!is_multi_grouped_integer("1.000.000", ','));
     }
-    count >= 2
+
+    #[test]
+    fn grouped_decimal_needs_one_group_and_a_fraction() {
+        assert!(is_grouped_decimal("1,234.56", ',', '.'));
+        assert!(is_grouped_decimal("1.234,56", '.', ','));
+        for v in ["234.56", "1,234", "0,125.5", "1,23.4", "1,234."] {
+            assert!(!is_grouped_decimal(v, ',', '.'), "{v}");
+        }
+    }
 }
 
 impl ColumnClassifier {

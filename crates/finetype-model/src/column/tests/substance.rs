@@ -3321,22 +3321,45 @@ fn grouped_point_decimal_recovery_takes_multi_grouped_values_from_each_source() 
 
 #[test]
 fn grouped_point_decimal_recovery_leaves_point_grouped_whole_numbers() {
-    // 1.000.000 groups with points, so the column's 1,5 is a comma decimal.
+    // Nine comma-grouped millions would move the column (and clear the 90%
+    // rule gate), but one point-grouped 1.000.000 says the column may group
+    // with points, so its commas may be decimal marks.
     let r = grouped_recover(
         "einwohner",
-        &["1.000.000", "1,5", "12,345", "2,75"],
+        &[
+            "1,000,000",
+            "2,500,000",
+            "3,750,000",
+            "4,125,000",
+            "5,000,000",
+            "6,200,000",
+            "7,300,000",
+            "8,400,000",
+            "9,500,000",
+            "1.000.000",
+        ],
         "representation.numeric.decimal_number_comma",
     );
     assert_eq!(r.label, "representation.numeric.decimal_number_comma");
 }
 
 #[test]
-fn grouped_point_decimal_recovery_needs_two_groups_in_a_whole_number() {
-    // A lead group of 0 (0,125,000) or a short group (1,23,456) is not grouping.
+fn grouped_point_decimal_recovery_moves_the_same_column_without_the_mirror() {
+    // The control for the test above: the nine comma-grouped values alone move.
     let r = grouped_recover(
-        "measure",
-        &["0,125,000", "1,23,456", "12,345", "1,234"],
+        "einwohner",
+        &[
+            "1,000,000",
+            "2,500,000",
+            "3,750,000",
+            "4,125,000",
+            "5,000,000",
+            "6,200,000",
+            "7,300,000",
+            "8,400,000",
+            "9,500,000",
+        ],
         "representation.numeric.decimal_number_comma",
     );
-    assert_eq!(r.label, "representation.numeric.decimal_number_comma");
+    assert_eq!(r.label, "representation.numeric.decimal_number");
 }
