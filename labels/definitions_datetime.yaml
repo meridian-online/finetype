@@ -2587,9 +2587,10 @@ datetime.timestamp.sql_microseconds_offset:
     the microseconds are non-zero (2024-01-15 14:30:00.123456+00:00), and
     isoformat(sep=' ', timespec='microseconds') writes it always, a zero
     fraction included. PostgreSQL's ISO output style for TIMESTAMPTZ writes it
-    only when the offset has minutes and the fraction is non-zero: it writes a
-    whole-hour offset as hours only (-05) and leaves out a zero fraction, the
-    form pg_short_offset covers.
+    only when the offset has minutes and the sixth fraction digit is non-zero:
+    it writes a whole-hour offset as hours only (-05), the form pg_short_offset
+    covers, and drops trailing zeros from the fraction (.78901, or none at
+    all), which neither type accepts with a minute offset.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMPTZ
@@ -2618,7 +2619,8 @@ datetime.timestamp.sql_microseconds_offset:
   references: null
   notes: >
     New in format coverage expansion. PostgreSQL's TIMESTAMPTZ output matches
-    it only for an offset with minutes (+05:30) and a non-zero fraction; see
+    it only for an offset with minutes (+05:30) and a non-zero sixth fraction
+    digit, since it trims trailing zeros from the fraction; see
     https://www.postgresql.org/docs/current/datatype-datetime.html (Date/Time
     Output). Distinct from iso_8601_micros_offset by space (not T) separator.
 
