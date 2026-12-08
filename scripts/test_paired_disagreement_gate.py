@@ -250,7 +250,10 @@ class EndToEnd(unittest.TestCase):
     def test_a_new_sample_never_inherits_old_answers(self):
         self.assertEqual(self.gate("run", "--panellist", f"a={self.judge}"), 0)
         before = (self.out / "panel" / "a.jsonl").read_text()
-        # Re-sampling into the same directory is refused while answers exist...
+        # Redrawing the same sample keeps the answers, so `run` can resume...
+        self.assertEqual(self.gate("sample"), 0)
+        self.assertEqual((self.out / "panel" / "a.jsonl").read_text(), before)
+        # ...a different sample is refused while answers exist...
         self.assertEqual(self.gate("sample", "--seed", "9"), 2)
         self.assertEqual((self.out / "panel" / "a.jsonl").read_text(), before)
         # ...and --fresh discards them, so the next panel asks the judge again.
@@ -265,6 +268,13 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(pop["label_remap"], {"good_z": "bad_w"})
         with self.assertRaises(SystemExit):
             g.parse_remap(["nope"])
+        # Chains resolve whatever the flag order; cycles are refused.
+        self.assertEqual(g.parse_remap(["b=c", "a=b"]), {"b": "c", "a": "c"})
+        with self.assertRaises(SystemExit):
+            g.parse_remap(["a=b", "b=a"])
+        self.assertEqual(g.remap_sql("x", {}), "x")
+        self.assertEqual(g.remap_sql("x", {"a": "c", "b": "c"}),
+                         "CASE x WHEN 'a' THEN 'c' WHEN 'b' THEN 'c' ELSE x END")
 
     def test_a_failing_judge_fails_the_panel_and_is_not_on_it(self):
         self.assertEqual(self.gate("sample"), 0)

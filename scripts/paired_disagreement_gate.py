@@ -216,39 +216,38 @@ def parse_values(raw: str | None, max_values: int, max_chars: int) -> list[str]:
 
 
 def parse_remap(pairs: list[str] | None) -> dict[str, str]:
-    out = {}
+    """OLD=NEW pairs, with chains resolved (a=b and b=c both read a as c) so the
+    result does not depend on flag order. A cycle is refused."""
+    raw = {}
     for pair in pairs or []:
         old, _, new = pair.partition("=")
         if not old or not new:
             raise SystemExit(f"--label-remap expects OLD=NEW, got {pair!r}")
-        out[old] = new
+        raw[old] = new
+    out = {}
+    for old in raw:
+        seen, cur = {old}, raw[old]
+        while cur in raw:
+            if cur in seen:
+                raise SystemExit(f"--label-remap has a cycle through {cur!r}")
+            seen.add(cur)
+            cur = raw[cur]
+        out[old] = cur
     return out
 
 
 def remap_sql(col: str, remap: dict[str, str]) -> str:
     """The label column with each retired label read as its successor, so a
     renamed label is not counted as a disagreement."""
-    expr = col
-    for old, new in remap.items():
-        expr = f"CASE WHEN {expr} = {sq(old)} THEN {sq(new)} ELSE {expr} END"
-    return expr
+    if not remap:
+        return col
+    whens = " ".join(f"WHEN {sq(o)} THEN {sq(n)}" for o, n in remap.items())
+    return f"CASE {col} {whens} ELSE {col} END"
 
 
 def cmd_sample(args) -> int:
     out = args.out_dir
     out.mkdir(parents=True, exist_ok=True)
-    # Panel answers are tied to sample ids, which are positions in sample.jsonl.
-    # A new sample under old answers would hand each vote to a different column,
-    # so refuse unless told to start over.
-    answered = [p for p in (out / "panel").glob("*.jsonl") if p.stat().st_size > 0]
-    if answered and not args.fresh:
-        print(f"error: {out}/panel already holds answers for the current sample "
-              f"({', '.join(p.stem for p in answered)}). To continue that panel run "
-              f"`panel`; to draw a new sample and discard them pass --fresh.",
-              file=sys.stderr)
-        return 2
-    for p in answered:
-        p.unlink()
     lc = args.label_column
     files_filter = ""
     if args.files:
@@ -289,9 +288,22 @@ FROM read_parquet({sq(args.values.as_posix())}) v JOIN k USING (file_path, colum
     values = {k: parse_values(v, args.max_values, args.max_value_chars) for k, v in raw.items()}
     kept, stats = pick(looked, sizes, alloc, values, args.seed)
     no_values, unrepresented = excluded(stats)
-    with open(out / "sample.jsonl", "w") as f:
-        for r in kept:
-            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept)
+    # Panel answers are tied to sample ids, which are positions in sample.jsonl.
+    # Redrawing the same sample keeps them (so `run` resumes); a different sample
+    # under old answers would hand each vote to another column, so it is refused
+    # unless told to start over.
+    answered = [p for p in (out / "panel").glob("*.jsonl") if p.stat().st_size > 0]
+    prev = (out / "sample.jsonl").read_text() if (out / "sample.jsonl").exists() else None
+    if answered and prev != text:
+        if not args.fresh:
+            print(f"error: {out}/panel holds answers for a different sample "
+                  f"({', '.join(p.stem for p in answered)}). Pass --fresh to discard them "
+                  f"and use the new sample.", file=sys.stderr)
+            return 2
+        for p in answered:
+            p.unlink()
+    (out / "sample.jsonl").write_text(text)
     pop = {
         "baseline": str(args.baseline), "candidate": str(args.candidate),
         "values": str(args.values), "files": str(args.files) if args.files else None,
@@ -642,7 +654,7 @@ def add_sample_args(p):
     p.add_argument("--label-remap", action="append", metavar="OLD=NEW",
                    help="read a retired label as its successor on both sides before "
                         "comparing (e.g. representation.discrete.categorical="
-                        "representation.text.word). Repeatable.")
+                        "representation.text.word). Repeatable; chains resolve.")
     p.add_argument("--n", type=int, default=200, help="columns to sample")
     p.add_argument("--top-strata", type=int, default=12,
                    help="largest transitions that get a stratum of their own")
@@ -650,7 +662,7 @@ def add_sample_args(p):
     p.add_argument("--max-values", type=int, default=12)
     p.add_argument("--max-value-chars", type=int, default=80)
     p.add_argument("--fresh", action="store_true",
-                   help="discard panel answers already in --out-dir and draw a new sample")
+                   help="discard panel answers in --out-dir when the new sample differs from theirs")
 
 
 def add_panel_args(p):
