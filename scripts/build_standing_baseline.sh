@@ -44,6 +44,7 @@ else
 fi
 [ -x "$BIN" ] || { echo "FAIL: candidate binary $BIN missing"; exit 1; }
 [ -f "$ORACLE" ] || { echo "FAIL: gated-YDF oracle $ORACLE missing"; exit 1; }
+rm -rf "$WD"   # a leftover cache from an interrupted run would bypass the empty-cache check
 mkdir -p "$WD"
 
 echo "── raw-Sense cache (one sibling-aware encode pass over the stratified sample) — $(date) ──"
