@@ -181,12 +181,15 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
 /// shape-only rule (`compact_mdy`'s eight digits) admits `17250000`, which has
 /// no month 17, so the rule alone cannot say a value is a date.
 ///
-/// Taxonomy formats are DuckDB strptime formats. Two of their specifiers mean
-/// something else to chrono, so they are translated first: DuckDB's `%g`
-/// (milliseconds) is chrono's `%3f`, and DuckDB's `%f` (microseconds) is
-/// chrono's `%6f`.
+/// Taxonomy formats are DuckDB strptime formats, translated to chrono's
+/// dialect first: DuckDB's `%g` (exactly three fraction digits) is chrono's
+/// `%3f`, its `%f` (exactly six) is `%6f`, and its `%z`, which takes `+05`,
+/// `+0500` and `+05:00`, is `%#z`.
 fn parses_under(value: &str, format: &str) -> bool {
-    let format = format.replace("%g", "%3f").replace("%f", "%6f");
+    let format = format
+        .replace("%g", "%3f")
+        .replace("%f", "%6f")
+        .replace("%z", "%#z");
     let mut parsed = chrono::format::Parsed::new();
     chrono::format::parse(
         &mut parsed,
@@ -627,6 +630,17 @@ identity.person.gender_code:
             (
                 "datetime.date.iso",
                 &["2013-06-04T01:02:03+09:30", "2013-06-04T01:02:04+0000"][..],
+            ),
+            (
+                "datetime.date.iso",
+                &["2024-01-15T10:30:00+05", "2024-01-15T10:31:00-08"][..],
+            ),
+            (
+                "datetime.date.iso",
+                &[
+                    "2024-01-15 14:30:00.123456-05",
+                    "2024-01-15 14:31:00.000001+01",
+                ][..],
             ),
         ] {
             assert!(
