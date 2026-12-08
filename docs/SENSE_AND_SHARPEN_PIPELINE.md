@@ -13,7 +13,7 @@ Traditional single-model inference (like a flat neural network) struggles with a
 - A **product code** (representation.identifier.product_sku)
 - A **postal code** (geography.address.postal_code) — in some regions
 
-A human analyst would look at:
+A person reading the column would look at:
 1. The column header ("Year" vs "Postal Codes")
 2. The distribution (all 4-digit numbers)
 3. Related columns (is there a "country" column nearby?)
@@ -142,7 +142,7 @@ This runs CharCNN without category masking — faster, but lower accuracy on amb
 - Each model trains on a simpler task than trying to predict 250 types from scratch.
 
 ### 2. Human-Aligned Reasoning
-Analysts use context (headers, distribution) before narrowing in. Sense captures that context, Sharpen captures pattern details. The pipeline mirrors how humans think about data.
+People reading data use context (headers, distribution) before narrowing in. Sense captures that context, Sharpen captures pattern details. The pipeline mirrors how humans think about data.
 
 ### 3. Robustness
 Vote masking prevents "unlikely" predictions even if CharCNN makes a mistake. A temporal column might have one value CharCNN misclassifies as numeric, but masking drops that vote — majority wins.

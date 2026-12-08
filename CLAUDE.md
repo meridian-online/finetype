@@ -6,7 +6,7 @@ FineType is a type inference engine that detects and classifies data types in ta
 
 This is how the pillars read for the typing engine. Every decision in this repo should reflect them:
 
-1. **Spark joy for analysts** — Type inference should feel magical, not tedious. Clear output, helpful error messages, sensible defaults.
+1. **Spark joy for the curious** — Type inference should feel magical, not tedious. Clear output, helpful error messages, sensible defaults.
 2. **Write programs that do one thing and do it well** — Each command has one job: `profile` discovers, `taxonomy` generates schema, `validate` enforces and materialises typed output. Separate concerns for separate tools.
 3. **Design for the future, for it will be here sooner than you think** — The type taxonomy, model architecture, and extension interfaces should accommodate new data types and formats without breaking existing behaviour.
 4. **Precision Principle** — Precision is what makes the product valuable, and it governs the claims we make as well as the types we assign.
@@ -16,7 +16,7 @@ This is how the pillars read for the typing engine. Every decision in this repo 
    - Expanding locale coverage is the path to accuracy, not relaxing heuristics.
    - *On a claim:* assert what can be shown and say plainly what is not known. A confident picture that is wrong is the failure this product exists to prevent, so asserting one about our own work is the same defect. An unpinned number, a bare universal quantifier and a promise the artefact does not keep are precision failures.
 
-## Communicating with the analyst
+## Communicating with the author
 
 The author is the project owner — technically deep, reads fast, decides faster. They're not the implementer in the moment; they want to know *what shifted* and *what to do about it*, not how the sausage was made. The **Voice** guide at the end of this section governs the agent's voice for every response. The discipline below applies specifically to **synthesis** — session summaries, finding reports, status updates, anything that compresses technical detail into product-level reasoning.
 
