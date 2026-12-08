@@ -328,8 +328,9 @@ enum Commands {
         /// column's sample values against the predicted type's validation
         /// and NULLs the prediction (→ "unknown") when fewer than half pass,
         /// scoped to audited-safe types (labels/veto_safe.txt). Types the
-        /// false-veto sweep could not measure get an advisory flag, never a
-        /// hard veto. This flag turns the whole mechanism off.
+        /// false-veto sweep could not measure get an advisory flag instead,
+        /// unless the type has a parse format and no value matches it, which
+        /// is a hard veto. This flag turns the whole mechanism off.
         #[arg(long)]
         no_validation_veto: bool,
 

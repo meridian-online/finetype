@@ -212,40 +212,26 @@ pub(crate) fn disambiguate_slash_dates(values: &[String]) -> Option<String> {
 /// Disambiguate short_dmy vs short_mdy dates.
 ///
 /// Pattern: `DD-MM-YY` or `MM-DD-YY`
-/// Rule: Same as slash dates but with dash separator. The reading it picks must
-/// parse every `NN-NN-NN` value: when it does not (`99-12-31` has no day 99), the
+/// Rule: Same as slash dates but with dash separator, read from the column's
+/// `NN-NN-NN` values only (other shapes are not short dates). The reading it
+/// picks must parse every one of them: when it does not (`99-12-31` has no day 99), the
 /// column takes the first reading that parses them all, as
 /// [`short_date_reading`] finds it, which may be year-first.
 pub(crate) fn disambiguate_short_dates(values: &[String]) -> Option<String> {
-    let pick = first_over_twelve_reading(values)?;
-    if short_date_fields(values).iter().all(|f| reads_as(f, pick)) {
+    let fields = short_date_fields(values);
+    let pick = first_over_twelve_reading(&fields)?;
+    if fields.iter().all(|f| reads_as(f, pick)) {
         return Some(pick.to_string());
     }
     short_date_reading(values).map(str::to_string)
 }
 
-/// The day-first or month-first reading the first two fields point to: a field
-/// over 12 can only be the day. `None` when both or neither do.
-fn first_over_twelve_reading(values: &[String]) -> Option<&'static str> {
-    let mut first_over_12 = false;
-    let mut second_over_12 = false;
-
-    for val in values {
-        let parts: Vec<&str> = val.split('-').collect();
-        if parts.len() >= 2 {
-            if let Ok(first) = parts[0].parse::<u32>() {
-                if first > 12 {
-                    first_over_12 = true;
-                }
-            }
-            if let Ok(second) = parts[1].parse::<u32>() {
-                if second > 12 {
-                    second_over_12 = true;
-                }
-            }
-        }
-    }
-
+/// The day-first or month-first reading the first two fields of the column's
+/// `NN-NN-NN` values point to: a field over 12 can only be the day. `None` when
+/// both or neither do, or when the column has no `NN-NN-NN` value.
+fn first_over_twelve_reading(fields: &[[u32; 3]]) -> Option<&'static str> {
+    let first_over_12 = fields.iter().any(|f| f[0] > 12);
+    let second_over_12 = fields.iter().any(|f| f[1] > 12);
     if first_over_12 && !second_over_12 {
         Some("datetime.date.short_dmy")
     } else if second_over_12 && !first_over_12 {

@@ -11,7 +11,7 @@
 //! after the ac-01/02/03 fixes). For every other label the sweep could not
 //! measure (rare-type starvation), the pass-rate is surfaced as ADVISORY
 //! only — flagged, never NULLed — until it becomes measurable. One exception
-//! needs no measurement: a label with a parse format (a date or time leaf)
+//! needs no measurement: a label with a parse format (a `format_string`)
 //! that not one value matches is hard-vetoed, because its transform would
 //! NULL every value.
 //!
@@ -64,7 +64,8 @@ pub struct ValidationVeto {
     /// matches it at all. The caller NULLs the predicted label.
     pub vetoed: bool,
     /// ADVISORY: pass-rate is below threshold but the label is NOT
-    /// audited-safe (the sweep could not measure it). Flagged, not NULLed.
+    /// audited-safe (the sweep could not measure it) and is not refuted
+    /// outright (a parse-format label no value matches). Flagged, not NULLed.
     pub advisory_low: bool,
 }
 
@@ -84,7 +85,8 @@ impl ValidationVeto {
 /// Returns an inert (no-op) veto when the label has no validation in the
 /// taxonomy, or when there are no non-null values to check. Otherwise the
 /// pass-rate is computed; a sub-threshold rate becomes a HARD veto when the
-/// label is in `safe`, else an ADVISORY flag.
+/// label is in `safe`, or when the label has a `format_string` and no value
+/// matches it, else an ADVISORY flag.
 pub fn evaluate_validation_veto(
     label: &str,
     values: &[Option<&str>],
@@ -124,7 +126,8 @@ pub fn evaluate_validation_veto(
 
     let pass_rate = valid as f64 / checked as f64;
     let below = pass_rate < VETO_THRESHOLD;
-    // A label with a parse format (every date and time leaf) that not one value
+    // A label with a parse format (a `format_string`, which most date and time
+    // leaves carry) that not one value
     // matches is refuted outright: its strptime transform would NULL the whole
     // column. That needs no corpus measurement, so it is a hard veto whether or
     // not the sweep could measure the label.

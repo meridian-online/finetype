@@ -89,6 +89,19 @@ fn test_short_date_reading_must_parse_every_value() {
     // leaf is named and the label is left to the validation veto.
     let values = vals(&["24-01-15", "99-12-40"]);
     assert_eq!(disambiguate_short_dates(&values), None);
+    // Values of another shape are not short dates and point to no reading.
+    for other in [
+        &["2024-01-15", "2023-12-31"][..],
+        &["99-12", "88-11"][..],
+        &["100-01-20", "200-02-21"][..],
+    ] {
+        assert_eq!(disambiguate_short_dates(&vals(other)), None, "{other:?}");
+    }
+    // A long value beside a short date does not point the short date's reading.
+    assert_eq!(
+        disambiguate_short_dates(&vals(&["01-02-03", "99-12-2040"])),
+        None
+    );
 }
 
 #[test]
