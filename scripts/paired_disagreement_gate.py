@@ -158,80 +158,26 @@ def order_pools(rows: list[dict], strata: dict[str, str], seed: int) -> dict[str
             for h, v in by_stratum.items()}
 
 
-def draw(rows: list[dict], strata: dict[str, str], n: int, min_per: int,
-         seed: int) -> tuple[list[dict], dict[str, int], dict[str, int]]:
-    """Seeded stratified draw. Returns (sample rows with stratum+weight, sizes, alloc)."""
-    pools = order_pools(rows, strata, seed)
-    sizes = {h: len(v) for h, v in pools.items()}
-    alloc = allocate(sizes, n, min_per)
-    out = []
-    for h in sorted(pools):
-        k = alloc[h]
-        for r in pools[h][:k]:
-            out.append({**r, "stratum": h, "weight": sizes[h] / k})
-    return out, sizes, alloc
+def lookahead(pools: dict[str, list[dict]], alloc: dict[str, int]) -> dict[str, list[dict]]:
+    """The front of each allocated stratum's seeded order that the draw may use: up to
+    4x its allocation (at least 20 more), so empty columns can be passed over."""
+    return {h: pools[h][:min(len(pools[h]), max(4 * alloc[h], alloc[h] + 20))]
+            for h in pools if alloc.get(h, 0) > 0}
 
 
-def parse_values(raw: str | None, max_values: int, max_chars: int) -> list[str]:
-    if not raw:
-        return []
-    vals = [v.strip() for v in raw.split(VALUE_SEP)]
-    vals = [v for v in vals if v]
-    return [v if len(v) <= max_chars else v[:max_chars] + "…" for v in vals[:max_values]]
+def pick(looked: dict[str, list[dict]], sizes: dict[str, int], alloc: dict[str, int],
+         values: dict[tuple[str, str], list[str]], seed: int) -> tuple[list[dict], dict]:
+    """Keep the first `alloc` columns with values in each stratum's seeded order.
 
-
-def cmd_sample(args) -> int:
-    out = args.out_dir
-    out.mkdir(parents=True, exist_ok=True)
-    lc = args.label_column
-    files_filter = ""
-    if args.files:
-        files_filter = (f"WHERE file_path IN (SELECT column0 FROM "
-                        f"read_csv({sq(args.files.as_posix())}, header=false))")
-    base_sql = f"""
-WITH b AS (SELECT file_path, column_name, {lc} AS lb
-           FROM read_parquet({sq(args.baseline.as_posix())}) {files_filter}),
-     c AS (SELECT file_path, column_name, {lc} AS lc
-           FROM read_parquet({sq(args.candidate.as_posix())}) {files_filter}),
-     j AS (SELECT * FROM b JOIN c USING (file_path, column_name))"""
-    tot = duck_rows(base_sql + """
-SELECT COUNT(*) AS joined,
-       COUNT(*) FILTER (WHERE lb IS DISTINCT FROM lc) AS disagree FROM j;""")[0]
-    rows = duck_rows(base_sql + """
-SELECT file_path, column_name, coalesce(lb, 'NULL') AS baseline_label,
-       coalesce(lc, 'NULL') AS candidate_label
-FROM j WHERE lb IS DISTINCT FROM lc;""")
-    for r in rows:
-        r["transition"] = f"{r['baseline_label']} -> {r['candidate_label']}"
-    trans = Counter(r["transition"] for r in rows)
-    strata = assign_strata(trans, args.top_strata)
-
-    pools = order_pools(rows, strata, args.seed)
-    sizes = {h: len(v) for h, v in pools.items()}
-    alloc = allocate(sizes, args.n, args.min_per_stratum)
-    # A column with no values cannot be judged. Look further down each stratum's
-    # seeded order (up to 4x its allocation) to fill it, and estimate from what was
-    # looked at how much of the stratum is empty; that share leaves its weight.
-    looked = {h: pools[h][:min(sizes[h], max(4 * alloc[h], alloc[h] + 20))]
-              for h in pools if alloc[h] > 0}
-    vals = {}
-    keys = [(r["file_path"], r["column_name"]) for v in looked.values() for r in v]
-    for i in range(0, len(keys), 2000):
-        chunk = ",".join(f"({sq(f)},{sq(c)})" for f, c in keys[i:i + 2000])
-        for v in duck_rows(f"""
-WITH k(file_path, column_name) AS (VALUES {chunk})
-SELECT v.file_path, v.column_name, v.sample_values_truncated AS vals
-FROM read_parquet({sq(args.values.as_posix())}) v JOIN k USING (file_path, column_name);"""):
-            vals[(v["file_path"], v["column_name"])] = v["vals"]
-    rng = random.Random(args.seed)
+    A column with no values cannot be judged; the share of looked-at columns that
+    had none is taken out of the stratum's weight, so each kept column's weight
+    reads the sample back as the stratum's judgeable columns. Slot order (which
+    label shows as 1) is drawn from a seeded generator."""
+    rng = random.Random(seed)
     kept, stats = [], {}
     for h in sorted(looked):
-        valued = []
-        for r in looked[h]:
-            v = parse_values(vals.get((r["file_path"], r["column_name"])),
-                             args.max_values, args.max_value_chars)
-            if v:
-                valued.append((r, v))
+        valued = [(r, values[(r["file_path"], r["column_name"])]) for r in looked[h]
+                  if values.get((r["file_path"], r["column_name"]))]
         share = len(valued) / len(looked[h])
         take = valued[:alloc[h]]
         stats[h] = {"population": sizes[h], "allocated": alloc[h], "kept": len(take),
@@ -249,16 +195,107 @@ FROM read_parquet({sq(args.values.as_posix())}) v JOIN k USING (file_path, colum
     for h in sizes:
         stats.setdefault(h, {"population": sizes[h], "allocated": 0, "kept": 0,
                              "est_with_values": None})
+    return kept, stats
+
+
+def excluded(stats: dict) -> tuple[int, int]:
+    """(estimated empty columns in sampled strata, columns in strata with nothing kept).
+    The two never overlap: a stratum with nothing kept counts only in the second."""
     no_values = sum(s["population"] - s["est_with_values"] for s in stats.values()
-                    if s["est_with_values"] is not None)
+                    if s["kept"] > 0)
     unrepresented = sum(s["population"] for s in stats.values() if s["kept"] == 0)
+    return no_values, unrepresented
+
+
+def parse_values(raw: str | None, max_values: int, max_chars: int) -> list[str]:
+    if not raw:
+        return []
+    vals = [v.strip() for v in raw.split(VALUE_SEP)]
+    vals = [v for v in vals if v]
+    return [v if len(v) <= max_chars else v[:max_chars] + "…" for v in vals[:max_values]]
+
+
+def parse_remap(pairs: list[str] | None) -> dict[str, str]:
+    out = {}
+    for pair in pairs or []:
+        old, _, new = pair.partition("=")
+        if not old or not new:
+            raise SystemExit(f"--label-remap expects OLD=NEW, got {pair!r}")
+        out[old] = new
+    return out
+
+
+def remap_sql(col: str, remap: dict[str, str]) -> str:
+    """The label column with each retired label read as its successor, so a
+    renamed label is not counted as a disagreement."""
+    expr = col
+    for old, new in remap.items():
+        expr = f"CASE WHEN {expr} = {sq(old)} THEN {sq(new)} ELSE {expr} END"
+    return expr
+
+
+def cmd_sample(args) -> int:
+    out = args.out_dir
+    out.mkdir(parents=True, exist_ok=True)
+    # Panel answers are tied to sample ids, which are positions in sample.jsonl.
+    # A new sample under old answers would hand each vote to a different column,
+    # so refuse unless told to start over.
+    answered = [p for p in (out / "panel").glob("*.jsonl") if p.stat().st_size > 0]
+    if answered and not args.fresh:
+        print(f"error: {out}/panel already holds answers for the current sample "
+              f"({', '.join(p.stem for p in answered)}). To continue that panel run "
+              f"`panel`; to draw a new sample and discard them pass --fresh.",
+              file=sys.stderr)
+        return 2
+    for p in answered:
+        p.unlink()
+    lc = args.label_column
+    files_filter = ""
+    if args.files:
+        files_filter = (f"WHERE file_path IN (SELECT column0 FROM "
+                        f"read_csv({sq(args.files.as_posix())}, header=false))")
+    remap = parse_remap(args.label_remap)
+    base_sql = f"""
+WITH b AS (SELECT file_path, column_name, {remap_sql(lc, remap)} AS lb
+           FROM read_parquet({sq(args.baseline.as_posix())}) {files_filter}),
+     c AS (SELECT file_path, column_name, {remap_sql(lc, remap)} AS lc
+           FROM read_parquet({sq(args.candidate.as_posix())}) {files_filter}),
+     j AS (SELECT * FROM b JOIN c USING (file_path, column_name))"""
+    tot = duck_rows(base_sql + """
+SELECT COUNT(*) AS joined,
+       COUNT(*) FILTER (WHERE lb IS DISTINCT FROM lc) AS disagree FROM j;""")[0]
+    rows = duck_rows(base_sql + """
+SELECT file_path, column_name, coalesce(lb, 'NULL') AS baseline_label,
+       coalesce(lc, 'NULL') AS candidate_label
+FROM j WHERE lb IS DISTINCT FROM lc;""")
+    for r in rows:
+        r["transition"] = f"{r['baseline_label']} -> {r['candidate_label']}"
+    trans = Counter(r["transition"] for r in rows)
+    strata = assign_strata(trans, args.top_strata)
+
+    pools = order_pools(rows, strata, args.seed)
+    sizes = {h: len(v) for h, v in pools.items()}
+    alloc = allocate(sizes, args.n, args.min_per_stratum)
+    looked = lookahead(pools, alloc)
+    raw = {}
+    keys = [(r["file_path"], r["column_name"]) for v in looked.values() for r in v]
+    for i in range(0, len(keys), 2000):
+        chunk = ",".join(f"({sq(f)},{sq(c)})" for f, c in keys[i:i + 2000])
+        for v in duck_rows(f"""
+WITH k(file_path, column_name) AS (VALUES {chunk})
+SELECT v.file_path, v.column_name, v.sample_values_truncated AS vals
+FROM read_parquet({sq(args.values.as_posix())}) v JOIN k USING (file_path, column_name);"""):
+            raw[(v["file_path"], v["column_name"])] = v["vals"]
+    values = {k: parse_values(v, args.max_values, args.max_value_chars) for k, v in raw.items()}
+    kept, stats = pick(looked, sizes, alloc, values, args.seed)
+    no_values, unrepresented = excluded(stats)
     with open(out / "sample.jsonl", "w") as f:
         for r in kept:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     pop = {
         "baseline": str(args.baseline), "candidate": str(args.candidate),
         "values": str(args.values), "files": str(args.files) if args.files else None,
-        "label_column": lc, "seed": args.seed,
+        "label_column": lc, "label_remap": remap, "seed": args.seed,
         "joined_columns": int(tot["joined"]), "disagreeing_columns": int(tot["disagree"]),
         "distinct_transitions": len(trans),
         "strata": {h: stats[h] for h in sorted(sizes, key=lambda h: -sizes[h])},
@@ -347,12 +384,18 @@ def parse_panellist(spec: str) -> tuple[str, list[str]]:
     return name.strip(), shlex.split(cmd)
 
 
-def run_judge(cmd: list[str], prompt: str, timeout: int) -> str:
+def run_judge(cmd: list[str], prompt: str, timeout: int) -> tuple[str, str | None]:
+    """(stdout, error). A judge that times out, cannot start or exits non-zero
+    returns an error naming why, never an empty answer that looks like silence."""
     try:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return ""
-    return r.stdout if r.returncode == 0 else ""
+        return "", f"timed out after {timeout}s"
+    except OSError as e:
+        return "", f"could not start: {e}"
+    if r.returncode != 0:
+        return "", f"exit {r.returncode}: {r.stderr.strip()[-500:]}"
+    return r.stdout, None
 
 
 def cmd_panel(args) -> int:
@@ -361,6 +404,7 @@ def cmd_panel(args) -> int:
     desc = load_descriptions(args.labels_dir)
     specs = args.panellist or DEFAULT_PANEL
     (out / "panel").mkdir(exist_ok=True)
+    short = {}
     for spec in specs:
         name, cmd = parse_panellist(spec)
         path = out / "panel" / f"{name}.jsonl"
@@ -370,19 +414,30 @@ def cmd_panel(args) -> int:
         todo = [r for r in sample if r["id"] not in done]
         for i in range(0, len(todo), args.batch_size):
             batch = todo[i:i + args.batch_size]
-            ids = {r["id"] for r in batch}
             got = {}
             for _ in range(1 + args.retries):
                 want = [r for r in batch if r["id"] not in got]
                 if not want:
                     break
-                got.update(parse_verdicts(run_judge(cmd, build_prompt(want, desc), args.timeout),
-                                          {r["id"] for r in want}))
-            with open(path, "a") as f:
-                for cid in sorted(got):
-                    f.write(json.dumps({"id": cid, "choice": got[cid]}) + "\n")
-            print(f"  {name}: batch {i // args.batch_size + 1}: {len(got)}/{len(ids)} answered",
+                text, err = run_judge(cmd, build_prompt(want, desc), args.timeout)
+                if err:
+                    print(f"  {name}: judge failed: {err}", file=sys.stderr)
+                got.update(parse_verdicts(text, {r["id"] for r in want}))
+            if got:
+                with open(path, "a") as f:
+                    for cid in sorted(got):
+                        f.write(json.dumps({"id": cid, "choice": got[cid]}) + "\n")
+            print(f"  {name}: batch {i // args.batch_size + 1}: {len(got)}/{len(batch)} answered",
                   file=sys.stderr)
+            done.update(got)
+        if len(done) < len(sample):
+            short[name] = len(sample) - len(done)
+    if short:
+        print("error: judges left columns unanswered: "
+              + ", ".join(f"{n} {k}" for n, k in short.items())
+              + ". Re-run `panel` to retry them; `report` counts only the answers given.",
+              file=sys.stderr)
+        return 1
     return 0
 
 
@@ -479,10 +534,14 @@ def cmd_report(args) -> int:
     pop = json.loads((out / "population.json").read_text())
     sample = [json.loads(l) for l in open(out / "sample.jsonl")]
     votes: dict[str, dict[str, str]] = defaultdict(dict)
-    judges = sorted(p.stem for p in (out / "panel").glob("*.jsonl"))
-    for j in judges:
-        for o in map(json.loads, open(out / "panel" / f"{j}.jsonl")):
-            votes[o["id"]][j] = o["choice"]
+    ids = {r["id"] for r in sample}
+    answers = Counter()
+    for p in sorted((out / "panel").glob("*.jsonl")):
+        for o in map(json.loads, open(p)):
+            if o["id"] in ids:
+                votes[o["id"]][p.stem] = o["choice"]
+                answers[p.stem] += 1
+    judges = sorted(answers)  # a judge that answered nothing is not on the panel
     rows = []
     for r in sample:
         v = votes.get(r["id"], {})
@@ -504,6 +563,7 @@ def cmd_report(args) -> int:
         "win_rate_weighted": wr, "win_rate_ci95": ci, "reading": reading(ci),
         "raw_decided": n, "raw_candidate_wins": k, "raw_win_rate_wilson95": raw_ci,
         "outcomes": {o: counts[o] for o in OUTCOMES}, "judges": judges,
+        "answers_per_judge": dict(answers),
         "unanimous": unanimous, "sampled": len(rows),
         "population": {key: pop[key] for key in ("joined_columns", "disagreeing_columns",
                                                  "distinct_transitions", "est_no_values",
@@ -533,7 +593,8 @@ def cmd_report(args) -> int:
          f"- Sampled {len(rows)} columns. An estimated {pop['est_no_values']:,} disagreeing "
          f"columns have no values and are left out of the weighting, and "
          f"{pop['unrepresented']:,} sit in strata where nothing could be sampled. "
-         f"Panel: {', '.join(judges) or 'none'}; "
+         f"Panel (columns answered): "
+         f"{', '.join(f'{j} {answers[j]}' for j in judges) or 'none'}; "
          f"{unanimous} of {len(rows)} columns unanimous.",
          f"- Outcomes: candidate {counts['candidate']}, shipped {counts['baseline']}, "
          f"both right {counts['tie']}, neither {counts['neither']}, split or unanswered "
@@ -562,6 +623,7 @@ def cmd_report(args) -> int:
           "## Inputs", "",
           f"- shipped: `{pop['baseline']}`", f"- candidate: `{pop['candidate']}`",
           f"- values: `{pop['values']}`", f"- files: `{pop['files']}`",
+          f"- label remap: {pop.get('label_remap') or 'none'}",
           f"- label column `{pop['label_column']}`, seed {pop['seed']}, "
           f"bootstrap {args.bootstrap} reps", ""]
     (out / "report.md").write_text("\n".join(L))
@@ -577,12 +639,18 @@ def add_sample_args(p):
     p.add_argument("--values", type=Path, default=DEFAULT_VALUES)
     p.add_argument("--files", type=Path, help="optional file list (one path per line) to restrict to")
     p.add_argument("--label-column", default="sense_prediction")
+    p.add_argument("--label-remap", action="append", metavar="OLD=NEW",
+                   help="read a retired label as its successor on both sides before "
+                        "comparing (e.g. representation.discrete.categorical="
+                        "representation.text.word). Repeatable.")
     p.add_argument("--n", type=int, default=200, help="columns to sample")
     p.add_argument("--top-strata", type=int, default=12,
                    help="largest transitions that get a stratum of their own")
     p.add_argument("--min-per-stratum", type=int, default=5)
     p.add_argument("--max-values", type=int, default=12)
     p.add_argument("--max-value-chars", type=int, default=80)
+    p.add_argument("--fresh", action="store_true",
+                   help="discard panel answers already in --out-dir and draw a new sample")
 
 
 def add_panel_args(p):

@@ -442,6 +442,14 @@ jobs:
           tar xzf duckdb.tar.gz
           sudo mv duckdb /usr/local/bin/duckdb
           duckdb --version
+      - name: The paired-disagreement gate samples, weights and reports as its tests expect
+        # A test of a tool, not a proof of a gate, so it runs on every diff like
+        # the scorer's test. It sits here because this job has the duckdb CLI its
+        # end-to-end case needs; PAIRED_GATE_REQUIRE_DUCKDB turns a skip into a
+        # failure so the case cannot pass by not running.
+        env:
+          PAIRED_GATE_REQUIRE_DUCKDB: "1"
+        run: python3 scripts/test_paired_disagreement_gate.py
       - name: Build the extension
         # Just the cdylib + the metadata stamp — not the CLI, eval binaries or
         # trainer. `make build-release` would build all of them.

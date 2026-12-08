@@ -43,24 +43,50 @@ class Allocation(unittest.TestCase):
 
 
 class Draw(unittest.TestCase):
-    def rows(self):
-        out = []
+    def setUp(self):
+        self.rows = []
         for i in range(300):
             t = "a -> b" if i < 200 else "c -> d"
-            out.append({"file_path": f"f{i}", "column_name": "x", "transition": t})
-        return out
+            self.rows.append({"file_path": f"f{i}", "column_name": "x", "transition": t,
+                              "baseline_label": t[0], "candidate_label": t[-1]})
+        self.strata = g.assign_strata(Counter(r["transition"] for r in self.rows), top=5)
+
+    def draw(self, seed, values):
+        pools = g.order_pools(self.rows, self.strata, seed)
+        sizes = {h: len(v) for h, v in pools.items()}
+        alloc = g.allocate(sizes, 30, 5)
+        return g.pick(g.lookahead(pools, alloc), sizes, alloc, values, seed)
 
     def test_seeded_and_weighted(self):
-        rows = self.rows()
-        strata = g.assign_strata(Counter(r["transition"] for r in rows), top=5)
-        s1, _, alloc = g.draw(rows, strata, 30, 5, seed=7)
-        s2, _, _ = g.draw(rows, strata, 30, 5, seed=7)
-        s3, _, _ = g.draw(rows, strata, 30, 5, seed=8)
-        self.assertEqual(s1, s2)
-        self.assertNotEqual([r["file_path"] for r in s1], [r["file_path"] for r in s3])
+        values = {(r["file_path"], "x"): ["v"] for r in self.rows}
+        k1, stats = self.draw(7, values)
+        k2, _ = self.draw(7, values)
+        k3, _ = self.draw(8, values)
+        self.assertEqual(k1, k2)
+        self.assertNotEqual([r["file_path"] for r in k1], [r["file_path"] for r in k3])
+        self.assertEqual(len(k1), 30)
         # Weights read the sample back as the population.
-        self.assertAlmostEqual(sum(r["weight"] for r in s1), 300)
-        self.assertEqual(sum(alloc.values()), 30)
+        self.assertAlmostEqual(sum(r["weight"] for r in k1), 300)
+        self.assertEqual(g.excluded(stats), (0, 0))
+
+    def test_empty_columns_are_passed_over_and_leave_the_weight(self):
+        # Every other column of stratum "a -> b" has no values.
+        values = {(r["file_path"], "x"): ["v"] for i, r in enumerate(self.rows)
+                  if i >= 200 or i % 2 == 0}
+        kept, stats = self.draw(7, values)
+        a = [r for r in kept if r["stratum"] == "a -> b"]
+        self.assertEqual(len(a), stats["a -> b"]["allocated"])  # refilled, not short
+        self.assertTrue(all(int(r["file_path"][1:]) % 2 == 0 for r in a))
+        # About half the stratum is judgeable, and the weights say so.
+        self.assertAlmostEqual(sum(r["weight"] for r in a), stats["a -> b"]["est_with_values"],
+                               delta=1)
+        self.assertLess(stats["a -> b"]["est_with_values"], 140)
+
+    def test_a_stratum_with_nothing_kept_is_counted_once(self):
+        values = {(r["file_path"], "x"): ["v"] for r in self.rows[:200]}
+        kept, stats = self.draw(7, values)
+        self.assertFalse(any(r["stratum"] == "c -> d" for r in kept))
+        self.assertEqual(g.excluded(stats), (0, 100))
 
 
 class Verdicts(unittest.TestCase):
@@ -140,66 +166,116 @@ for m in re.finditer(r"id: (\S+)\n.*?label 1: (\S+):.*?\nlabel 2: (\S+):", text,
 '''
 
 
-@unittest.skipUnless(shutil.which("duckdb"), "duckdb CLI not on PATH")
+REQUIRE_DUCKDB = os.environ.get("PAIRED_GATE_REQUIRE_DUCKDB") == "1"
+
+
+@unittest.skipUnless(shutil.which("duckdb") or REQUIRE_DUCKDB, "duckdb CLI not on PATH")
 class EndToEnd(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        t = self.t = Path(self.td.name)
+        # 40 columns: 10 agree; 30 disagree. In 24 the candidate holds the
+        # "good" label, in 6 the shipped model does. Column c39 has no values.
+        base, cand, vals = [], [], []
+        for i in range(40):
+            fp, col = f"t{i // 4}.csv", f"c{i}"
+            if i < 10:
+                b = c = "good_same"
+            elif i < 34:
+                b, c = "bad_x", "good_y"
+            else:
+                b, c = "good_z", "bad_w"
+            base.append(f"('{fp}','{col}','{b}')")
+            cand.append(f"('{fp}','{col}','{c}')")
+            if i != 39:
+                vals.append(f"('{fp}','{col}','v{i}a\u2502v{i}b')")
+        sql = (
+            f"COPY (SELECT * FROM (VALUES {','.join(base)}) t(file_path,column_name,sense_prediction))"
+            f" TO '{t}/base.parquet' (FORMAT parquet);"
+            f"COPY (SELECT * FROM (VALUES {','.join(cand)}) t(file_path,column_name,sense_prediction))"
+            f" TO '{t}/cand.parquet' (FORMAT parquet);"
+            f"COPY (SELECT * FROM (VALUES {','.join(vals)}) t(file_path,column_name,sample_values_truncated))"
+            f" TO '{t}/vals.parquet' (FORMAT parquet);")
+        env = {k: v for k, v in os.environ.items() if k != "AI_AGENT"}
+        subprocess.run(["duckdb", "-c", sql], check=True, env=env, capture_output=True)
+        (t / "judge.py").write_text(STUB_JUDGE)
+        self.judge = f"{sys.executable} {t / 'judge.py'}"
+        self.out = t / "out"
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def gate(self, cmd, *extra):
+        t = self.t
+        sample_args = ["--baseline", str(t / "base.parquet"), "--candidate", str(t / "cand.parquet"),
+                       "--values", str(t / "vals.parquet"), "--n", "100",
+                       "--min-per-stratum", "2"]
+        args = [cmd, "--out-dir", str(self.out)]
+        if cmd in ("run", "sample"):
+            args += sample_args
+        if cmd in ("run", "report"):
+            args += ["--bootstrap", "200", "--label", "e2e"]
+        if cmd in ("run", "panel"):
+            args += ["--batch-size", "7"]
+        return g.main(args + list(extra))
+
     def test_run_produces_an_advisory_verdict(self):
-        with tempfile.TemporaryDirectory() as td:
-            t = Path(td)
-            # 40 columns: 10 agree; 30 disagree. In 24 the candidate holds the
-            # "good" label, in 6 the shipped model does. Column c39 has no values.
-            base, cand, vals = [], [], []
-            for i in range(40):
-                fp, col = f"t{i // 4}.csv", f"c{i}"
-                if i < 10:
-                    b = c = "good_same"
-                elif i < 34:
-                    b, c = "bad_x", "good_y"
-                else:
-                    b, c = "good_z", "bad_w"
-                base.append(f"('{fp}','{col}','{b}')")
-                cand.append(f"('{fp}','{col}','{c}')")
-                if i != 39:
-                    vals.append(f"('{fp}','{col}','v{i}a│v{i}b')")
-            sql = (
-                f"COPY (SELECT * FROM (VALUES {','.join(base)}) t(file_path,column_name,sense_prediction))"
-                f" TO '{t}/base.parquet' (FORMAT parquet);"
-                f"COPY (SELECT * FROM (VALUES {','.join(cand)}) t(file_path,column_name,sense_prediction))"
-                f" TO '{t}/cand.parquet' (FORMAT parquet);"
-                f"COPY (SELECT * FROM (VALUES {','.join(vals)}) t(file_path,column_name,sample_values_truncated))"
-                f" TO '{t}/vals.parquet' (FORMAT parquet);")
-            env = {k: v for k, v in os.environ.items() if k != "AI_AGENT"}
-            subprocess.run(["duckdb", "-c", sql], check=True, env=env, capture_output=True)
-            (t / "judge.py").write_text(STUB_JUDGE)
-            judge = f"{sys.executable} {t / 'judge.py'}"
-            out = t / "out"
-            rc = g.main(["run", "--out-dir", str(out), "--baseline", str(t / "base.parquet"),
-                         "--candidate", str(t / "cand.parquet"), "--values", str(t / "vals.parquet"),
-                         "--n", "100", "--min-per-stratum", "2", "--bootstrap", "200",
-                         "--panellist", f"a={judge}", "--panellist", f"b={judge}",
-                         "--batch-size", "7", "--label", "e2e"])
-            self.assertEqual(rc, 0)
-            pop = json.loads((out / "population.json").read_text())
-            self.assertEqual(pop["joined_columns"], 40)
-            self.assertEqual(pop["disagreeing_columns"], 30)
-            self.assertEqual(pop["unrepresented"], 0)
-            self.assertEqual(pop["est_no_values"], 1)
-            v = json.loads((out / "verdict.json").read_text())
-            self.assertTrue(v["advisory"])
-            self.assertEqual(v["outcomes"]["candidate"], 24)
-            self.assertEqual(v["outcomes"]["baseline"], 5)
-            # The empty column leaves the weighting: 24 candidate wins of 29 judgeable.
-            self.assertAlmostEqual(v["win_rate_weighted"], 24 / 29, places=6)
-            self.assertIn("ADVISORY", (out / "report.md").read_text())
-            spot = (out / "spot_check.tsv").read_text().splitlines()
-            self.assertTrue(spot[0].endswith("author_verdict"))
-            self.assertGreater(len(spot), 1)
-            # The prompt never says which model gave which label.
-            sample = [json.loads(l) for l in open(out / "sample.jsonl")]
-            prompt = g.build_prompt(sample, {})
-            self.assertNotIn("candidate", prompt.lower())
-            self.assertNotIn("shipped", prompt.lower())
-            # Both slot orders occur, so position cannot stand in for the model.
-            self.assertEqual({r["label_1"] == r["candidate_label"] for r in sample}, {True, False})
+        out = self.out
+        rc = self.gate("run", "--panellist", f"a={self.judge}", "--panellist", f"b={self.judge}")
+        self.assertEqual(rc, 0)
+        pop = json.loads((out / "population.json").read_text())
+        self.assertEqual(pop["joined_columns"], 40)
+        self.assertEqual(pop["disagreeing_columns"], 30)
+        self.assertEqual(pop["unrepresented"], 0)
+        self.assertEqual(pop["est_no_values"], 1)
+        v = json.loads((out / "verdict.json").read_text())
+        self.assertTrue(v["advisory"])
+        self.assertEqual(v["outcomes"]["candidate"], 24)
+        self.assertEqual(v["outcomes"]["baseline"], 5)
+        # The empty column leaves the weighting: 24 candidate wins of 29 judgeable.
+        self.assertAlmostEqual(v["win_rate_weighted"], 24 / 29, places=6)
+        self.assertEqual(v["answers_per_judge"], {"a": 29, "b": 29})
+        self.assertIn("ADVISORY", (out / "report.md").read_text())
+        spot = (out / "spot_check.tsv").read_text().splitlines()
+        self.assertTrue(spot[0].endswith("author_verdict"))
+        self.assertGreater(len(spot), 1)
+        # The prompt never says which model gave which label.
+        sample = [json.loads(l) for l in open(out / "sample.jsonl")]
+        prompt = g.build_prompt(sample, {})
+        self.assertNotIn("candidate", prompt.lower())
+        self.assertNotIn("shipped", prompt.lower())
+        # Both slot orders occur, so position cannot stand in for the model.
+        self.assertEqual({r["label_1"] == r["candidate_label"] for r in sample}, {True, False})
+
+    def test_a_new_sample_never_inherits_old_answers(self):
+        self.assertEqual(self.gate("run", "--panellist", f"a={self.judge}"), 0)
+        before = (self.out / "panel" / "a.jsonl").read_text()
+        # Re-sampling into the same directory is refused while answers exist...
+        self.assertEqual(self.gate("sample", "--seed", "9"), 2)
+        self.assertEqual((self.out / "panel" / "a.jsonl").read_text(), before)
+        # ...and --fresh discards them, so the next panel asks the judge again.
+        self.assertEqual(self.gate("sample", "--seed", "9", "--fresh"), 0)
+        self.assertFalse((self.out / "panel" / "a.jsonl").exists())
+
+    def test_a_remapped_label_is_not_a_disagreement(self):
+        # bad_w is the successor of good_z: those six columns stop disagreeing.
+        self.assertEqual(self.gate("sample", "--label-remap", "good_z=bad_w"), 0)
+        pop = json.loads((self.out / "population.json").read_text())
+        self.assertEqual(pop["disagreeing_columns"], 24)
+        self.assertEqual(pop["label_remap"], {"good_z": "bad_w"})
+        with self.assertRaises(SystemExit):
+            g.parse_remap(["nope"])
+
+    def test_a_failing_judge_fails_the_panel_and_is_not_on_it(self):
+        self.assertEqual(self.gate("sample"), 0)
+        rc = self.gate("panel", "--panellist", f"a={self.judge}",
+                       "--panellist", f"dead={sys.executable} -c 'import sys; sys.exit(3)'",
+                       "--retries", "0")
+        self.assertEqual(rc, 1)
+        self.assertFalse((self.out / "panel" / "dead.jsonl").exists())
+        self.assertEqual(self.gate("report", "--min-judges", "1"), 0)
+        v = json.loads((self.out / "verdict.json").read_text())
+        self.assertEqual(v["judges"], ["a"])
 
 
 if __name__ == "__main__":
