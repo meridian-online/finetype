@@ -811,6 +811,10 @@ jobs:
       - name: Download model from HuggingFace
         run: .github/scripts/download-model.sh
       - run: cargo clippy -- -D warnings
+      # The workspace build turns on finetype-core's `tokenizer` feature through
+      # finetype-model, so check the crate alone, as a crates.io consumer builds it.
+      - name: finetype-core builds with default features
+        run: cargo clippy -p finetype-core --all-targets -- -D warnings
 
   test:
     name: Test
