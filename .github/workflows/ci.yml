@@ -570,6 +570,12 @@ jobs:
         # hostname. The expressions come from the `registry-expressions` bin
         # `make build-extension` built above, which reads labels/ with the
         # product's own parser, so no build step of its own.
+        #
+        # It also matches every sample against its leaf's `validation.pattern`
+        # the way the registry's pages do: `regexp_full_match`, whole value,
+        # RE2. finetype reads the same pattern as a search in its own dialect,
+        # so the gate further down cannot see a lookahead DuckDB rejects or a
+        # prefix pattern a whole-value match refuses.
         run: scripts/check_registry_expressions.py
 
       - name: ...and the registry expression gate detects a failing expression
@@ -579,7 +585,9 @@ jobs:
         # rejects, a folded transform whose escape YAML never decodes, an
         # uncaptured extract in upper case, in lower case nested in a cast,
         # with a named group, in a transform with a comma inside its pattern,
-        # and a decompose that is a list.
+        # and a decompose that is a list. For the pattern match: a pattern open
+        # at its end, one with lookahead and one with a regex `\u` escape must
+        # fail, and a pair check_sample_patterns.py quarantines must pass.
         if: steps.route.outputs.registry_expressions == 'true'
         run: scripts/check_registry_expressions.py --self-test
 
