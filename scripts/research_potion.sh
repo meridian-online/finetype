@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/overnight_potion.sh — spec 2026-06-21 ac-02 (bigger-static embed frontier)
+# scripts/research_potion.sh — spec 2026-06-21 ac-02 (bigger-static embed frontier)
 #
 # Swap the embed branch for a bigger potion (8M/32M, single- or two-view) and measure
 # Sense-vs-Sense + composed vs the m2v-244 baseline (FRESH-vs-FRESH, best-of-3).
@@ -10,13 +10,13 @@
 # 27 stats, 244 valid, v19 data blend, all identical to m2v-244.
 #
 # Usage:
-#   ./scripts/overnight_potion.sh                                  # potion-8M single-view
-#   ./scripts/overnight_potion.sh --potion minishlab/potion-base-32M --config models/m2v32m-244-config.json --tag m2v32m
-#   ./scripts/overnight_potion.sh --potion minishlab/potion-base-4M --two-view minishlab/potion-base-32M \
+#   ./scripts/research_potion.sh                                  # potion-8M single-view
+#   ./scripts/research_potion.sh --potion minishlab/potion-base-32M --config models/m2v32m-244-config.json --tag m2v32m
+#   ./scripts/research_potion.sh --potion minishlab/potion-base-4M --two-view minishlab/potion-base-32M \
 #        --config models/m2v-tv-4m32m-244-config.json --tag m2v-tv-4m32m
-#   ./scripts/overnight_potion.sh --score-only        # reuse models, just rescore
+#   ./scripts/research_potion.sh --score-only        # reuse models, just rescore
 #   # the live taxonomy (253 labels):
-#   ./scripts/overnight_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
+#   ./scripts/research_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
 #
 # The run is forced offline, so the potion must already be in the Hugging Face cache.
 #
@@ -96,7 +96,7 @@ done
 
 GOLDFTMB="output/embed-frontier/gold_${TAG}.ftmb"
 RESULT="output/embed-frontier/ac02_${TAG}_result.md"
-LOG="output/embed-frontier/overnight_${TAG}.log"
+LOG="output/embed-frontier/research_${TAG}.log"
 mkdir -p output/embed-frontier output/multibranch-training
 exec > >(tee -a "$LOG") 2>&1
 
@@ -109,7 +109,7 @@ EXPECT_VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim
 FTMB="output/multibranch-training/${TAG}-${EXPECT_VALID}.ftmb"
 TV_ARG=(); [[ -n "$TWO_VIEW" ]] && TV_ARG=(--two-view "$TWO_VIEW")
 
-echo "================ POTION OVERNIGHT [$TAG] — $(date) ================"
+echo "================ POTION RESEARCH RUN [$TAG] — $(date) ================"
 echo " potion: $POTION ${TWO_VIEW:+++ $TWO_VIEW}"
 echo " config: $CONFIG (embed_dim=$EXPECT_EMBED)   seeds: ${SEEDS[*]}   epochs: $EPOCHS"
 echo " baseline m2v-244-s44: Sense $BASE_SENSE / composed $BASE_COMPOSED"
@@ -203,7 +203,7 @@ PYGATE
     # (label-order contract for the validation branch at inference). WITHOUT this the
     # native classifier feeds the validation branch zeros and mis-predicts — the bug
     # that made potion-8M look like an 11pp gold regression. Mirrors
-    # overnight_m2v_244.sh. The keys are the ones the training file was built with
+    # research_m2v_244.sh. The keys are the ones the training file was built with
     # ($KEYS_FILE), not a fresh derivation, so a labels/ edit mid-run cannot change them.
     if [[ -f "$SAVED_CONFIG" ]] && ! grep -q '"type_index_keys"' "$SAVED_CONFIG"; then
       "$PY" -c "

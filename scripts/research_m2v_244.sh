@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/overnight_m2v_244.sh — spec 2026-06-21 ac-01
+# scripts/research_m2v_244.sh — spec 2026-06-21 ac-01
 #
 # The REPRODUCIBLE Model2Vec baseline. 3-seed retrain at v19's EXACT recipe
 # (potion-4M embed, 27 column stats, format v4, the v19_paired data blend) but
@@ -21,17 +21,17 @@
 #           --verify reports EOF only as a WARNING, so we fail on it explicitly).
 #
 # Usage:
-#   ./scripts/overnight_m2v_244.sh                 # full: build data + train 3 seeds + score
-#   ./scripts/overnight_m2v_244.sh --skip-data     # reuse existing FTMB
-#   ./scripts/overnight_m2v_244.sh --score-only    # skip build+train, just score existing models
-#   ./scripts/overnight_m2v_244.sh --dry-run
-#   ./scripts/overnight_m2v_244.sh --epochs N
+#   ./scripts/research_m2v_244.sh                 # full: build data + train 3 seeds + score
+#   ./scripts/research_m2v_244.sh --skip-data     # reuse existing FTMB
+#   ./scripts/research_m2v_244.sh --score-only    # skip build+train, just score existing models
+#   ./scripts/research_m2v_244.sh --dry-run
+#   ./scripts/research_m2v_244.sh --epochs N
 #
 # Output:
 #   output/multibranch-training/m2v-244.ftmb       — training data (FTMB v4, 27 stats, 244 valid)
 #   models/m2v-244-s{42,43,44}/               — the 3 seed models
 #   output/embed-frontier/ac01_result.md                  — the deliverable: per-seed Sense + composed
-#   results/overnight-m2v-244.log
+#   results/research-m2v-244.log
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -41,7 +41,7 @@ cd "$PROJECT_DIR"
 PY="eval/gittables/.venv/bin/python"           # full scientific stack (numpy/duckdb/pyarrow)
 BIN="./target/release/finetype"
 LOG_DIR="results"; mkdir -p "$LOG_DIR"
-LOG_FILE="$LOG_DIR/overnight-m2v-244.log"
+LOG_FILE="$LOG_DIR/research-m2v-244.log"
 
 CONFIG="models/m2v-244-config.json"
 FTMB_FILE="output/multibranch-training/m2v-244.ftmb"

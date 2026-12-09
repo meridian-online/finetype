@@ -16,7 +16,7 @@ Audit: spec 2026-06-20-gte-tiny-embed-branch-swap (ac00_audit.md)
 
 ## Why a monkeypatch and not a reimplementation
 The audit's load-bearing warning is that a misaligned binary does not crash — it
-silently wastes the overnight retrain. The single biggest divergence risk is the
+silently wastes the research run. The single biggest divergence risk is the
 DATA RECIPE (distilled load + filter + decontaminate + cap + synthetic generation
 + hard negatives + augmentation + 0.7 blend + table grouping + validation branch).
 Reimplementing ~150 lines of that risks silent drift from v19. So this script does
@@ -69,7 +69,7 @@ EMBED_AGG_DIM_PER = 4 * GTE_DIM  # 1536 per encoder
 EMBED_AGG_DIM = EMBED_AGG_DIM_PER  # total; set to 2x in two-view mode (main/install)
 VALUE_CAP = 32  # values encoded per column before aggregation (the stats are stable)
 
-# v19's exact recipe (scripts/overnight_v19_paired.sh, Step 1).
+# v19's exact recipe (the v19 training script, removed and kept in git history, Step 1).
 V19_ARGS = [
     "--distilled", "output/distillation-v3/sherlock_distilled.csv.gz",
     "--finetype", "./target/release/finetype",

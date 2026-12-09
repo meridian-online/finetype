@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Damage-recovery precheck (t-000133e418 round 3, derisk review 2026-07-06).
 
-Before spending the overnight run, profile samples of the ROUND-1 damage sets and the
+Before spending the full research run, profile samples of the ROUND-1 damage sets and the
 attractor stay-dead sets with the cheap proxy model and require the repairs to be
 measurably working. Round-1 evidence says proxy-depth (10-20 epoch) readouts preserve
 direction (json_array melted, unix persisted), so direction thresholds are set modestly.
