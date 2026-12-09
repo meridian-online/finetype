@@ -5,7 +5,7 @@
 //! - `taxonomy` — domain.category.type label format with transformation contracts
 //! - `generator` — synthetic data generation for all 253 types
 //! - `checker` — taxonomy ↔ generator alignment validation
-//! - `tokenizer` — text tokenization for model training
+//! - `tokenizer` — text tokenization for model training (feature `tokenizer`, off by default)
 //! - `json_schema`, `datapackage` — JSON Schema and Frictionless Data Package emitters
 
 pub mod checker;
@@ -31,6 +31,7 @@ pub mod quality;
 pub mod structure;
 pub mod table_validator;
 pub mod taxonomy;
+#[cfg(feature = "tokenizer")]
 pub mod tokenizer;
 pub mod validation_veto;
 pub mod validator;
@@ -59,6 +60,7 @@ pub use taxonomy::{
     DdlInfo, Definition, Designation, Frictionless, GeneratePolicy, Label, LabelPublication,
     PatternSource, Taxonomy, TierGraph, TierGraphSummary, Validation, FRICTIONLESS_TYPES,
 };
+#[cfg(feature = "tokenizer")]
 pub use tokenizer::Tokenizer;
 pub use validation_veto::{
     audited_safe_labels, evaluate_validation_veto, reads_as_other_datetime, veto_shape_fallback,

@@ -15,7 +15,7 @@ finetype-checksum = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true }
-tokenizers = { workspace = true }
+tokenizers = { workspace = true, optional = true }
 chrono = { workspace = true }
 uuid = { workspace = true }
 rand = { workspace = true }
@@ -35,6 +35,11 @@ sha2 = { workspace = true }
 # it is for in-workspace path-dependency consumers (e.g. dovetail), NOT for the
 # crates.io-published light core, which builds with this feature off.
 embedded-taxonomy = []
+# The `tokenizer` module: a wrapper over HuggingFace `tokenizers`, which brings
+# hf-hub, reqwest, tokio, onig and about 140 crates with it. Off by default so a
+# consumer that needs only the taxonomy, validators and structure detectors links
+# none of that; `finetype-model` turns it on.
+tokenizer = ["dep:tokenizers"]
 
 [dev-dependencies]
 pretty_assertions = "1.4"
