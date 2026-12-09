@@ -74,9 +74,11 @@ Tiered / Transformer value-level training paths were removed in v0.6.x — choic
 - **Detached create** — `tmux new-session -d` so the agent's shell
   returns immediately. The script writes its own log; the tmux
   window is for live viewing.
-- **Log path mirrors script name** — `results/<script-basename>.log`
-  matches the research-run scripts' own convention; the outer `tee`
-  above just hardens against a script that forgets to redirect.
+- **Outer log mirrors script name** — `results/<script-basename>.log`
+  is the tmux `tee` capture, not the scripts' own log. Each script also
+  writes its own: `research_potion.sh` (and `research_attractor.sh`,
+  which calls it) to `output/embed-frontier/research_<tag>.log`,
+  `research_m2v_244.sh` to `results/research-m2v-244.log`.
 
 ### What runs inside the session
 
