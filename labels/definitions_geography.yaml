@@ -1643,11 +1643,12 @@ geography.coordinate.coordinates:
     You'll meet it in location exports and geotagged records.
 
     Latitude and longitude as a pair of decimal degrees, formatted as
-    "lat,lon", "lat, lon" or "lat lon". Transforms to POINT geometry
-    (requires spatial extension).
+    "lat,lon", "lat, lon" or "lat lon". Transforms to STRUCT(lat DOUBLE,
+    lon DOUBLE) in core DuckDB, or POINT geometry with the spatial extension
+    (transform_ext).
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: POINT
+  broad_type: STRUCT
   frictionless:
     type: string
   format_string: null

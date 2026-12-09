@@ -48,13 +48,7 @@ pub(crate) fn low_band_runner_up(
 /// One column's field object in the `-o arrow` output.
 fn arrow_field(p: &ColProfile) -> serde_json::Value {
     let duckdb_type = p.broad_type.as_deref().unwrap_or("VARCHAR");
-    let arrow_type = duckdb_to_arrow_type(duckdb_type, p.transform.as_deref());
-    json!({
-        "name": p.name,
-        "type": arrow_type,
-        "nullable": true,
-        "children": [],
-    })
+    arrow_field_for(&p.name, duckdb_type, &p.label, p.transform.as_deref())
 }
 
 /// One column's object in the `-o json` output.

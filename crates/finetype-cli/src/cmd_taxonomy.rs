@@ -470,6 +470,8 @@ pub(crate) fn duckdb_to_arrow_type(
         }
         "DATE" => json!({"name": "date", "unit": "DAY"}),
         "TIMESTAMP" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": null}),
+        "TIMESTAMPTZ" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": "UTC"}),
+        "TIMESTAMP_NS" => json!({"name": "timestamp", "unit": "NANOSECOND", "timezone": null}),
         "TIME" => json!({"name": "time", "unit": "MICROSECOND", "bitWidth": 64}),
         "BOOLEAN" => json!({"name": "bool"}),
         "JSON" => json!({"name": "utf8"}),
@@ -477,6 +479,51 @@ pub(crate) fn duckdb_to_arrow_type(
         "LIST" => json!({"name": "list"}),
         _ => json!({"name": "utf8"}),
     }
+}
+
+/// Build an Arrow IPC JSON schema field for a profiled column.
+///
+/// `STRUCT` fields carry their child layout when known (today,
+/// `geography.coordinate.coordinates` produces `STRUCT(lat DOUBLE, lon DOUBLE)`),
+/// and fall back to `utf8` otherwise rather than emitting an empty `struct<>`.
+pub(crate) fn arrow_field_for(
+    name: &str,
+    duckdb_type: &str,
+    label: &str,
+    transform: Option<&str>,
+) -> serde_json::Value {
+    let base = duckdb_type
+        .split('(')
+        .next()
+        .unwrap_or(duckdb_type)
+        .trim()
+        .to_ascii_uppercase();
+    if base == "STRUCT" {
+        if label == "geography.coordinate.coordinates" {
+            let double = json!({"name": "floatingpoint", "precision": "DOUBLE"});
+            return json!({
+                "name": name,
+                "type": {"name": "struct"},
+                "nullable": true,
+                "children": [
+                    {"name": "lat", "type": double, "nullable": true, "children": []},
+                    {"name": "lon", "type": double, "nullable": true, "children": []},
+                ],
+            });
+        }
+        return json!({
+            "name": name,
+            "type": {"name": "utf8"},
+            "nullable": true,
+            "children": [],
+        });
+    }
+    json!({
+        "name": name,
+        "type": duckdb_to_arrow_type(duckdb_type, transform),
+        "nullable": true,
+        "children": [],
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -866,6 +913,51 @@ mod arrow_type_tests {
         assert!(
             seen >= 11,
             "expected at least 11 DECIMAL labels, got {seen}"
+        );
+    }
+
+    #[test]
+    fn arrow_field_coordinates_emits_lat_lon_struct_children() {
+        let field = arrow_field_for("coords", "STRUCT", "geography.coordinate.coordinates", None);
+        assert_eq!(field["name"], "coords");
+        assert_eq!(field["type"], json!({"name": "struct"}));
+        let children = field["children"].as_array().expect("struct children");
+        assert_eq!(children.len(), 2);
+        assert_eq!(children[0]["name"], "lat");
+        assert_eq!(
+            children[0]["type"],
+            json!({"name": "floatingpoint", "precision": "DOUBLE"})
+        );
+        assert_eq!(children[1]["name"], "lon");
+        assert_eq!(
+            children[1]["type"],
+            json!({"name": "floatingpoint", "precision": "DOUBLE"})
+        );
+    }
+
+    #[test]
+    fn arrow_field_unknown_struct_falls_back_to_utf8() {
+        let field = arrow_field_for("blob", "STRUCT", "some.other.struct", None);
+        assert_eq!(field["type"], json!({"name": "utf8"}));
+        assert_eq!(field["children"], json!([]));
+    }
+
+    #[test]
+    fn arrow_field_maps_timestamptz_and_timestamp_ns() {
+        let tz = arrow_field_for("ts", "TIMESTAMPTZ", "datetime.epoch.unix_seconds", None);
+        assert_eq!(
+            tz["type"],
+            json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": "UTC"})
+        );
+        let ns = arrow_field_for(
+            "ns",
+            "TIMESTAMP_NS",
+            "datetime.timestamp.epoch_nanoseconds",
+            None,
+        );
+        assert_eq!(
+            ns["type"],
+            json!({"name": "timestamp", "unit": "NANOSECOND", "timezone": null})
         );
     }
 }
