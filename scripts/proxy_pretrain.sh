@@ -79,6 +79,9 @@ mkdir -p "$OUT_DIR"
 MODEL_DIR="models/sherlock-${NAME}-s${SEED}"
 PROXY_SNAP="$OUT_DIR/sense_dist_${NAME}.json"
 DRIFT_JSON="$OUT_DIR/proxy_drift_${NAME}.json"
+# A drift report from an earlier run under this name must not outlive a run
+# that fails before it writes its own.
+rm -f "$DRIFT_JSON"
 
 echo "================================================================"
 echo " Destination-drift proxy pre-check: $NAME"
@@ -146,8 +149,6 @@ PYVE
 fi
 
 echo "[3/4] Snapshotting proxy Sense distribution on the fixed file list..."
-# A drift report from an earlier run under this name must not outlive a refused snapshot.
-rm -f "$DRIFT_JSON"
 FINETYPE_BIN="$BIN" FINETYPE_MODEL="$MODEL_DIR" \
     python3 scripts/snapshot_sense_distribution.py \
         --label "$NAME" --file-list "$FILE_LIST" --out-dir "$OUT_DIR" >/dev/null

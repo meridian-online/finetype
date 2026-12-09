@@ -32,12 +32,16 @@ echo "================ ATTNEG PIPELINE — $(date) ================"
 VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
 FTMB="output/multibranch-training/${TAG}-${VALID}.ftmb"
 # The build reads its label count from the live taxonomy, and overnight_potion.sh
-# refuses a config that disagrees with it. Checked here so a mismatch stops the
-# run before the build and the proxy, not after them.
+# refuses a config that disagrees with it. When a built binary is present its
+# count is checked here, so a mismatch stops the run before the build and the
+# proxy. The binary may be older than the checkout; overnight_potion.sh makes
+# the authoritative check after it rebuilds.
 BIN_CHECK="./target/release/finetype"
 if [[ -x "$BIN_CHECK" ]]; then
   LIVE=$("$BIN_CHECK" taxonomy 2>/dev/null | grep -cE "^[a-z]" || true)
   [[ "$LIVE" == "$VALID" ]] || { echo "FAIL: live taxonomy $LIVE != $CONFIG valid_dim $VALID"; exit 1; }
+else
+  echo "WARN: $BIN_CHECK not built; label count of $CONFIG not checked before the build"
 fi
 # STEP A writes no validation snapshot beside the file, so overnight_potion.sh
 # stops at its snapshot check unless ALLOW_STALE_FTMB=1 is set.
@@ -58,8 +62,9 @@ scripts/proxy_pretrain.sh --name "$PROXY_NAME" --ftmb "$FTMB" --epochs "$PROXY_E
      --baseline "$BASE_SNAP" --config "$CONFIG" || PROXY_RC=$?
 if [[ "$PROXY_RC" -eq 0 ]]; then
   echo "PROXY GO"
-elif [[ "$PROXY_RC" -ne 1 ]]; then
-  # Only exit 1 is a drift verdict. Anything else produced no drift report.
+elif [[ "$PROXY_RC" -ne 1 || ! -f "output/destination-drift-precheck/proxy_drift_${PROXY_NAME}.json" ]]; then
+  # Only exit 1 with this run's drift report is a verdict. A step that failed
+  # earlier can also exit 1, and it leaves no report.
   echo "FAIL: proxy pre-check did not run to a verdict (exit $PROXY_RC)"; exit 1
 else
   # Pre-registered adjudication (derisk review 2026-07-06): datetime.epoch.unix_seconds
