@@ -18,7 +18,10 @@ PY="eval/gittables/.venv/bin/python"
 TAG="${TAG:-attneg}"
 CONFIG="models/m2v8m-247-config.json"
 BLEND="output/distillation-attneg/sherlock_distilled_attneg.csv.gz"
-FTMB="output/multibranch-training/${TAG}-244.ftmb"   # overnight_potion.sh's --tag path convention
+# overnight_potion.sh names its training file for the config's label count; the
+# same path here is what makes STEP C train on the file STEP B's proxy approved.
+VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
+FTMB="output/multibranch-training/${TAG}-${VALID}.ftmb"
 BASE_SNAP="output/destination-drift-precheck/sense_dist_m2v8mfx_s43.json"
 FIXED_LIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
 PROXY_EPOCHS="${PROXY_EPOCHS:-20}"   # round-1 evidence: 20-epoch readouts separated real drift from noise
