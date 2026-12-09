@@ -75,8 +75,8 @@
 
 use std::error::Error;
 use std::panic::AssertUnwindSafe;
-use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use finetype_core::Taxonomy;
 use finetype_duckdb_sys::duckdb_v2_extension_input;
@@ -163,6 +163,12 @@ static COLUMN_CLASSIFIER: OnceLock<ColumnClassifier> = OnceLock::new();
 /// Populated once when the classifier loads so `finetype_version()` reports
 /// the exact loaded weights without re-reading disk or touching the network.
 static LOADED_MODEL_INFO: OnceLock<ExtensionModelInfo> = OnceLock::new();
+
+/// Last un-loaded directory inspected by `finetype_version()`, keyed by path
+/// so repeated vector-chunk calls (e.g. `SELECT finetype_version() FROM tbl`)
+/// do not re-hash `model.safetensors` on every chunk, while still noticing a
+/// changed `FINETYPE_MODEL_DIR` before the model loads.
+static INSPECTED_MODEL_CACHE: Mutex<Option<(PathBuf, ModelIdentity)>> = Mutex::new(None);
 
 /// Resolve the model directory: check `FINETYPE_MODEL_DIR` env var first,
 /// then fall back to downloading the pinned revision from HuggingFace Hub.
@@ -305,6 +311,21 @@ fn cached_model_dir(repo: hf_hub::Repo) -> Option<PathBuf> {
     cached_model_dir_in(&hf_hub::Cache::from_env(), repo)
 }
 
+fn inspect_dir_identity(dir: &Path) -> Option<ModelIdentity> {
+    if let Ok(guard) = INSPECTED_MODEL_CACHE.lock() {
+        if let Some((cached_dir, cached_id)) = guard.as_ref() {
+            if cached_dir == dir {
+                return Some(cached_id.clone());
+            }
+        }
+    }
+    let identity = ModelIdentity::from_dir(dir).ok()?;
+    if let Ok(mut guard) = INSPECTED_MODEL_CACHE.lock() {
+        *guard = Some((dir.to_path_buf(), identity.clone()));
+    }
+    Some(identity)
+}
+
 /// Inspect the loaded or configured model without triggering a network
 /// download or mutating [`LOADED_MODEL_INFO`].
 fn inspect_model_info() -> ExtensionModelInfo {
@@ -312,7 +333,7 @@ fn inspect_model_info() -> ExtensionModelInfo {
         return loaded.clone();
     }
     if let Ok(dir) = std::env::var("FINETYPE_MODEL_DIR") {
-        let identity = ModelIdentity::from_dir(std::path::Path::new(&dir)).ok();
+        let identity = inspect_dir_identity(Path::new(&dir));
         return ExtensionModelInfo {
             identity,
             source: ModelSource::Local,
@@ -320,7 +341,7 @@ fn inspect_model_info() -> ExtensionModelInfo {
     }
     let repo = model_repo(std::env::var(MODEL_REVISION_ENV).ok());
     let revision = repo.revision().to_string();
-    let identity = cached_model_dir(repo).and_then(|dir| ModelIdentity::from_dir(&dir).ok());
+    let identity = cached_model_dir(repo).and_then(|dir| inspect_dir_identity(&dir));
     ExtensionModelInfo {
         identity,
         source: ModelSource::HubRevision(revision),
@@ -1126,6 +1147,31 @@ mod tests {
         assert_eq!(found, snap);
         let id = ModelIdentity::from_dir(&found).unwrap();
         assert_eq!(id.label_count, 1);
+    }
+
+    #[test]
+    fn inspect_dir_identity_caches_by_path_and_updates_on_dir_change() {
+        let dir_a = tempfile::tempdir().unwrap();
+        std::fs::write(dir_a.path().join("model.safetensors"), b"weights-a").unwrap();
+        std::fs::write(dir_a.path().join("label_map.json"), br#"["a.b.c"]"#).unwrap();
+
+        let dir_b = tempfile::tempdir().unwrap();
+        std::fs::write(dir_b.path().join("model.safetensors"), b"weights-b").unwrap();
+        std::fs::write(
+            dir_b.path().join("label_map.json"),
+            br#"["a.b.c", "d.e.f"]"#,
+        )
+        .unwrap();
+
+        let id_a = inspect_dir_identity(dir_a.path()).unwrap();
+        assert_eq!(id_a.label_count, 1);
+        // Same path hits the cache without re-reading disk.
+        assert_eq!(inspect_dir_identity(dir_a.path()).unwrap(), id_a);
+
+        // Switching directory re-hashes the new path.
+        let id_b = inspect_dir_identity(dir_b.path()).unwrap();
+        assert_eq!(id_b.label_count, 2);
+        assert_ne!(id_a.weights_sha256, id_b.weights_sha256);
     }
 
     #[test]

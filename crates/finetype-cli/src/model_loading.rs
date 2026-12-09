@@ -5,10 +5,11 @@ use std::path::Path;
 
 /// Format the version string printed by `finetype --version` and `-V`.
 ///
-/// Line 1 stays `finetype <pkg_version>` (clap prepends `finetype `) so callers
-/// that read the last token of the first line keep working; line 2 names the
-/// model weights digest, name, label count, and source that `profile`/`infer`
-/// will load under the current `FINETYPE_MODEL` / working directory.
+/// `main` intercepts clap's `DisplayVersion` and writes `finetype ` before the
+/// returned string, so line 1 stays `finetype <pkg_version>` for callers that
+/// read the last token of the first line; line 2 names the model weights
+/// digest, name, label count, and source that `profile`/`infer` will load
+/// under the current `FINETYPE_MODEL` / working directory.
 pub(crate) fn format_cli_version(pkg_version: &str, model_path: &Path) -> String {
     format!("{pkg_version}\n{}", describe_cli_model(model_path))
 }
