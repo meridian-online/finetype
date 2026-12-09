@@ -64,11 +64,19 @@ SEP = "│"
 # columns, and its after-fix false-veto rate is below TARGET_CEIL.
 VETO_SAFE_OUT = REPO / "labels/veto_safe.txt"
 
-# day_of_week sits at 10.7% but inspection (see RESIDUAL_NOTES) confirms
-# the residual is CORRECT vetoes of mislabelled 'Weekday'/night-compound
-# columns — its validation is precise, so it is hard-veto-safe despite
-# the mechanical rate. The single documented exception to the rule.
-VETO_SAFE_EXCEPTIONS = ["datetime.component.day_of_week"]
+# Labels whose mechanical rate is over the ceiling but whose residual,
+# on inspection (see RESIDUAL_NOTES), is CORRECT vetoes of columns both
+# lenses mislabelled — the validation is precise, so the label is
+# hard-veto-safe despite the rate. day_of_week sits at 10.7%
+# ('Weekday'/night-compound columns); compact_ymd and tsid sit far
+# higher because the agreement set is dominated by surrogate keys the
+# validator rightly rejects. Dropping any of them would make the veto
+# advisory and let those keys ship as dates and identifiers.
+VETO_SAFE_EXCEPTIONS = [
+    "datetime.component.day_of_week",
+    "datetime.date.compact_ymd",
+    "technology.identifier.tsid",
+]
 
 # A DIFFERENT class of exception: labels the both-lens sweep cannot measure
 # at all (< MIN_AGREEMENT agreement columns — ydf rarely agrees with sense,
@@ -98,6 +106,25 @@ RESIDUAL_NOTES: dict[str, str] = {
         "('MondayNight', 'Tonight'). Both lenses mislabelled these; the "
         "validation rightly rejects them. Validation-attributable false-veto "
         "rate is ~0%.",
+    "datetime.date.compact_ymd":
+        "Residual ~37% is CORRECT vetoes, not brittleness (measured "
+        "2026-12-09, 509 of 1,392 agreement columns; the rate is the same "
+        "before and after the validation-roles change, so that change did "
+        "not cause it). By header: game_id 479, id 12, a sequence column "
+        "whose header is itself a number 6, player2_id 3, PostId 3, and one "
+        "each of NAV, sharesOutstanding, FILE_NUMBER, START_ID, node_id, "
+        "cohortId — surrogate keys and financial figures whose month or day "
+        "digits fall outside 01-12 / 01-31. None of the 509 is a genuine "
+        "YYYYMMDD date column. Both lenses mislabelled them; the range "
+        "windows rightly reject them. Validation-attributable false-veto "
+        "rate is ~0%.",
+    "technology.identifier.tsid":
+        "Residual 100% is CORRECT vetoes, not brittleness (measured "
+        "2026-12-09, 518 of 518 agreement columns): 508 hold 32-character "
+        "hex values (UUIDs without hyphens, MD5 sums) and 10 hold "
+        "24-character hex values, none the 13-character Crockford base32 "
+        "a TSID is. Both lenses mislabelled them; the validator rightly "
+        "rejects them. Validation-attributable false-veto rate is ~0%.",
     "datetime.component.periodicity":
         "Rare-starved here (ydf rarely agrees, so < MIN_AGREEMENT agreement "
         "columns). Corpus-honest gate (gate_veto-statusbp.json, GO) measured "
