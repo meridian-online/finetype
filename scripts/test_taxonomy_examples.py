@@ -396,21 +396,45 @@ sys.exit(2)
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
+def _pick_live_failing_gap(
+    binary: str,
+    gaps: dict[str, str],
+) -> str | None:
+    """Profile the baseline's acknowledged gaps once and return the first that still fails."""
+    if not gaps:
+        return None
+    all_types, empty_examples = load_taxonomy_examples(binary)
+    gap_set = set(gaps)
+    for label_name in sorted(empty_examples):
+        if label_name in gap_set:
+            return label_name
+    gap_types = [(label_name, ex) for label_name, ex in all_types if label_name in gap_set]
+    if not gap_types:
+        return None
+    with tempfile.TemporaryDirectory(prefix="ft-examples-probe-") as workdir:
+        stem_to_label = build_columns(gap_types, workdir, n_rows=20, neutral=False)
+        out = run_profile(binary, workdir)
+        got = score(stem_to_label, out)
+    for label_name in sorted(got):
+        if got[label_name] != label_name:
+            return label_name
+    return None
+
+
 def self_test(binary: str, baseline_path: str) -> int:
     print("taxonomy-examples self-test:")
     real_baseline = load_baseline(baseline_path)
     passing_list: list[str] = list(real_baseline["passing"])
     gaps_dict: dict[str, str] = dict(real_baseline["acknowledged_gaps"])
-    if not gaps_dict:
-        raise Fatal(f"{baseline_path} has no acknowledged_gaps entry for self-test cases")
 
     sample_pass = "identity.person.email" if "identity.person.email" in passing_list else passing_list[0]
-    sample_gap = (
-        "technology.filesystem.filename"
-        if "technology.filesystem.filename" in gaps_dict
-        else next(iter(sorted(gaps_dict)))
-    )
-    pair = f"{sample_pass},{sample_gap}"
+    sample_gap = _pick_live_failing_gap(binary, gaps_dict)
+    if gaps_dict and sample_gap is None:
+        raise Fatal(
+            f"every acknowledged gap in {baseline_path} now passes; "
+            "re-lock the baseline with --update-baseline"
+        )
+    pair = f"{sample_pass},{sample_gap}" if sample_gap is not None else sample_pass
 
     report_before = (
         Path(REPORT).read_bytes() if os.path.isfile(REPORT) else None
@@ -422,7 +446,9 @@ def self_test(binary: str, baseline_path: str) -> int:
 
         # ── real-binary control ──────────────────────────────────────────
         ok &= _run_case(
-            "real binary passes on a passing type + acknowledged gap",
+            "real binary passes on a passing type + acknowledged gap"
+            if sample_gap is not None
+            else "real binary passes on a passing type",
             [
                 "--binary",
                 binary,
@@ -437,50 +463,50 @@ def self_test(binary: str, baseline_path: str) -> int:
             forbid=["REGRESSION", "NEW UNACKNOWLEDGED FAILS"],
         )
 
-        # ── real-binary regression ───────────────────────────────────────
-        regressed_baseline = scratch / "regressed.json"
-        reg_data = json.loads(json.dumps(real_baseline))
-        reg_data["acknowledged_gaps"].pop(sample_gap)
-        reg_data["passing"].append(sample_gap)
-        regressed_baseline.write_text(json.dumps(reg_data, indent=2), encoding="utf-8")
-        ok &= _run_case(
-            "a passing type that fails to round-trip exits 1 as REGRESSION",
-            [
-                "--binary",
-                binary,
-                "--baseline",
-                str(regressed_baseline),
-                "--only",
-                pair,
-                "--no-report",
-            ],
-            expect_exit=1,
-            expect_text=["REGRESSION (1)", sample_gap],
-            forbid=["OK — no regressions vs baseline."],
-        )
+        # ── real-binary regression & new unacknowledged fail ─────────────
+        if sample_gap is not None:
+            regressed_baseline = scratch / "regressed.json"
+            reg_data = json.loads(json.dumps(real_baseline))
+            reg_data["acknowledged_gaps"].pop(sample_gap)
+            reg_data["passing"].append(sample_gap)
+            regressed_baseline.write_text(json.dumps(reg_data, indent=2), encoding="utf-8")
+            ok &= _run_case(
+                "a passing type that fails to round-trip exits 1 as REGRESSION",
+                [
+                    "--binary",
+                    binary,
+                    "--baseline",
+                    str(regressed_baseline),
+                    "--only",
+                    pair,
+                    "--no-report",
+                ],
+                expect_exit=1,
+                expect_text=["REGRESSION (1)", sample_gap],
+                forbid=["OK — no regressions vs baseline."],
+            )
 
-        # ── real-binary new unacknowledged fail ──────────────────────────
-        unack_baseline = scratch / "unack.json"
-        unack_data = json.loads(json.dumps(real_baseline))
-        unack_data["acknowledged_gaps"].pop(sample_gap)
-        unack_baseline.write_text(json.dumps(unack_data, indent=2), encoding="utf-8")
-        ok &= _run_case(
-            "a failing type absent from baseline exits 1 as NEW UNACKNOWLEDGED FAILS",
-            [
-                "--binary",
-                binary,
-                "--baseline",
-                str(unack_baseline),
-                "--only",
-                pair,
-                "--no-report",
-            ],
-            expect_exit=1,
-            expect_text=["NEW UNACKNOWLEDGED FAILS (1)", sample_gap],
-            forbid=["OK — no regressions vs baseline."],
-        )
+            unack_baseline = scratch / "unack.json"
+            unack_data = json.loads(json.dumps(real_baseline))
+            unack_data["acknowledged_gaps"].pop(sample_gap)
+            unack_baseline.write_text(json.dumps(unack_data, indent=2), encoding="utf-8")
+            ok &= _run_case(
+                "a failing type absent from baseline exits 1 as NEW UNACKNOWLEDGED FAILS",
+                [
+                    "--binary",
+                    binary,
+                    "--baseline",
+                    str(unack_baseline),
+                    "--only",
+                    pair,
+                    "--no-report",
+                ],
+                expect_exit=1,
+                expect_text=["NEW UNACKNOWLEDGED FAILS (1)", sample_gap],
+                forbid=["OK — no regressions vs baseline."],
+            )
 
-        # ── stub: passing type disappears from taxonomy ──────────────────
+        # ── stub: regression and new unacknowledged fail (always covered) ─
         stub_baseline = scratch / "stub_baseline.json"
         stub_baseline.write_text(
             json.dumps(
@@ -491,6 +517,41 @@ def self_test(binary: str, baseline_path: str) -> int:
             ),
             encoding="utf-8",
         )
+        stub_reg_bin = scratch / "stub_regression"
+        _write_stub_binary(
+            stub_reg_bin,
+            [
+                {"x-finetype-label": "a.b.one", "examples": ["x"]},
+                {"x-finetype-label": "a.b.two", "examples": ["y"]},
+                {"x-finetype-label": "a.b.gap", "examples": ["z"]},
+                {"x-finetype-label": "a.b.new", "examples": ["w"]},
+            ],
+            {
+                "a.b.one": "a.b.one",
+                "a.b.two": "representation.text.word",
+                "a.b.gap": "representation.text.word",
+                "a.b.new": "representation.text.plain_text",
+            },
+        )
+        ok &= _run_case(
+            "stub binary detects both a regression and a new unacknowledged fail",
+            [
+                "--binary",
+                str(stub_reg_bin),
+                "--baseline",
+                str(stub_baseline),
+                "--no-report",
+            ],
+            expect_exit=1,
+            expect_text=[
+                "REGRESSION (1)",
+                "a.b.two -> representation.text.word",
+                "NEW UNACKNOWLEDGED FAILS (1)",
+                "a.b.new -> representation.text.plain_text",
+            ],
+        )
+
+        # ── stub: passing type disappears from taxonomy ──────────────────
         missing_type_bin = scratch / "stub_missing_type"
         _write_stub_binary(
             missing_type_bin,
