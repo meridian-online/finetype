@@ -356,6 +356,13 @@ fn generate_embedded_models(models_base: &Path, labels_base: &Path) {
         "pub const MB_LABELS: &[u8] = include_bytes!(\"{labels_path}\");\n"
     ));
     code.push_str("\npub const EMBEDDED_MODEL_TYPE: &str = \"multi-branch\";\n");
+    let model_name = model_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("unknown");
+    code.push_str(&format!(
+        "pub const EMBEDDED_MODEL_NAME: &str = {model_name:?};\n"
+    ));
 
     // Dual-encoder: embed the value-branch encoder (e.g. potion-8M) when the default
     // model co-locates one at <model_dir>/value_model2vec/ (config.value_embed_model).

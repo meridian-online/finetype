@@ -1,6 +1,72 @@
 //! `model_loading` — extracted from main.rs (mechanical split, no behaviour change).
 
 use super::*;
+use std::path::Path;
+
+/// Format the version string printed by `finetype --version` and `-V`.
+///
+/// Line 1 stays `finetype <pkg_version>` (clap prepends `finetype `) so callers
+/// that read the last token of the first line keep working; line 2 names the
+/// model weights digest, name, label count, and source that `profile`/`infer`
+/// will load under the current `FINETYPE_MODEL` / working directory.
+pub(crate) fn format_cli_version(pkg_version: &str, model_path: &Path) -> String {
+    format!("{pkg_version}\n{}", describe_cli_model(model_path))
+}
+
+fn describe_cli_model(model_path: &Path) -> String {
+    if model_path.exists() && model_path.join("config.json").exists() {
+        return match finetype_model::ModelIdentity::from_dir(model_path) {
+            Ok(id) => match resolve_model_dir_name(model_path) {
+                Some(name) => format!(
+                    "model: sha256:{} ({}, {} labels, disk)",
+                    id.short_hash(),
+                    name,
+                    id.label_count
+                ),
+                None => format!(
+                    "model: sha256:{} ({} labels, disk)",
+                    id.short_hash(),
+                    id.label_count
+                ),
+            },
+            Err(_) => "model: unreadable (disk)".to_string(),
+        };
+    }
+
+    #[cfg(feature = "embed-models")]
+    {
+        if embedded::EMBEDDED_MODEL_TYPE == "multi-branch" && !embedded::MB_WEIGHTS.is_empty() {
+            if let Ok(id) =
+                finetype_model::ModelIdentity::from_bytes(embedded::MB_WEIGHTS, embedded::MB_LABELS)
+            {
+                return format!(
+                    "model: sha256:{} ({}, {} labels, embedded)",
+                    id.short_hash(),
+                    embedded::EMBEDDED_MODEL_NAME,
+                    id.label_count
+                );
+            }
+        }
+    }
+
+    "model: none".to_string()
+}
+
+fn resolve_model_dir_name(path: &Path) -> Option<String> {
+    if let Ok(target) = std::fs::read_link(path) {
+        if let Some(name) = target.file_name().and_then(|n| n.to_str()) {
+            return Some(name.to_string());
+        }
+    }
+    if let Ok(canonical) = path.canonicalize() {
+        if let Some(name) = canonical.file_name().and_then(|n| n.to_str()) {
+            return Some(name.to_string());
+        }
+    }
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .map(ToString::to_string)
+}
 
 /// Load a MultiBranchClassifier: try the model directory first, then fall back to
 /// the embedded model if the path doesn't exist (release binaries).

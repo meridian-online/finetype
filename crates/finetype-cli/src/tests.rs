@@ -335,3 +335,86 @@ fn test_ingest_path_with_single_quote() {
     assert_eq!(row_count, 2);
     assert_eq!(columns[1], vec!["2", "4"]);
 }
+
+#[test]
+fn test_format_cli_version_disk_model_preserves_first_line_and_reports_hash() {
+    let dir = tempfile::tempdir().unwrap();
+    let model_dir = dir.path().join("m2v8m-s43");
+    std::fs::create_dir(&model_dir).unwrap();
+    let weights = b"synthetic-weights-bytes";
+    let labels = br#"["a.b.c", "d.e.f"]"#;
+    std::fs::write(model_dir.join("config.json"), b"{}").unwrap();
+    std::fs::write(model_dir.join("model.safetensors"), weights).unwrap();
+    std::fs::write(model_dir.join("label_map.json"), labels).unwrap();
+
+    let expected_hash = finetype_model::ModelIdentity::from_bytes(weights, labels).unwrap();
+    let formatted = format_cli_version("0.6.69", &model_dir);
+    let lines: Vec<&str> = formatted.lines().collect();
+
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        lines[0], "0.6.69",
+        "line 1 must remain the bare semver so callers reading the first line keep working"
+    );
+    assert_eq!(
+        lines[1],
+        format!(
+            "model: sha256:{} (m2v8m-s43, 2 labels, disk)",
+            expected_hash.short_hash()
+        )
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn test_format_cli_version_follows_model_symlink_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("m2v8m-s43");
+    std::fs::create_dir(&target).unwrap();
+    std::fs::write(target.join("config.json"), b"{}").unwrap();
+    std::fs::write(target.join("model.safetensors"), b"weights").unwrap();
+    std::fs::write(target.join("label_map.json"), br#"["x.y.z"]"#).unwrap();
+    let link = dir.path().join("default");
+    std::os::unix::fs::symlink("m2v8m-s43", &link).unwrap();
+
+    let formatted = format_cli_version("0.6.69", &link);
+    let line2 = formatted.lines().nth(1).unwrap();
+    assert!(
+        line2.contains("(m2v8m-s43, 1 labels, disk)"),
+        "expected symlink target name in: {line2}"
+    );
+}
+
+#[test]
+fn test_format_cli_version_unreadable_disk_model() {
+    let dir = tempfile::tempdir().unwrap();
+    let model_dir = dir.path().join("broken");
+    std::fs::create_dir(&model_dir).unwrap();
+    std::fs::write(model_dir.join("config.json"), b"{}").unwrap();
+
+    let formatted = format_cli_version("0.6.69", &model_dir);
+    let lines: Vec<&str> = formatted.lines().collect();
+    assert_eq!(lines, vec!["0.6.69", "model: unreadable (disk)"]);
+}
+
+#[test]
+fn test_format_cli_version_missing_disk_model_falls_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("does-not-exist");
+    let formatted = format_cli_version("0.6.69", &missing);
+    let lines: Vec<&str> = formatted.lines().collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0], "0.6.69");
+    #[cfg(feature = "embed-models")]
+    {
+        assert!(
+            lines[1].starts_with("model: sha256:") && lines[1].ends_with(", embedded)"),
+            "expected embedded model identity, got: {}",
+            lines[1]
+        );
+    }
+    #[cfg(not(feature = "embed-models"))]
+    {
+        assert_eq!(lines[1], "model: none");
+    }
+}
