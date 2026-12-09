@@ -760,6 +760,15 @@ jobs:
         with:
           tool: cargo-machete
       - run: cargo machete
+      # finetype-core's default build links no tokenizers and no HTTP stack, so a
+      # consumer that needs only the taxonomy and validators stays small.
+      - name: finetype-core default build links no tokenizers or HTTP crates
+        run: |
+          heavy=$(cargo tree -p finetype-core -e normal --prefix none \
+            | grep -E '^(tokenizers|hf-hub|reqwest|tokio|onig|rustls) ' || true)
+          if [ -n "$heavy" ]; then
+            echo "finetype-core's default build pulls in:"; echo "$heavy"; exit 1
+          fi
 
   duckdb-bindings:
     # crates/finetype-duckdb-sys/src/bindings.rs is generated from the two

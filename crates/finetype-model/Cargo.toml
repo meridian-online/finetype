@@ -27,7 +27,7 @@ rhh-instrumentation = []
 inject-label = []
 
 [dependencies]
-finetype-core = { workspace = true }
+finetype-core = { workspace = true, features = ["tokenizer"] }
 candle-core = { workspace = true }
 candle-nn = { workspace = true }
 candle-transformers = { workspace = true }
