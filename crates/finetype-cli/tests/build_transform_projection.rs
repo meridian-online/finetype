@@ -264,20 +264,21 @@ fn file_size_transform_gives_bytes_for_every_unit_family() {
         .transform
         .clone()
         .expect("file_size has a transform");
-    let cases: &[(&str, f64)] = &[
-        ("512", 512.0),
-        ("100 B", 100.0),
-        ("2 TB", 2e12),
-        ("1.5 kB", 1500.0),
-        ("1 MB", 1e6),
-        ("3 GB", 3e9),
-        ("1 PB", 1e15),
-        ("4KiB", 4096.0),
-        ("3 GiB", 3.0 * 1073741824.0),
-        ("2 TiB", 2.0 * 1099511627776.0),
-        ("10M", 10.0 * 1048576.0),
-        ("2T", 2.0 * 1099511627776.0),
-        ("1P", 1125899906842624.0),
+    let cases: &[(&str, i64)] = &[
+        ("512", 512),
+        ("100 B", 100),
+        ("2 TB", 2_000_000_000_000),
+        ("1.5 kB", 1_500),
+        ("1 MB", 1_000_000),
+        ("3 GB", 3_000_000_000),
+        ("1 PB", 1_000_000_000_000_000),
+        ("4KiB", 4_096),
+        ("1.3 KiB", 1_331),
+        ("3 GiB", 3 * 1_073_741_824),
+        ("2 TiB", 2 * 1_099_511_627_776),
+        ("10M", 10 * 1_048_576),
+        ("2T", 2 * 1_099_511_627_776),
+        ("1P", 1_125_899_906_842_624),
     ];
     for (value, expected) in cases {
         let sql = format!(
@@ -293,10 +294,10 @@ fn file_size_transform_gives_bytes_for_every_unit_family() {
             "duckdb failed on {value:?}: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        let got: f64 = String::from_utf8_lossy(&out.stdout)
+        let got: i64 = String::from_utf8_lossy(&out.stdout)
             .trim()
             .parse()
-            .unwrap_or_else(|_| panic!("non-numeric result for {value:?}"));
+            .unwrap_or_else(|_| panic!("non-integer result for {value:?}"));
         assert_eq!(got, *expected, "{value:?}");
     }
 }
@@ -1162,12 +1163,12 @@ fn amount_lakh_transform_and_parts_read_a_space_after_the_sign() {
 
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
-fn a_transform_that_returns_a_number_declares_a_number_type() {
+fn every_transform_matches_its_declared_type() {
     // Runs each label's published transform on its first sample through the
-    // external `duckdb` CLI and reads the result's type. A label whose
-    // transform yields a number must declare a numeric broad_type: a VARCHAR
-    // label is passed through uncast by the projection, so a caller following
-    // it would leave a '($1,234.50)' or '+4.5%' column as text.
+    // external `duckdb` CLI and checks that the returned DuckDB base type
+    // matches `ddl_info.duckdb_type` (the mapped `broad_type`). A mismatch
+    // means either `broad_type` misstates what the cast produces or a VARCHAR
+    // declaration hides a typed cast from `validate`'s projection.
     use std::process::Command;
     let tax = test_taxonomy();
     let mut selects = Vec::new();
@@ -1187,6 +1188,11 @@ fn a_transform_that_returns_a_number_declares_a_number_type() {
         let expr = transform.replace("{col}", &format!("'{}'", sample.replace('\'', "''")));
         selects.push(format!("SELECT '{label}', typeof({expr})"));
     }
+    assert_eq!(
+        selects.len(),
+        tax.len(),
+        "every taxonomy label should have a transform and a scalar first sample"
+    );
     let sql = selects.join(" UNION ALL ");
     let out = Command::new("duckdb")
         .args(["-no-init", "-noheader", "-list", "-c", &sql])
@@ -1198,56 +1204,67 @@ fn a_transform_that_returns_a_number_declares_a_number_type() {
         String::from_utf8_lossy(&out.stderr)
     );
 
-    const NUMERIC: &[&str] = &[
-        "TINYINT",
-        "SMALLINT",
-        "INTEGER",
-        "BIGINT",
-        "HUGEINT",
-        "UTINYINT",
-        "USMALLINT",
-        "UINTEGER",
-        "UBIGINT",
-        "UHUGEINT",
-        "DECIMAL",
-        "FLOAT",
-        "DOUBLE",
-    ];
-    let is_numeric = |t: &str| NUMERIC.contains(&t.split('(').next().unwrap_or(t).trim());
+    // Deliberate exceptions: (label, declared duckdb_type, actual base typeof).
+    // `syslog_bsd` omits the year in its source values and guesses CURRENT_DATE's
+    // year in its transform, so its broad_type stays VARCHAR on purpose.
+    const EXCEPTIONS: &[(&str, &str, &str)] =
+        &[("datetime.timestamp.syslog_bsd", "VARCHAR", "TIMESTAMP")];
+
+    fn base_type(t: &str) -> &str {
+        t.split('(').next().unwrap_or(t).trim()
+    }
     let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut numeric_labels = Vec::new();
+    let mut checked = 0usize;
+    let mut seen_exceptions = Vec::new();
     let mut wrong = Vec::new();
     for line in stdout.lines() {
         let Some((label, result_type)) = line.split_once('|') else {
             continue;
         };
-        if !is_numeric(result_type) {
-            continue;
-        }
-        numeric_labels.push(label.to_string());
+        checked += 1;
+        let actual = base_type(result_type);
         let declared = tax
             .ddl_info(label)
-            .map(|i| i.duckdb_type.clone())
+            .map(|i| i.duckdb_type)
             .unwrap_or_default();
-        if !is_numeric(&declared) {
+        if let Some(&(_, ex_declared, ex_actual)) = EXCEPTIONS.iter().find(|(l, ..)| *l == label) {
+            if declared == ex_declared && actual == ex_actual {
+                seen_exceptions.push(label.to_string());
+                continue;
+            }
+            wrong.push(format!(
+                "{label}: documented exception ({ex_declared} vs {ex_actual}) no longer matches ({declared} vs {result_type})"
+            ));
+            continue;
+        }
+        if declared != actual {
             wrong.push(format!(
                 "{label}: transform gives {result_type}, declares {declared}"
             ));
         }
     }
+    assert_eq!(checked, tax.len(), "every label returned a row");
+    assert_eq!(
+        seen_exceptions.len(),
+        EXCEPTIONS.len(),
+        "every documented exception was exercised"
+    );
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 
-    // The labels this guards are among those checked, and none passes through uncast.
+    // Typed transforms guarded here must not pass through uncast.
     for label in [
         "finance.currency.amount_accounting",
         "finance.currency.amount_nodecimal",
         "finance.rate.basis_points",
         "finance.rate.yield",
+        "representation.file.file_size",
+        "technology.identifier.snowflake_id",
+        "datetime.epoch.unix_seconds",
+        "datetime.epoch.unix_milliseconds",
+        "datetime.epoch.unix_microseconds",
+        "datetime.timestamp.epoch_nanoseconds",
+        "geography.coordinate.coordinates",
     ] {
-        assert!(
-            numeric_labels.iter().any(|l| l == label),
-            "{label} not checked"
-        );
         let ext = ext_with_label("v", Some(label));
         let proj = build_transform_projection(&["v".to_string()], &ext, &tax, true);
         assert_ne!(proj, "\"v\"", "{label} passes through uncast");

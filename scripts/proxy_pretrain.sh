@@ -2,7 +2,7 @@
 # scripts/proxy_pretrain.sh — cheap destination-drift pre-check
 # (spec 2026-06-05-destination-drift-precheck ac-02/ac-03).
 #
-# The expensive instrument is a full 3-seed / 50-epoch overnight retrain
+# The expensive instrument is a full 3-seed / 50-epoch research run
 # followed by a corpus pass. This proxy answers ONE cheaper question first:
 # will the candidate hard-negative blend destabilise an UNTARGETED label
 # boundary? It trains a single seed for a handful of epochs on the candidate's
@@ -15,10 +15,10 @@
 # not match the 50-epoch model's val_acc, but ac-03 shows it preserves the
 # DIRECTION and RANK of the destination drift — v23's categorical explosion and
 # v24's coordinate.latitude explosion both surface at proxy depth. So the proxy
-# is a true pre-filter: a NO-GO here means do not spend the overnight run.
+# is a true pre-filter: a NO-GO here means do not spend the full research run.
 #
-# Not forked from scripts/overnight_v24_numeric.sh — it reuses the same
-# train-multi-branch invocation and the same FTMB the overnight run consumes;
+# Not forked from the v24 training script (removed; in git history) — it reuses the same
+# train-multi-branch invocation and the same FTMB the full research run consumes;
 # it just trims seeds (3 -> 1) and epochs (50 -> --epochs, default 10) and
 # bolts the snapshot+drift gate onto the end.
 #
@@ -113,7 +113,7 @@ else
         --seed "$SEED" \
         --head flat \
         --patience "$PATIENCE" 2>&1 | tail -8
-    # type_index_keys patch (same as the overnight script) so the saved model
+    # type_index_keys patch (same as the research-run script) so the saved model
     # profiles correctly.
     SAVED_CONFIG="$MODEL_DIR/config.json"
     if [[ -f "$SAVED_CONFIG" ]] && ! grep -q '"type_index_keys"' "$SAVED_CONFIG"; then

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# scripts/overnight_attractor.sh — t-000133e418 attractor hard-negative retrain pipeline.
+# scripts/research_attractor.sh — t-000133e418 attractor hard-negative retrain pipeline.
 #
 # Recipe: output/company-reference-audit/retrain_recipe_draft.md (author-approved 2026-07-05).
 # Blend (pre-built by build_attractor_negatives_distilled.py) -> candidate FTMB ->
-# destination-drift proxy precheck (BLOCKING: NO-GO means the overnight run is NOT
-# launched, per spec 2026-06-05-destination-drift-precheck) -> overnight_potion.sh
+# destination-drift proxy precheck (BLOCKING: NO-GO means the full research run is NOT
+# launched, per spec 2026-06-05-destination-drift-precheck) -> research_potion.sh
 # 3-seed train + gold score -> post-train Sense-distribution check (mandatory,
-# non-fatal here: its verdict is a morning adjudication input, not a launch gate).
+# non-fatal here: its verdict is an adjudication input, not a launch gate).
 #
 # The corpus-honest gate (post-train, fresh-vs-fresh vs models/default) is run
 # separately after this pipeline — see the recipe draft §gate sequence.
@@ -27,14 +27,14 @@ echo "================ ATTNEG PIPELINE — $(date) ================"
 [[ -f "$BASE_SNAP" ]] || { echo "FAIL: m2v8m-s43 baseline snapshot missing: $BASE_SNAP"; exit 1; }
 [[ -f "$CONFIG" ]] || { echo "FAIL: config missing: $CONFIG"; exit 1; }
 
-# overnight_potion.sh names its training file for the config's label count; the
+# research_potion.sh names its training file for the config's label count; the
 # same path here is what makes STEP C look for the file STEP B's proxy approved.
 VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
 FTMB="output/multibranch-training/${TAG}-${VALID}.ftmb"
-# The build reads its label count from the live taxonomy, and overnight_potion.sh
+# The build reads its label count from the live taxonomy, and research_potion.sh
 # refuses a config that disagrees with it. When a built binary is present its
 # count is checked here, so a mismatch stops the run before the build and the
-# proxy. The binary may be older than the checkout; overnight_potion.sh makes
+# proxy. The binary may be older than the checkout; research_potion.sh makes
 # the authoritative check after it rebuilds.
 BIN_CHECK="./target/release/finetype"
 if [[ -x "$BIN_CHECK" ]]; then
@@ -43,7 +43,7 @@ if [[ -x "$BIN_CHECK" ]]; then
 else
   echo "WARN: $BIN_CHECK not built; label count of $CONFIG not checked before the build"
 fi
-# STEP A writes no validation snapshot beside the file, so overnight_potion.sh
+# STEP A writes no validation snapshot beside the file, so research_potion.sh
 # stops at its snapshot check unless ALLOW_STALE_FTMB=1 is set.
 
 echo "--- STEP A: candidate FTMB (potion-8M embeds + hard-negative blend) ---"
@@ -77,7 +77,7 @@ print(','.join(sorted(m['label'] for m in d['movers'] if m.get('flagged'))))")
   if [[ "$FLAGGED" == "datetime.epoch.unix_seconds" ]]; then
     echo "PROXY NO-GO adjudicated: flagged set is exactly {datetime.epoch.unix_seconds} — pre-registered, continuing"
   else
-    echo "PROXY NO-GO — overnight NOT launched (mandated stop). Flagged: $FLAGGED"
+    echo "PROXY NO-GO — full research run NOT launched (mandated stop). Flagged: $FLAGGED"
     echo "Read output/destination-drift-precheck/proxy_drift_${PROXY_NAME}.json, iterate the blend, re-run."
     exit 1
   fi
@@ -87,14 +87,14 @@ echo "--- STEP B2: damage-recovery precheck on the proxy model (BLOCKING) ---"
 PROXY_DIR="models/sherlock-${PROXY_NAME}-s42"
 if "$PY" scripts/damage_recovery_check.py --model "$PROXY_DIR" \
      --out "output/attneg-retrain/damage_recovery_${TAG}.json"; then
-  echo "DAMAGE-RECOVERY GO — launching the 3-seed overnight run"
+  echo "DAMAGE-RECOVERY GO — launching the 3-seed research run"
 else
-  echo "DAMAGE-RECOVERY NO-GO — the repair is not landing at proxy depth; overnight NOT launched."
+  echo "DAMAGE-RECOVERY NO-GO — the repair is not landing at proxy depth; full research run NOT launched."
   exit 1
 fi
 
-echo "--- STEP C: overnight 3-seed train + gold score (overnight_potion.sh) ---"
-./scripts/overnight_potion.sh --tag "$TAG" --config "$CONFIG"
+echo "--- STEP C: research run, 3-seed train + gold score (research_potion.sh) ---"
+./scripts/research_potion.sh --tag "$TAG" --config "$CONFIG"
 
 echo "--- STEP D: post-train Sense-distribution check (mandatory; adjudicated, not fatal) ---"
 # Dual-encoder profile-time dependency: train-multi-branch does not save the value

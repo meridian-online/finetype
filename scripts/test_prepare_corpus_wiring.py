@@ -122,7 +122,7 @@ def test_decontamination_reaches_distilled():
 
 
 def test_shipped_recipe_flags_pass_the_consistency_guard():
-    # The flags scripts/overnight_m2v_244.sh passes. main() exits non-zero when
+    # The flags scripts/research_m2v_244.sh passes. main() exits non-zero when
     # the per-type and ordered views disagree, so reaching the build is the check.
     vals = ["https://a.example/1", "data:text/plain,x", "https://a.example/2",
             "https://a.example/3", "https://a.example/4", "https://a.example/5"]

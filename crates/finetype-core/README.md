@@ -57,6 +57,9 @@ assert!(!finetype_core::membership::icao_airports("AAPL")); // a ticker, not an 
   **workspace-only** (it reads the repository's `labels/` directory) and is
   off in the published crate; load the taxonomy from YAML strings or files
   instead.
+- `tokenizer` — the `tokenizer` module and `finetype_core::Tokenizer`, a
+  wrapper over HuggingFace `tokenizers`. Off by default, because `tokenizers`
+  brings `hf-hub`, `onig` and their dependencies with it.
 
 ## The wider project
 

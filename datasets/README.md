@@ -68,7 +68,7 @@ python3 scripts/dataset_verify.py sherlock cldr gittables geonames
   The drift report names the affected files.
 - Exit `3` — configuration error (snapshot or sources.yaml entry missing).
 
-Launcher scripts (`scripts/overnight_v21_geography.sh`, etc.) call
+Research-run launcher scripts (`scripts/research_*.sh`) may call
 `dataset_verify.py` as a pre-flight check; a non-zero exit aborts the run.
 
 ## Snapshot modes

@@ -836,7 +836,7 @@ technology.identifier.snowflake_id:
     encoding a millisecond timestamp, worker ID, and sequence number.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: BIGINT
+  broad_type: TIMESTAMP
   frictionless:
     type: integer
   display:

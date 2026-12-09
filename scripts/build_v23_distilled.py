@@ -26,7 +26,7 @@ Audit gate (per spec 2026-05-27-v23-precision-retrain ac-02):
     (mirrors v22's gate 7a; if this fails, the v22 baseline was
     corrupted during blending)
 
-Failing any gate returns exit code 3; the overnight launcher
+Failing any gate returns exit code 3; the research-run launcher
 treats that as a hard stop.
 
 Output:

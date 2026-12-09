@@ -47,8 +47,8 @@ done
 [ -x "$BIN_A" ] || { echo "FAIL: --a is not an executable: $BIN_A" >&2; exit 2; }
 [ -x "$BIN_B" ] || { echo "FAIL: --b is not an executable: $BIN_B" >&2; exit 2; }
 [ -f "$FILES" ] || { echo "FAIL: --files is not a file: $FILES" >&2; exit 2; }
-[ -n "$LABEL_A" ] || LABEL_A="$("$BIN_A" --version 2>/dev/null | tr ' ' '-')"
-[ -n "$LABEL_B" ] || LABEL_B="$("$BIN_B" --version 2>/dev/null | tr ' ' '-')"
+[ -n "$LABEL_A" ] || LABEL_A="$("$BIN_A" --version 2>/dev/null | head -1 | tr ' ' '-')"
+[ -n "$LABEL_B" ] || LABEL_B="$("$BIN_B" --version 2>/dev/null | head -1 | tr ' ' '-')"
 
 N_FILES=$(grep -cve '^[[:space:]]*$' "$FILES")
 TMP="$(mktemp -d)"
@@ -76,8 +76,8 @@ printf '# finetype profile A/B — wall clock, alternated runs\n'
 printf '# date\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf '# files\t%s\t(%s inputs)\n' "$FILES" "$N_FILES"
 printf '# repeats\t%s\n' "$REPEATS"
-printf '# a\t%s\t%s\t%s\t%s\n' "$LABEL_A" "$BIN_A" "$("$BIN_A" --version 2>/dev/null)" "$(sha_of "$BIN_A")"
-printf '# b\t%s\t%s\t%s\t%s\n' "$LABEL_B" "$BIN_B" "$("$BIN_B" --version 2>/dev/null)" "$(sha_of "$BIN_B")"
+printf '# a\t%s\t%s\t%s\t%s\n' "$LABEL_A" "$BIN_A" "$("$BIN_A" --version 2>/dev/null | head -1)" "$(sha_of "$BIN_A")"
+printf '# b\t%s\t%s\t%s\t%s\n' "$LABEL_B" "$BIN_B" "$("$BIN_B" --version 2>/dev/null | head -1)" "$(sha_of "$BIN_B")"
 printf '# the whole `profile` invocation is timed — model load, duckdb shell-out,\n'
 printf '# classification, serialisation — and the two binaries differ by everything that\n'
 printf '# landed between them, not by any one change.\n'

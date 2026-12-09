@@ -1568,7 +1568,7 @@ datetime.time.hm_12h:
 # CATEGORY: epoch
 #
 # Numeric timestamp representations. Input is an integer string,
-# output is TIMESTAMP via arithmetic conversion (not strptime).
+# output is TIMESTAMPTZ via arithmetic conversion (not strptime).
 # ═════════════════════════════════════════════════════════════════════
 
 datetime.epoch.unix_seconds:
@@ -1581,7 +1581,7 @@ datetime.epoch.unix_seconds:
     representation used in most programming languages and systems.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -1609,7 +1609,7 @@ datetime.epoch.unix_seconds:
   notes: >
     v1 names: datetime.unix_timestamp, datetime.timestamp.
     Tier 0 is BIGINT (looks like a number) but broad_type output
-    is TIMESTAMP after transformation.
+    is TIMESTAMPTZ after transformation.
 
 datetime.epoch.unix_milliseconds:
   title: Unix Timestamp (milliseconds)
@@ -1621,7 +1621,7 @@ datetime.epoch.unix_milliseconds:
     Java (System.currentTimeMillis()), and many APIs.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -1658,7 +1658,7 @@ datetime.epoch.unix_microseconds:
     distributed tracing (Jaeger, Zipkin), and InfluxDB.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -2790,7 +2790,7 @@ datetime.timestamp.epoch_nanoseconds:
     epoch formats by digit count (19 vs 10/13/16).
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMP_NS
   frictionless:
     type: integer
   display:

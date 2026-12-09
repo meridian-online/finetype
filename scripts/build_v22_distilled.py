@@ -19,7 +19,7 @@ Audit gate (per spec 2026-05-25-v22-boundary-training ac-04):
   - ≥ 30 distinct corroborated-gap source types contribute rows
 
 Failing any of these returns exit code 3 — the launcher
-(scripts/overnight_v22_boundary.sh) treats that as a hard stop.
+(the v22 training script, removed and kept in git history) treated that as a hard stop.
 
 Output:
   output/distillation-v22/sherlock_distilled_v22.csv.gz

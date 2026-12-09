@@ -84,13 +84,23 @@ pub(crate) const CONCLUSIVE_LEAVES: &[&str] = &[
     "technology.cryptographic.jwt",     // three base64url segments
 ];
 
-/// ≥90% of the sample's non-empty values must pass `leaf`'s validator. Mirrors
-/// `label_validates_sample` (model crate) — the same bar the Sharpen
-/// veto-consistency gate uses, and the same two speed properties: the validator
-/// is resolved once (not rebuilt, with a discarded error string per failing
-/// value, on every call), and the scan stops once the 0.9 bar is arithmetically
-/// unreachable. Both are answer-preserving; see `label_validates_sample`.
-fn validates(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
+/// Whitespace trimmed from sample values before applying a per-value rule or
+/// detector: space, horizontal tab, LF and CR (the RFC 8259 and XML 1.0 set).
+/// `str::trim` would also strip NBSP (U+00A0), U+2028 and other Unicode
+/// whitespace, and `str::trim_ascii` would also strip form feed (U+000C);
+/// strict parsers such as DuckDB's JSON cast reject those, so leaving them
+/// intact lets each type's rule and detector refuse them.
+const SAMPLE_TRIM_CHARS: [char; 4] = [' ', '\t', '\n', '\r'];
+
+/// ≥90% of the sample's non-empty values must pass `leaf`'s validator (and its
+/// discrimination detector, when one exists). Shared by `deterministic_fast_path`
+/// and the model crate's `label_validates_sample` so both stay a single source
+/// of truth.
+///
+/// Two speed properties, neither changing the answer: the validator is resolved
+/// once (not rebuilt, with a discarded error string per failing value, on every
+/// call), and the scan stops once the 0.9 bar is arithmetically unreachable.
+pub fn sample_validates_label(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
     let Some(validator) = crate::validator::resolve_label_validator(leaf, tax) else {
         return false;
     };
@@ -100,7 +110,7 @@ fn validates(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
     let mut remaining = sample.len();
     for v in sample {
         remaining -= 1;
-        let t = v.trim();
+        let t = v.trim_matches(SAMPLE_TRIM_CHARS);
         if t.is_empty() {
             continue;
         }
@@ -123,7 +133,10 @@ fn validates(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
 ///
 /// `tax` must have its validators compiled (`compile_validators`).
 pub fn deterministic_fast_path(tax: &Taxonomy, sample: &[String]) -> Option<String> {
-    if sample.iter().all(|v| v.trim().is_empty()) {
+    if sample
+        .iter()
+        .all(|v| v.trim_matches(SAMPLE_TRIM_CHARS).is_empty())
+    {
         return None;
     }
 
@@ -132,7 +145,7 @@ pub fn deterministic_fast_path(tax: &Taxonomy, sample: &[String]) -> Option<Stri
     // applies). A bare-integer datetime read is NOT taken here: the Sharpen rule
     // only accepts those with model corroboration, so the value alone can't.
     if let Some(d) = crate::datetime_format::detect_datetime_format(sample) {
-        if d.delimited && validates(tax, d.leaf, sample) {
+        if d.delimited && sample_validates_label(tax, d.leaf, sample) {
             return Some(d.leaf.to_string());
         }
     }
@@ -144,7 +157,7 @@ pub fn deterministic_fast_path(tax: &Taxonomy, sample: &[String]) -> Option<Stri
     // property of the gate, not just of hand-curating a non-overlapping list.
     let mut matched: Option<&str> = None;
     for leaf in CONCLUSIVE_LEAVES {
-        if validates(tax, leaf, sample) {
+        if sample_validates_label(tax, leaf, sample) {
             if matched.is_some() {
                 return None;
             }
@@ -291,6 +304,64 @@ mod tests {
     fn declines_all_empty() {
         let tax = taxonomy();
         assert_eq!(deterministic_fast_path(&tax, &s(&["", "  "])), None);
+        assert_eq!(
+            deterministic_fast_path(&tax, &s(&["\u{a0}", "\u{2028}"])),
+            None
+        );
+    }
+
+    /// Only RFC 8259 / XML 1.0 whitespace (space, tab, LF, CR) is trimmed before
+    /// the per-value rule and detector run. NBSP, U+2028 and form feed (U+000C)
+    /// reach the rule intact, so strict types such as `container.object.json`
+    /// refuse them instead of settling a column DuckDB's JSON cast will reject.
+    #[test]
+    fn declines_non_rfc_whitespace_padding() {
+        let tax = taxonomy();
+        assert_eq!(
+            deterministic_fast_path(&tax, &s(&[" \t{\"a\": 1}\r\n", " {\"b\": 2} "])),
+            Some("container.object.json".to_string())
+        );
+        for padded in [
+            vec!["\u{a0}{\"a\": 1}\u{a0}", "\u{a0}{\"b\": 2}\u{a0}"],
+            vec!["{\"a\": 1}\u{2028}", "{\"b\": 2}\u{2028}"],
+            vec!["\x0c{\"a\": 1}", "\x0c{\"b\": 2}"],
+        ] {
+            let sample = s(&padded);
+            assert!(
+                !sample_validates_label(&tax, "container.object.json", &sample),
+                "json should reject non-RFC padding: {padded:?}"
+            );
+            assert_eq!(
+                deterministic_fast_path(&tax, &sample),
+                None,
+                "fast path should decline non-RFC-padded json: {padded:?}"
+            );
+        }
+        // The same trim rule holds for every other leaf (emails, delimited datetimes).
+        assert_eq!(
+            deterministic_fast_path(&tax, &s(&[" jane@example.com ", "\tbob@example.org\n"])),
+            Some("identity.person.email".to_string())
+        );
+        assert_eq!(
+            deterministic_fast_path(
+                &tax,
+                &s(&[
+                    "\u{a0}jane@example.com\u{a0}",
+                    "\u{a0}bob@example.org\u{a0}"
+                ])
+            ),
+            None
+        );
+        assert_eq!(
+            deterministic_fast_path(
+                &tax,
+                &s(&[
+                    "\u{a0}2024-01-15T14:30:00Z\u{a0}",
+                    "\u{a0}2024-02-20T09:00:00Z\u{a0}",
+                ])
+            ),
+            None
+        );
     }
 
     fn samples_of(tax: &Taxonomy, leaf: &str) -> Vec<String> {

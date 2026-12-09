@@ -625,6 +625,7 @@ impl DdlInfo {
             // Date/Time types
             "DATE" => "DATE".to_string(),
             "TIMESTAMP" => "TIMESTAMP".to_string(),
+            "TIMESTAMP_NS" => "TIMESTAMP_NS".to_string(),
             "TIMESTAMPTZ" => "TIMESTAMP WITH TIME ZONE".to_string(),
             "TIME" => "TIME".to_string(),
             "INTERVAL" => "INTERVAL".to_string(),
@@ -2410,6 +2411,14 @@ geography.address.postal_code:
         assert_eq!(
             DdlInfo::duckdb_type_from_broad_type("TIMESTAMP"),
             "TIMESTAMP"
+        );
+        assert_eq!(
+            DdlInfo::duckdb_type_from_broad_type("TIMESTAMP_NS"),
+            "TIMESTAMP_NS"
+        );
+        assert_eq!(
+            DdlInfo::duckdb_type_from_broad_type("TIMESTAMPTZ"),
+            "TIMESTAMP WITH TIME ZONE"
         );
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("DOUBLE"), "DOUBLE");
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("DATE"), "DATE");

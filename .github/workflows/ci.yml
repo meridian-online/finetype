@@ -768,6 +768,20 @@ jobs:
         with:
           tool: cargo-machete
       - run: cargo machete
+      # finetype-core's default build links no tokenizers and no HTTP stack, so a
+      # consumer that needs only the taxonomy and validators stays small.
+      - name: finetype-core default build links no tokenizers or HTTP crates
+        run: |
+          tree=$(cargo tree -p finetype-core -e normal --prefix none)
+          [ -n "$tree" ] || { echo "cargo tree printed nothing"; exit 1; }
+          rc=0
+          heavy=$(printf '%s\n' "$tree" \
+            | grep -E '^(tokenizers|hf-hub|reqwest|tokio|onig|rustls) ') || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "finetype-core's default build pulls in:"; echo "$heavy"; exit 1
+          elif [ "$rc" -ne 1 ]; then
+            echo "grep failed with exit code $rc"; exit 1
+          fi
 
   duckdb-bindings:
     # crates/finetype-duckdb-sys/src/bindings.rs is generated from the two
@@ -805,6 +819,10 @@ jobs:
       - name: Download model from HuggingFace
         run: .github/scripts/download-model.sh
       - run: cargo clippy -- -D warnings
+      # The workspace build turns on finetype-core's `tokenizer` feature through
+      # finetype-model, so check the crate alone, as a crates.io consumer builds it.
+      - name: finetype-core builds with default features
+        run: cargo clippy -p finetype-core --all-targets -- -D warnings
 
   test:
     name: Test
