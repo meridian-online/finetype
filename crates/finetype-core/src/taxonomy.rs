@@ -223,8 +223,18 @@ impl Validation {
 
 /// Extract the body of an anchored regex (text between `^` and `$`),
 /// or `None` if the pattern isn't anchored.
+///
+/// A body ending in `[\s\S]*` is open at its end in all but name: the registry
+/// writes a prefix pattern that way so a whole-value reader (DuckDB's
+/// `regexp_full_match`) accepts what a search does. It reads as unanchored here,
+/// so writing the tail does not make a prefix pattern precise.
 fn anchored_body(pattern: &str) -> Option<&str> {
     let stripped = pattern.strip_prefix('^')?.strip_suffix('$')?;
+    if let Some(head) = stripped.strip_suffix("[\\s\\S]*") {
+        if !head.ends_with('\\') {
+            return None;
+        }
+    }
     Some(stripped)
 }
 
@@ -1941,6 +1951,11 @@ representation.discrete.categorical:
         // string. Treat as imprecise.
         let v = validation_with_pattern(r"[A-Z]{2}");
         assert!(!v.is_precise(), "unanchored patterns must NOT be precise");
+        let open_tail = validation_with_pattern(r"^Mozilla/[\s\S]*$");
+        assert!(
+            !open_tail.is_precise(),
+            "a prefix written with a `[\\s\\S]*$` tail must NOT be precise"
+        );
     }
 
     #[test]

@@ -10,7 +10,7 @@ container.object.json	false	^[ \t\n\r]*\{[\s\S]*\}[ \t\n\r]*$	true
 container.object.json_array	false	^\[.*\]$	true
 container.object.s_expression	false	^\s*\(.*\)\s*$	true
 container.object.xml	false	^(?:<\?xml[^>]*\?>)?(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*(?:<!DOCTYPE\s[^\[>]*(?:\[[\s\S]*?\]\s*)?>(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*)?(?:<[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*(?:\s[^<>]*)?/>|<[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*(?:\s[^<>]*)?>[\s\S]*</[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*\s*>)(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*$	true
-container.object.yaml	false	^(---[ \t]*\r?\n)?(#[^\n]*\n)*([A-Za-z_][A-Za-z0-9_.-]*:\s*.*|-[ \t]+[^\n]+\r?\n([ \t]+[^\n]*\n)*[ \t]*-[ \t]+[\s\S]*)[\s\S]*$	true
+container.object.yaml	false	^(---[ \t]*\r?\n)?(#[^\n]*\n)*([A-Za-z_][A-Za-z0-9_.-]*:\s*.*|-[ \t]+[^\n]+\r?\n([ \t]+[^\n]*\n)*[ \t]*-[ \t]+[\s\S]*)[\s\S]*$	false
 datetime.component.day_of_week	true		true
 datetime.component.month_name	true		true
 datetime.component.periodicity	true		true
@@ -141,7 +141,7 @@ geography.coordinate.latitude	false	^-?([0-8]?\d(\.\d+)?|90(\.0+)?)$	true
 geography.coordinate.longitude	false		false
 geography.coordinate.mgrs	false	^(?:\d{1,2}[C-HJ-NP-X]|[ABYZ])[A-HJ-NP-Z]{2}(?:\d\d){1,8}$	false
 geography.coordinate.plus_code	false	^[2-9Cc][2-9CcFfGgHhJjMmPpQqRrVv](?:[23456789CFGHJMPQRVWXcfghjmpqrvwx]{6}\+(?:[23456789CFGHJMPQRVWXcfghjmpqrvwx]{2,7})?|[23456789CFGHJMPQRVWXcfghjmpqrvwx]{4}00\+|[23456789CFGHJMPQRVWXcfghjmpqrvwx]{2}0{4}\+|0{6}\+)$	true
-geography.format.wkt	false	^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\s*(?:[Zz][Mm]|[Zz]|[Mm])?\s*(?:\(|[Ee][Mm][Pp][Tt][Yy])[\s\S]*$	true
+geography.format.wkt	false	^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\s*(?:[Zz][Mm]|[Zz]|[Mm])?\s*(?:\(|[Ee][Mm][Pp][Tt][Yy])[\s\S]*$	false
 geography.index.h3	false	^[0-9a-fA-F]{15}$	false
 geography.location.city	false		false
 geography.location.continent	true		true
@@ -251,4 +251,4 @@ technology.internet.message_id	false	^<[^<>@\s]+@[^<>@\s]+>$	true
 technology.internet.top_level_domain	false	^(?:[a-z]{2,}|xn--[a-z0-9]+)(?:\.[a-z]{2,})?$	true
 technology.internet.url	false	^(?:(?:https?|ftp|file):)?//(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?::\d+)?(?:/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$	true
 technology.internet.urn	false	^urn:[a-z0-9][a-z0-9\-]{0,31}:.+$	true
-technology.internet.user_agent	false	^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)[\s\S]*$	true
+technology.internet.user_agent	false	^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)[\s\S]*$	false
