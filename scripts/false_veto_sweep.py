@@ -81,7 +81,7 @@ VETO_SAFE_EXCEPTIONS = [
 # A DIFFERENT class of exception: labels the both-lens sweep cannot measure
 # at all (< MIN_AGREEMENT agreement columns — ydf rarely agrees with sense,
 # so the agreement set is starved) but which the corpus-honest gate MEASURED
-# as hard-veto safe at corpus scale. These are NOT "just over the ceiling";
+# as hard-veto safe at corpus scale. These are NOT "over the ceiling with a correct-veto residual";
 # they are unmeasurable-here, validated-elsewhere. Provenance is the gate run,
 # not this sweep — see output/corpus-honest-gate/veto_statusbp_finding.md.
 GATE_VALIDATED_EXCEPTIONS = [
@@ -234,7 +234,7 @@ def main() -> int:
     # TARGET_CEIL. Labels the sweep could not measure (too few agreement
     # columns) are deliberately EXCLUDED — profile treats them as
     # advisory-only, never hard-vetoed. Plus the documented exceptions
-    # (correct-veto residual a hair over the ceiling — see RESIDUAL_NOTES).
+    # (correct-veto residual over the ceiling — see RESIDUAL_NOTES).
     after_specs = after.load_validations()
     veto_safe: list[str] = []
     for label, n in counts.items():
@@ -263,7 +263,7 @@ def main() -> int:
         "# OMITTED on purpose: profile surfaces their pass_rate as advisory",
         "# only, never a hard NULL, until they become measurable.",
         "#",
-        "# Documented exceptions (correct-veto residual just over the",
+        "# Documented exceptions (correct-veto residual over the",
         f"# ceiling, validation is precise): {', '.join(VETO_SAFE_EXCEPTIONS)}.",
         "# Gate-validated exceptions (rare-starved here, but MEASURED",
         "# hard-veto-safe at corpus scale elsewhere — per-label provenance is",

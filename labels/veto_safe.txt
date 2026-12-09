@@ -10,7 +10,7 @@
 # OMITTED on purpose: profile surfaces their pass_rate as advisory
 # only, never a hard NULL, until they become measurable.
 #
-# Documented exceptions (correct-veto residual just over the
+# Documented exceptions (correct-veto residual over the
 # ceiling, validation is precise): datetime.component.day_of_week, datetime.date.compact_ymd, technology.identifier.tsid.
 # Gate-validated exceptions (rare-starved here, but MEASURED
 # hard-veto-safe at corpus scale elsewhere — per-label provenance is
