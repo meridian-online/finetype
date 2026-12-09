@@ -23,7 +23,7 @@ The drift band is the calibrated one: a label trips when its share rises by at l
 
 On gold the retrained seed wins 21 columns the shipped model misses and loses 47 it gets right. Sixteen of the 47 losses are `word` columns called `country`, `city`, `country_code` or `region`, the same movement the drift check shows.
 
-The nine labels the model newly predicts did appear. On the 1,000 files, `filename` went from 7 columns to 27, `ticker` from 0 to 9, `s_expression` from 10 to 43 and `message_id` from 2 to 7. None of these were checked for correctness.
+The nine labels the model newly predicts are the difference between the two label maps: `s_expression`, `timezone_abbreviation`, `iso_minutes`, `sql_minutes`, `ticker`, `country_code_alpha3`, `naics`, `soc` and `filename`. On the 1,000 files, four of them were emitted more often than under the shipped model (`filename` 7 columns to 27, `ticker` 0 to 9, `s_expression` 10 to 43, `country_code_alpha3` 0 to 1), `timezone_abbreviation` barely moved (33 to 34), and `iso_minutes`, `sql_minutes`, `naics` and `soc` were emitted by neither model. None of these were checked for correctness.
 
 Not run, because the campaign stopped: seeds 43 and 44, the representative band, the external-data band, the corpus-honest relocation review and the paired-disagreement gate.
 
@@ -69,7 +69,7 @@ On an M5 Max with 64 GB:
 
 A second trainer was running for part of the seed (the proxy), which slowed epochs by roughly a fifth. Three seeds at once were not tried.
 
-Training-file counts for the newly predicted labels: `filename` 333, `timezone_abbreviation` 329, `naics` 329, `iso_minutes` 325, `message_id` 324, `qualified_name` 314, `windows_path` 308, `s_expression` 300, `soc` 298, `ticker` 295, `sql_minutes` 286. The distilled cap binds: `isbn` holds 904 columns.
+Training-file columns for the nine newly predicted labels: `filename` 333, `timezone_abbreviation` 329, `naics` 329, `iso_minutes` 325, `country_code_alpha3` 306, `s_expression` 300, `soc` 298, `ticker` 295, `sql_minutes` 286. The distilled cap binds: `isbn` holds 904 columns.
 
 ## Rulings
 

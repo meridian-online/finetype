@@ -315,9 +315,7 @@ mod tests {
     #[cfg(feature = "metal")]
     #[test]
     fn seeded_parameter_init_reaches_a_metal_device() {
-        let Ok(metal) = Device::new_metal(0) else {
-            return; // no Metal device on this machine
-        };
+        let metal = Device::new_metal(0).expect("a Metal device under --features metal");
         let weights = |device: &Device| -> Vec<f32> {
             let _g = seed_thread(42);
             let varmap = VarMap::new();
