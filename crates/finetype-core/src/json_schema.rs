@@ -303,12 +303,13 @@ fn is_plain_numeric_transform(transform: &str) -> bool {
 /// Attach the `--stats` observed-data constraints + diagnostic extensions
 /// to a per-column property map.
 ///
-/// Emits `minimum`/`maximum` only when the column's schema type is numeric or
-/// its taxonomy definition represents plain (unformatted) numbers AND every
-/// observed non-null value parses directly as a finite `f64` without stripping
-/// commas. Formatted numeric labels (`finance.currency.*`, `finance.rate.*`,
-/// `decimal_number_comma`, `percentage`, etc.) and any column with unparseable
-/// raw values receive Unicode-character `minLength`/`maxLength` instead.
+/// Emits `minimum`/`maximum` only when the column's taxonomy definition has a
+/// numeric `broad_type` whose transform casts raw plain numbers directly (or
+/// has no transform) AND every observed non-null value parses directly as a
+/// finite `f64` without stripping commas. Formatted numeric labels
+/// (`finance.currency.*`, `finance.rate.*`, `decimal_number_comma`,
+/// `percentage`, etc.) and any column with unparseable raw values receive
+/// Unicode-character `minLength`/`maxLength` instead.
 fn attach_stats(
     prop: &mut serde_json::Map<String, Value>,
     col: &TableSchemaColumn<'_>,
@@ -330,10 +331,7 @@ fn attach_stats(
     let cardinality = unique.len();
     prop.insert("x-finetype-cardinality".into(), json!(cardinality));
 
-    let accepts_plain_numbers = matches!(
-        prop.get("type").and_then(|v| v.as_str()),
-        Some("number" | "integer")
-    ) || taxonomy.get(col.label).is_some_and(|def| {
+    let accepts_plain_numbers = taxonomy.get(col.label).is_some_and(|def| {
         def.broad_type.as_deref().is_some_and(is_numeric_broad_type)
             && def
                 .transform
