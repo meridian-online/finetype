@@ -130,7 +130,12 @@ def harvest(
     for record in records:
         label = record["label"]
         samples[label] = record["samples"]
-        pattern = record.get("pattern")
+        if "pattern" not in record:
+            raise Fatal(
+                f"oracle record for {label} has no `pattern` key; rebuild the "
+                f"oracle with `make build-extension`"
+            )
+        pattern = record["pattern"]
         if isinstance(pattern, str):
             patterns[label] = pattern
         elif pattern is not None:
@@ -375,7 +380,7 @@ def check(labels: Path, oracle: Path) -> tuple[int, list[str]]:
         1
         for label in patterns
         for sample in samples.get(label, [])
-        if (label, sample) in quarantined
+        if isinstance(sample, str) and (label, sample) in quarantined
     )
     results = run_all(runs + pattern_runs)
     details = 0
@@ -424,7 +429,7 @@ def check(labels: Path, oracle: Path) -> tuple[int, list[str]]:
         return 1, report
     report.append(
         "✓ every expression returns a value on every sample of its leaf, and "
-        "every sample matches its leaf's pattern whole in DuckDB"
+        "every sample not quarantined matches its leaf's pattern whole in DuckDB"
     )
     return 0, report
 
