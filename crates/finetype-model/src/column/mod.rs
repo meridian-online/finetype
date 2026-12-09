@@ -809,6 +809,11 @@ impl ColumnClassifier {
         self.multi_branch.is_some()
     }
 
+    /// Weights digest and label count of the active multi-branch model, if loaded.
+    pub fn model_identity(&self) -> Option<&crate::identity::ModelIdentity> {
+        self.multi_branch.as_ref().map(|mb| mb.identity())
+    }
+
     /// Classify a column of values, returning a single type prediction.
     ///
     /// The algorithm:

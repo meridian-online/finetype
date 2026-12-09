@@ -73,7 +73,8 @@ BIN = resolve_bin()
 
 def bin_version() -> str:
     try:
-        return subprocess.run([BIN, "--version"], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run([BIN, "--version"], capture_output=True, text=True).stdout.strip()
+        return out.splitlines()[0] if out else "?"
     except Exception:
         return "?"
 
