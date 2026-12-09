@@ -15,6 +15,11 @@
 #   ./scripts/overnight_potion.sh --potion minishlab/potion-base-4M --two-view minishlab/potion-base-32M \
 #        --config models/m2v-tv-4m32m-244-config.json --tag m2v-tv-4m32m
 #   ./scripts/overnight_potion.sh --score-only        # reuse models, just rescore
+#   # the live taxonomy (253 labels), value encoder read from a local directory:
+#   ./scripts/overnight_potion.sh --potion models/m2v8m --config models/m2v8m-253-config.json --tag m2v8m253
+#
+# The training file is output/multibranch-training/<tag>-<valid_dim>.ftmb, where
+# valid_dim is the config's label count.
 #
 # Validation rules: the training file's validation features are computed under the
 # rules in labels/ when STEP 1 builds it, so STEP 1 also writes
@@ -87,7 +92,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-FTMB="output/multibranch-training/${TAG}-244.ftmb"
 GOLDFTMB="output/embed-frontier/gold_${TAG}.ftmb"
 RESULT="output/embed-frontier/ac02_${TAG}_result.md"
 LOG="output/embed-frontier/overnight_${TAG}.log"
@@ -98,6 +102,9 @@ EXPECT_EMBED=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['embed_dim
 # Taxonomy width comes from the config (244 for the shipped m2v8m era, 247 from the
 # 2026-07 recovery-leaf additions onward) so the gates track the recipe, not a constant.
 EXPECT_VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
+# The training file is named for its label count, so a build at one taxonomy width
+# cannot reuse or overwrite a file built at another.
+FTMB="output/multibranch-training/${TAG}-${EXPECT_VALID}.ftmb"
 TV_ARG=(); [[ -n "$TWO_VIEW" ]] && TV_ARG=(--two-view "$TWO_VIEW")
 
 echo "================ POTION OVERNIGHT [$TAG] — $(date) ================"
