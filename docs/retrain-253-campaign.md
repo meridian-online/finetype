@@ -74,7 +74,7 @@ Training-file columns for the nine newly predicted labels: `filename` 333, `time
 ## Rulings
 
 - The target is 253 labels, the live count, not the 251 of the original request.
-- The drift pre-check exempts no label. The snapshot counts composed output, so the shipped model already emits the Sharpen-recovered labels and none starts at zero.
+- The drift pre-check exempts no label. The snapshot counts composed output, so the shipped model already emits the labels Sharpen recovers and a newly predicted label is not exempt for being new. Some still start at zero on a given file list (`ticker` did here); the band applies to those from zero.
 - The author ruled on the pre-check NO-GO: follow the fully trained seed's reading on the same files. It tripped on the same label, so the campaign stopped.
 - No ceded leaves, and none of the parked training experiments were added to the recipe.
 

@@ -130,6 +130,9 @@ def main() -> int:
                   "are not on disk. A drift band calibrated on the whole list does "
                   "not hold on what is left. Restore the files, use a list whose "
                   "files exist, or pass --allow-missing.", file=sys.stderr)
+            # A snapshot left by an earlier run under this label must not be
+            # read as this run's result.
+            (args.out_dir / f"sense_dist_{args.label}.json").unlink(missing_ok=True)
             return 4
 
         listfile = Path(work) / "list.txt"

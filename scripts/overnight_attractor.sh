@@ -18,10 +18,6 @@ PY="eval/gittables/.venv/bin/python"
 TAG="${TAG:-attneg}"
 CONFIG="models/m2v8m-247-config.json"
 BLEND="output/distillation-attneg/sherlock_distilled_attneg.csv.gz"
-# overnight_potion.sh names its training file for the config's label count; the
-# same path here is what makes STEP C train on the file STEP B's proxy approved.
-VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
-FTMB="output/multibranch-training/${TAG}-${VALID}.ftmb"
 BASE_SNAP="output/destination-drift-precheck/sense_dist_m2v8mfx_s43.json"
 FIXED_LIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
 PROXY_EPOCHS="${PROXY_EPOCHS:-20}"   # round-1 evidence: 20-epoch readouts separated real drift from noise
@@ -30,6 +26,21 @@ echo "================ ATTNEG PIPELINE — $(date) ================"
 [[ -f "$BLEND" ]] || { echo "FAIL: blend missing: $BLEND (run build_attractor_negatives_distilled.py)"; exit 1; }
 [[ -f "$BASE_SNAP" ]] || { echo "FAIL: m2v8m-s43 baseline snapshot missing: $BASE_SNAP"; exit 1; }
 [[ -f "$CONFIG" ]] || { echo "FAIL: config missing: $CONFIG"; exit 1; }
+
+# overnight_potion.sh names its training file for the config's label count; the
+# same path here is what makes STEP C look for the file STEP B's proxy approved.
+VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim'])")
+FTMB="output/multibranch-training/${TAG}-${VALID}.ftmb"
+# The build reads its label count from the live taxonomy, and overnight_potion.sh
+# refuses a config that disagrees with it. Checked here so a mismatch stops the
+# run before the build and the proxy, not after them.
+BIN_CHECK="./target/release/finetype"
+if [[ -x "$BIN_CHECK" ]]; then
+  LIVE=$("$BIN_CHECK" taxonomy 2>/dev/null | grep -cE "^[a-z]" || true)
+  [[ "$LIVE" == "$VALID" ]] || { echo "FAIL: live taxonomy $LIVE != $CONFIG valid_dim $VALID"; exit 1; }
+fi
+# STEP A writes no validation snapshot beside the file, so overnight_potion.sh
+# stops at its snapshot check unless ALLOW_STALE_FTMB=1 is set.
 
 echo "--- STEP A: candidate FTMB (potion-8M embeds + hard-negative blend) ---"
 if [[ ! -f "$FTMB" ]]; then
