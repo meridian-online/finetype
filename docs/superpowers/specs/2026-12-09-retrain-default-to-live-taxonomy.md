@@ -37,7 +37,7 @@ This is accepted. The paired gate and gold compare the candidate with the shippe
 
 ### 1. Prerequisite: the numeric-code generator stops emitting NAICS codes
 
-`crates/finetype-core/src/generator/representation.rs` gives `numeric_code` a branch of 94 NAICS codes, about a quarter of that label's generated values. With `identity.industry.naics` in the model's label space, the same values would be training targets for two labels. The branch is replaced with non-NAICS numeric codes, and a test fails if a generated `numeric_code` value is in `labels/sets/naics_codes.txt`. This lands before the training file is built.
+`crates/finetype-core/src/generator/representation.rs` gives `numeric_code` a branch of 94 NAICS codes, about a quarter of that label's generated values. With `identity.industry.naics` in the model's label space, the same values would be training targets for two labels. The branch is replaced with department-style codes of the same lengths. The other three branches (ISO numeric country codes, county FIPS codes, four-digit product codes) also produce NAICS members by coincidence, so the whole generator draws again whenever its value is in the NAICS set; each branch keeps its share of the draw. A test fails if a generated `numeric_code` value is in `labels/sets/naics_codes.txt`. The cost is that the few ISO country codes that are also NAICS codes (324, 484, 524 and others) leave this label's generated data. This lands before the training file is built.
 
 ### 2. Recipe
 
@@ -57,7 +57,7 @@ This is accepted. The paired gate and gold compare the candidate with the shippe
 
 A NO-GO stops the campaign before seeds 43 and 44 train. The report, with the labels that tripped the band, goes to the author.
 
-One reading is settled in advance: the nine new labels start at zero in the baseline, so any of them crossing the absolute floor trips the band by construction. Such a trip is reported but is not by itself a NO-GO when the columns moved are ones Sharpen already recovers to that label in the baseline's composed output. A trip on any of the 244 existing labels is a NO-GO.
+The snapshot counts the label `profile` emits, which is the composed output after Sharpen, not the raw model's choice. The shipped model's baseline therefore already counts the columns Sharpen recovers to the nine new labels, and they are not at zero. So no label is exempt: an upward trip on any label, new or existing, is a NO-GO.
 
 ### 5. Three-seed train and scoring
 
@@ -69,7 +69,7 @@ All through the `profile` path with `FINETYPE_MODEL` set, from one binary, again
 
 | Instrument | Role | Bar |
 |---|---|---|
-| Post-train Sense-distribution check | mandatory | drift report against the same baseline; trips are listed and explained |
+| Post-train label-distribution check (composed output, the check `CLAUDE.md` calls the Sense-distribution check) | mandatory | drift report against the same baseline; trips are listed and explained |
 | Gold corpus, composed and Sense, with rare-type scoreboard | blocking for a swap | candidate holds gold within the confidence interval |
 | Representative band | advisory | candidate-vs-shipped delta |
 | External-data band | advisory | candidate-vs-shipped delta |
@@ -94,10 +94,10 @@ Each is reversible and leaves the swap decision untouched.
 2. **The NAICS generator fix is in this branch.** The author's planning comment lists it as bearing on this retrain directly, and it must precede the training-file build.
 3. **The other parked experiments stay out** (tail-covering eval, conditional softmax, per-column embed arbitration, sibling context, value-overlap stratification), as the same comment says.
 4. **No ceded leaves.** An earlier label-space reduction lost composed accuracy on all three seeds.
-5. **The drift pre-check's reading for new labels** is fixed in section 4 before the run.
+5. **The drift pre-check exempts no label**, new or existing (section 4).
 6. **Seeds train concurrently only if the pilot shows idle GPU**, at the threshold in section 3.
 7. **A gold failure does not stop the paired gate**, for the reason in section 6.
-8. **Artefacts outlive the worktree.** Trained models, the training file and gate outputs are written to the standing local checkout's ignored paths, so they remain after this branch merges.
+8. **Artefacts outlive the worktree.** The three seed models, the training file and gate outputs are written to the standing local checkout's ignored paths, so they remain after this branch merges. The 10-epoch proxy model is disposable; only its snapshot and drift report are kept.
 
 ## Stop
 

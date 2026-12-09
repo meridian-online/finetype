@@ -16,7 +16,8 @@ Conventions used below:
 Depends on: nothing.
 
 - Write a failing test in `crates/finetype-core` that generates 2,000 `representation.identifier.numeric_code` values across seeds and asserts none is a member of `labels/sets/naics_codes.txt`.
-- Replace the NAICS branch in `generator/representation.rs` with numeric codes that are not in the set (the branch keeps its share of the draw so the label's sample count is unchanged). Draw candidates and reject members of the set, so the test cannot pass by a lucky list.
+- Replace the NAICS branch in `generator/representation.rs` with department-style codes of the same lengths, and wrap the whole `numeric_code` arm in a redraw loop that rejects any value in the NAICS set, since the ISO, FIPS and product-code branches also hit the set by coincidence. Each branch keeps its share of the draw.
+- Show the test fails on the generator as it stands before the change.
 - Verify: `cargo test -p finetype-core numeric_code` passes (about 1 min); `cargo run --release -- check` reports all generators passing and 100% alignment (about 2 min).
 
 ### Task 2: recipe for 253 labels
@@ -25,7 +26,7 @@ Depends on: nothing (parallel with task 1; both land before task 3).
 
 - Add `models/m2v8m-253-config.json` (copy of the 247 config, `valid_dim` and `n_classes` 253; force-added like its siblings).
 - `scripts/overnight_potion.sh`: `FTMB` becomes `output/multibranch-training/${TAG}-${EXPECT_VALID}.ftmb` (move the assignment below `EXPECT_VALID`); update the `--help` header to say so and to show the 253 invocation.
-- Link the inputs from `DATA` into the worktree and point the output directories (`models/m2v8m253-s*`, `output/multibranch-training`, `output/embed-frontier`, `output/destination-drift-precheck`, `output/paired-disagreement`, `output/retrain-253`) at `DATA`. All are ignored paths; `git status` stays clean.
+- Link the inputs from `DATA` into the worktree and point the output directories (`models/m2v8m253-s*`, `output/multibranch-training`, `output/embed-frontier`, `output/destination-drift-precheck`, `output/paired-disagreement`, `output/retrain-253`) at `DATA`. All are ignored paths; `git status` stays clean. The proxy model that task 4 writes under `models/` is disposable and stays in the worktree; its snapshot and drift report are written to `DATA`.
 - Verify: `bash -n scripts/overnight_potion.sh`; `./scripts/overnight_potion.sh --help` shows the new text; `git status --short` lists only the intended files; `$BIN taxonomy | grep -cE '^[a-z]'` prints 253 (about 3 min for the Metal build).
 
 ### Task 3: pilot, one seed
@@ -45,7 +46,7 @@ Depends on: task 3's training file.
 - Baseline: `FINETYPE_MODEL=models/m2v8m-s43 $PY scripts/snapshot_sense_distribution.py --label m2v8m-s43-base253 --file-list <the fixed m2v8m file list> --out-dir output/destination-drift-precheck` with the task 2 binary.
 - Proxy: `scripts/proxy_pretrain.sh --name m2v8m253-proxy --ftmb output/multibranch-training/m2v8m253-253.ftmb --baseline <baseline json> --config models/m2v8m-253-config.json --file-list <same list>` (the script's model directory prefix stays as it is).
 - Confirm the proxy snapshot profiled a non-zero number of columns before reading the gate (an empty snapshot reads as NO-GO).
-- Read the drift report by the spec's section 4. On NO-GO: stop, flag the issue for the author with the tripped labels, skip to task 8 with what exists.
+- Read the drift report by the spec's section 4: the snapshots count composed output, and an upward trip on any label is a NO-GO. On NO-GO: stop, flag the issue for the author with the tripped labels, skip to task 8 with what exists.
 - Verify: drift JSON exists; exit code recorded; column count in both snapshots equal. Cost: about 20% of one seed plus two snapshot passes.
 
 ### Task 5: seeds 43 and 44, and candidate selection
