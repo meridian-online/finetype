@@ -1,6 +1,6 @@
 {
   "schema": "finetype/evidence-fixtures@1",
-  "description": "Fixture versions this repo measures against, content-addressed by sha256, with the baselines recorded on each. A bar belongs to a (model, fixture, binary) triple; it is never a constant in a script. Each fixture also records the taxonomy version its labels were adjudicated under — the content digest of labels/definitions_*.yaml at the commit named in taxonomy.commit — so a score stays attributable to a vocabulary even after the taxonomy moves.",
+  "description": "Fixture versions this repo measures against, content-addressed by sha256, with the baselines recorded on each. A bar belongs to a (model, fixture, binary) triple; it is never a constant in a script. Each fixture also records the taxonomy version its labels were adjudicated under \u2014 the content digest of labels/definitions_*.yaml at the commit named in taxonomy.commit \u2014 so a score stays attributable to a vocabulary even after the taxonomy moves.",
   "reports": [
     "0.6.53",
     "0.6.54"
@@ -134,7 +134,7 @@
           "binary": "0.6.54",
           "pipeline": "predict_multibranch -> reshape -> compose_predictions (Sharpen) -> score_gold_anchor --reframe",
           "source": "evidence/release-0.6.54-gold0628-headline.json, written by scripts/score_clean_label.sh with FINETYPE_GOLD=output/gold-fixtures/gold_2026-06-28.tsv",
-          "note": "The historical fixture, re-measured on the 0.6.54 tree so the pre-0.6.41 bar keeps a current comparator. Materialise the blob with: git show f903a2c:eval/gold/gold_corpus.tsv > output/gold-fixtures/gold_2026-06-28.tsv — the tracked corpus is not touched.",
+          "note": "The historical fixture, re-measured on the 0.6.54 tree so the pre-0.6.41 bar keeps a current comparator. Materialise the blob with: git show f903a2c:eval/gold/gold_corpus.tsv > output/gold-fixtures/gold_2026-06-28.tsv \u2014 the tracked corpus is not touched.",
           "taxonomy_measured": "tax-48864103893f"
         },
         "m2v8m-s43/sense-reframe/0.6.54": {
@@ -154,7 +154,7 @@
     "gold-2026-12-10": {
       "version": "gold-2026-12-10",
       "path": "eval/gold/gold_corpus.tsv",
-      "sha256": "5bf29038395deb59c7a07ecbebc506fc8226f1d136775ae76df3b1cb82269589",
+      "sha256": "7e6bc2a11f8957800af2e116c02765ef907b654257d1079b5c9b09cdc34eaac4",
       "rows": 1038,
       "registered": "2026-12-10",
       "taxonomy": {
