@@ -470,6 +470,8 @@ pub(crate) fn duckdb_to_arrow_type(
         }
         "DATE" => json!({"name": "date", "unit": "DAY"}),
         "TIMESTAMP" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": null}),
+        "TIMESTAMPTZ" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": "UTC"}),
+        "TIMESTAMP_NS" => json!({"name": "timestamp", "unit": "NANOSECOND", "timezone": null}),
         "TIME" => json!({"name": "time", "unit": "MICROSECOND", "bitWidth": 64}),
         "BOOLEAN" => json!({"name": "bool"}),
         "JSON" => json!({"name": "utf8"}),

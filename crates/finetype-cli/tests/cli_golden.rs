@@ -377,7 +377,7 @@ fn golden_profile_datetime_formats() {
     // Verify broad_types for key columns
     assert_column_broad_type(&cols, "iso_date", "DATE");
     assert_column_broad_type(&cols, "iso_timestamp", "TIMESTAMP");
-    assert_column_broad_type(&cols, "unix_epoch", "TIMESTAMP");
+    assert_column_broad_type(&cols, "unix_epoch", "TIMESTAMPTZ");
     assert_column_broad_type(&cols, "time_24h", "TIME");
     assert_column_broad_type(&cols, "duration_iso", "INTERVAL");
     assert_column_broad_type(&cols, "year", "SMALLINT");
