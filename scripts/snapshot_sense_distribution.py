@@ -80,6 +80,11 @@ def main() -> int:
                          "snapshots meant to isolate a model change must share one "
                          "fixed list. When omitted, a fresh sample is drawn AND written "
                          "to <out-dir>/sense_dist_<label>.files.txt for reuse.")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="snapshot a fixed list even when more than a tenth of its "
+                         "files are not on disk. Without this the run stops, because "
+                         "a band calibrated on the whole list does not hold on a "
+                         "fraction of it.")
     ap.add_argument("--out-dir", type=Path,
                     default=REPO / "output/v24-numeric-precision")
     args = ap.parse_args()
@@ -119,6 +124,13 @@ def main() -> int:
                 convert_err += 1
                 continue
             idx_paths.append(os.path.realpath(f))
+
+        if args.file_list and convert_err * 10 > len(files) and not args.allow_missing:
+            print(f"error: {convert_err} of {len(files)} files in {args.file_list} "
+                  "are not on disk. A drift band calibrated on the whole list does "
+                  "not hold on what is left. Restore the files, use a list whose "
+                  "files exist, or pass --allow-missing.", file=sys.stderr)
+            return 4
 
         listfile = Path(work) / "list.txt"
         listfile.write_text("\n".join(idx_paths) + "\n")
