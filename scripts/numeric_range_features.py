@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Numeric-range column features (spec 2026-06-21-numeric-range-and-robust-gating, ac-01).
 
-The format view the two-view overnight was missing: a STATIC, distribution-aware summary
+The format view the two-view research run was missing: a STATIC, distribution-aware summary
 of a column's values that separates numeric types differing only in MAGNITUDE/RANGE —
 latitude (decimals in [-90,90]) vs longitude ([-180,180]) vs year (integers ~1900-2100)
 vs postcode (fixed-width digit strings, often leading-zero) vs an arbitrary decimal_number.

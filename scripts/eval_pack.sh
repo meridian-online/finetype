@@ -15,7 +15,7 @@
 #     actionability_results.csv   — Actionability scores
 #     ground_truth.csv            — Ground truth for comparison
 #     report.md                   — Unified eval dashboard
-#   overnight-*.log               — Training log (if found in results/)
+#   research-*.log (or older overnight-*.log) — Training log (if found in results/)
 #
 # Usage:
 #   ./scripts/eval_pack.sh models/sherlock-v6-gelu
@@ -87,7 +87,7 @@ else
 fi
 
 # Training log (match by model name patterns)
-for log in results/overnight-*"${MODEL_NAME}"*.log results/overnight-*.log; do
+for log in results/research-*"${MODEL_NAME}"*.log results/overnight-*"${MODEL_NAME}"*.log results/research-*.log results/overnight-*.log; do
     if [[ -f "$log" ]]; then
         FILES+=("$log")
         break  # Take the first matching log

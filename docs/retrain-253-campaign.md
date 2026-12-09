@@ -38,7 +38,7 @@ The readings above come from a substitute list: 1,000 files drawn at seed 42 fro
 ## Recipe
 
 ```sh
-OVERRIDE_SEEDS=42 ./scripts/overnight_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
+OVERRIDE_SEEDS=42 ./scripts/research_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
 ./scripts/proxy_pretrain.sh --name m2v8m253-proxy \
   --ftmb output/multibranch-training/m2v8m253-253.ftmb \
   --baseline <shipped model's snapshot on the same file list> \
@@ -50,7 +50,7 @@ python3 scripts/drift_report.py <shipped snapshot> <candidate snapshot> --json <
 
 Changes that landed with the campaign:
 
-- `models/m2v8m-253-config.json`, and `overnight_potion.sh` names its training file for the config's label count (`overnight_attractor.sh` follows the same name).
+- `models/m2v8m-253-config.json`, and `research_potion.sh` names its training file for the config's label count (`research_attractor.sh` follows the same name).
 - The `numeric_code` generator no longer emits NAICS codes, which would have been training targets for two labels.
 - Seeded weight initialisation works on a Metal device. A seeded training run on Metal stopped at start-up before this.
 

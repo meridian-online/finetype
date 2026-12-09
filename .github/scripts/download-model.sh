@@ -104,7 +104,7 @@ find "models/${MODEL_DIR}" -type f | sort
 
 # ── Sibling-context model (optional, TRAINING ONLY) ───────────────────────
 # The multi-branch trainer loads this as a frozen enrichment layer, and
-# scripts/overnight_m2v_244.sh requires it. Inference does NOT use it: no
+# scripts/research_m2v_244.sh requires it. Inference does NOT use it: no
 # released binary ever embedded it, so the CLI stopped loading it rather than
 # keep every repo-root measurement ahead of what a user's binary can do.
 echo ""

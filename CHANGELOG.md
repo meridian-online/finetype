@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **A training run is a research run.** The training scripts are renamed from `scripts/overnight_*.sh` to `scripts/research_*.sh` (`research_potion.sh` is the default model's recipe, with `research_m2v_244.sh` and `research_attractor.sh` beside it), and their logs follow (`output/embed-frontier/research_<tag>.log`, `results/research-m2v-244.log`). A run finishes in working hours now, so the instructions, the train skill and the script comments no longer speak of running overnight. The 26 older `overnight_*.sh` scripts, which built models that are no longer the default, are removed; git keeps them. `scripts/eval_pack.sh` still picks up an older `overnight-*.log`.
+
 ### Added
 
 - **`finetype taxonomy` names each type's documentation page and its markdown copy.** `-o json` (short and `--full`) gives every type `schema_id` (the `$id` of its JSON Schema), `docs_url` and `docs_markdown_url`; `-o json-schema` adds `x-finetype-docs` and `x-finetype-docs-markdown` beside `$id`; the plain listing prints the page under each type. Both URLs come from the key with each dot made a slash: `finance.securities.figi` is documented at `https://meridian.online/docs/finetype/types/finance/securities/figi`, with the markdown at the same address plus `.md`. `finetype_core::json_schema` exports the builders (`type_schema_id`, `type_docs_url`, `type_docs_markdown_url`). The CSV output is unchanged.
