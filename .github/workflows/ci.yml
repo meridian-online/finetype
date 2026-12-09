@@ -1035,13 +1035,8 @@ jobs:
         # rejects, and validate keeping a one-column table's NULL or blank
         # rows, in line with the table it materialises. The goldens ran here
         # two at a time before, and the rest drifted unseen.
-        #
-        # Skipped: the nineteenth-century YYYYMMDD golden. Those dates have
-        # profiled as integers since the day-first compact date took its
-        # range rule; the test still states the intended record and runs
-        # again here once that is fixed.
         run: |
-          cargo test -p finetype-cli --test cli_golden -- --ignored --skip golden_profile_compact_ymd_accepts_nineteenth_century_dates
+          cargo test -p finetype-cli --test cli_golden -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_json_reports_noted_values_apart_from_rejects -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_one_column_ -- --ignored
       - name: A single quote in a CSV header or path

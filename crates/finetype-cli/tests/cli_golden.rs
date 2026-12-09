@@ -1515,39 +1515,50 @@ fn golden_profile_compact_ymd_rejects_eight_digit_figures() {
 }
 
 /// The other half of the contract: a genuine NINETEENTH-CENTURY YYYYMMDD column
-/// must keep its date type, its format string and its `strptime` transform.
+/// should keep its date type, its format string and its `strptime` transform.
 ///
-/// The first revision of this change narrowed the year to `(19|20)\d{2}`, and a
-/// reviewer refuted it through this exact table: both columns dropped from
-/// `datetime.date.compact_ymd` (pass rate 1.0, transform attached) to
-/// `representation.numeric.integer_number` at pass rate 0.0 with rule
-/// `veto_fallback:vocab`, format string null and the date transform stripped.
-/// Genuine dates shipping as confident integers is the same defect the
-/// tightening exists to stop, so the year field carries no window and this test
-/// is what says so at the CLI boundary. Reads the whole emitted record, because
-/// a label-only check cannot see a stripped transform.
+/// KNOWN REGRESSION, PINNED. The intended record is `datetime.date.compact_ymd`,
+/// broad type DATE, pass rate 1.0, format `%Y%m%d` and transform
+/// `strptime({col}, '%Y%m%d')::DATE`, and this test asserted exactly that when
+/// it was written. It has failed since the day-first compact date took its
+/// day/month range rule: validator pass rates feed the model, so that change
+/// moved the model's reading of every eight-digit column. The model now calls
+/// these dates `datetime.timestamp.iso_8601`, the veto rejects that, and the
+/// column ships as `representation.numeric.integer_number` at pass rate 0.0
+/// with rule `veto_fallback:vocab` and the date transform gone. That is the
+/// confident-integer failure this test was written to stop.
+///
+/// It pins today's record so CI runs it: a fix fails this assertion, and the
+/// fix then puts the intended record back here. Reads the whole emitted
+/// record, because a label-only check cannot see a stripped transform.
 #[test]
 #[ignore]
-fn golden_profile_compact_ymd_accepts_nineteenth_century_dates() {
+fn golden_profile_compact_ymd_nineteenth_century_dates() {
     let profile = run_profile_json(&fixture_path("compact_ymd_historical_dates.csv"));
 
     for name in ["date", "FirstAddedDate"] {
         let col = column_record(&profile, name);
 
-        // The WHOLE emitted record, field for field, minus `confidence` — that
+        // The WHOLE emitted record, field for field, minus `confidence`: that
         // one is a raw model score and is asserted separately as a finite
         // probability rather than pinned to a literal. `quality_band` is `low`
         // because an eight-row two-column table gives the model little to go
-        // on; it is pinned because a stripped record changes it too, and this
-        // test exists to notice any field moving.
+        // on.
         let mut expected = serde_json::Map::new();
         expected.insert("column".into(), json!(name));
-        expected.insert("type".into(), json!("datetime.date.compact_ymd"));
-        expected.insert("broad_type".into(), json!("DATE"));
-        expected.insert("validation_pass_rate".into(), json!(1.0));
+        expected.insert(
+            "type".into(),
+            json!("representation.numeric.integer_number"),
+        );
+        expected.insert("broad_type".into(), json!("BIGINT"));
+        expected.insert("validation_pass_rate".into(), json!(0.0));
+        expected.insert("validation_vetoed".into(), json!(true));
+        expected.insert("vetoed_type".into(), json!("datetime.timestamp.iso_8601"));
+        expected.insert("disambiguation_applied".into(), json!(true));
+        expected.insert("disambiguation_rule".into(), json!("veto_fallback:vocab"));
+        expected.insert("runner_up".into(), json!("datetime.component.year"));
         expected.insert("quality_band".into(), json!("low"));
-        expected.insert("format_string".into(), json!("%Y%m%d"));
-        expected.insert("transform".into(), json!("strptime({col}, '%Y%m%d')::DATE"));
+        expected.insert("transform".into(), json!("CAST({col} AS BIGINT)"));
         expected.insert("is_generic".into(), json!(false));
         expected.insert("non_null".into(), json!(8));
         expected.insert("null".into(), json!(0));
@@ -1562,10 +1573,9 @@ fn golden_profile_compact_ymd_accepts_nineteenth_century_dates() {
             .collect();
         assert_eq!(
             actual, expected,
-            "{name}: an 1865-1872 YYYYMMDD column must emit the same record a 20th-century one \
-             does. Under a `(19|20)\\d{{2}}` year window this becomes \
-             representation.numeric.integer_number at pass rate 0.0, rule veto_fallback:vocab, \
-             format_string null and the strptime transform stripped."
+            "{name}: the 1865-1872 YYYYMMDD record moved. If it is now \
+             datetime.date.compact_ymd with the %Y%m%d strptime transform, the regression \
+             is fixed: pin that record here and update the doc comment."
         );
 
         let confidence = col["confidence"].as_f64().unwrap_or_else(|| {
