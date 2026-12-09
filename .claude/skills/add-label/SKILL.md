@@ -68,6 +68,14 @@ cargo test -p finetype-core --test precise_audit
 regenerates the tracked fixture `tests/fixtures/precise_audit.tsv` (workspace root, NOT under the crate).
 **Commit its diff.** Skip the bound bump and `cargo test` fails "expected N ± 1 taxonomy rows".
 
+The CLI goldens pin the same total and the per-domain counts: bump `golden_taxonomy_structure` and
+`golden_taxonomy_domains` in `crates/finetype-cli/tests/cli_golden.rs`. They are `#[ignore]`d, so
+`cargo test` passes without the bump and CI's golden step fails instead:
+
+```
+cargo test -p finetype-cli --test cli_golden golden_taxonomy_ -- --ignored
+```
+
 ## Verify all four
 
 ```
@@ -94,7 +102,8 @@ Gate the recovery guard, don't gate the mint — the mint is just the contract.
 ## Gotchas (each has bitten)
 
 - **Missing generator** → `check` FAILS. Move 2 is mandatory, not optional.
-- **Stale count bound** → `cargo test` FAILS. Bump `precise_audit.rs` + regen the fixture.
+- **Stale count bound** → `cargo test` FAILS. Bump `precise_audit.rs` + regen the fixture. CI's
+  golden step fails on the `cli_golden` taxonomy counts too.
 - **Fixture location** — `tests/fixtures/precise_audit.tsv` is at the **workspace root**, and IS tracked.
 - **New leaf not in `labels/veto_safe.txt`** → its validation veto is ADVISORY-only until
   `scripts/false_veto_sweep.py` measures it. Usually fine; don't hand-add it.

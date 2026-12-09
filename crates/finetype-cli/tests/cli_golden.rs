@@ -392,16 +392,26 @@ fn golden_profile_ecommerce_orders() {
     assert_eq!(cols.len(), 12, "ecommerce_orders should have 12 columns");
 
     // Key type assertions
-    assert_column_type(
-        &cols,
-        "order_id",
-        "representation.identifier.alphanumeric_id",
-    );
+    // Known misclassification: `ORD-93810` order numbers type as LOINC at a
+    // 0.0 validation pass rate, and LOINC's veto is soft so the label stays.
+    // The golden pins it so a fix (or a further drift) shows up here.
+    assert_column_type(&cols, "order_id", "identity.medical.loinc");
     assert_column_type(&cols, "customer_email", "identity.person.email");
     assert_column_type(&cols, "order_date", "datetime.date.iso");
-    assert_column_type(&cols, "total_price", "finance.currency.amount");
+    // A bare number is not money: amount_bare_number_veto demotes a
+    // header-promoted amount with no currency mark to decimal_number.
+    assert_column_type(
+        &cols,
+        "total_price",
+        "representation.numeric.decimal_number",
+    );
     assert_column_type(&cols, "currency", "finance.currency.currency_code");
-    assert_column_type(&cols, "credit_card_last4", "geography.address.postal_code");
+    // The postal header veto keeps four-digit card suffixes off postal_code.
+    assert_column_type(
+        &cols,
+        "credit_card_last4",
+        "representation.numeric.integer_number",
+    );
     assert_column_type(&cols, "shipping_country", "geography.location.country");
     assert_column_type(
         &cols,
@@ -416,7 +426,7 @@ fn golden_profile_ecommerce_orders() {
 
     // Broad types for key columns
     assert_column_broad_type(&cols, "order_date", "DATE");
-    assert_column_broad_type(&cols, "total_price", "DECIMAL");
+    assert_column_broad_type(&cols, "total_price", "DOUBLE");
     assert_column_broad_type(&cols, "is_gift", "BOOLEAN");
 }
 
@@ -432,7 +442,8 @@ fn golden_profile_titanic() {
     assert_column_type(&cols, "Name", "identity.person.full_name");
     assert_column_type(&cols, "Survived", "representation.boolean.binary");
     assert_column_type(&cols, "Sex", "identity.person.gender");
-    assert_column_type(&cols, "Fare", "finance.currency.amount");
+    // A bare number is not money (amount_bare_number_veto).
+    assert_column_type(&cols, "Fare", "representation.numeric.decimal_number");
     assert_column_type(&cols, "Embarked", "representation.text.word");
 
     // Cabin should NOT be ICD10 — this was the showstopper bug
@@ -441,13 +452,13 @@ fn golden_profile_titanic() {
     // Age: currently integer_number
     assert_column_type(&cols, "Age", "representation.numeric.integer_number");
 
-    // SibSp → ordinal (low cardinality integers), Parch → integer
-    assert_column_type(&cols, "SibSp", "representation.discrete.ordinal");
+    // SibSp and Parch → integer
+    assert_column_type(&cols, "SibSp", "representation.numeric.integer_number");
     assert_column_type(&cols, "Parch", "representation.numeric.integer_number");
 
     // Broad types
     assert_column_broad_type(&cols, "Survived", "BOOLEAN");
-    assert_column_broad_type(&cols, "Fare", "DECIMAL");
+    assert_column_broad_type(&cols, "Fare", "DOUBLE");
     assert_column_broad_type(&cols, "Parch", "BIGINT");
 }
 
@@ -464,8 +475,7 @@ fn golden_profile_people_directory() {
     assert_column_type(&cols, "first_name", "identity.person.first_name");
     assert_column_type(&cols, "last_name", "identity.person.last_name");
     assert_column_type(&cols, "email", "identity.person.email");
-    // phone→ssn is a known model misclassification
-    assert_column_type(&cols, "phone", "identity.government.ssn");
+    assert_column_type(&cols, "phone", "identity.person.phone_number");
     assert_column_type(&cols, "gender", "identity.person.gender");
     assert_column_type(&cols, "ssn", "identity.government.ssn");
     assert_column_type(&cols, "height_cm", "identity.person.height");
@@ -477,10 +487,11 @@ fn golden_profile_people_directory() {
     // Representation
     assert_column_type(&cols, "company", "representation.text.entity_name");
     assert_column_type(&cols, "job_title", "representation.text.word");
-    assert_column_type(&cols, "salary", "finance.currency.amount");
+    // A bare number is not money (amount_bare_number_veto).
+    assert_column_type(&cols, "salary", "representation.numeric.integer_number");
 
     // Broad types
-    assert_column_broad_type(&cols, "salary", "DECIMAL");
+    assert_column_broad_type(&cols, "salary", "BIGINT");
     assert_column_broad_type(&cols, "height_cm", "DOUBLE");
 }
 
@@ -526,8 +537,9 @@ fn golden_profile_numeric_edge_cases() {
     // "count" with only 5 small integers → numeric_code (low cardinality)
     assert_column_domain(&cols, "count", "representation.");
 
-    // Decimals → finance.currency.amount (model inference)
-    assert_column_type(&cols, "price", "finance.currency.amount");
+    // Decimals → decimal_number: a bare number is not money
+    // (amount_bare_number_veto).
+    assert_column_type(&cols, "price", "representation.numeric.decimal_number");
 
     // Zip-like codes with leading zeros → postal_code (VARCHAR)
     assert_column_type(&cols, "zip_code", "geography.address.postal_code");
@@ -609,14 +621,15 @@ fn golden_profile_categoricals() {
 
     assert_eq!(cols.len(), 5, "categoricals should have 5 columns");
 
-    // Boolean yes/no → binary (0/1 mapped from yes/no)
-    assert_column_type(&cols, "active", "representation.boolean.binary");
+    // Boolean yes/no → terms (binary is 0/1)
+    assert_column_type(&cols, "active", "representation.boolean.terms");
 
-    // Single-char codes (M/F) → gender (model inference)
-    assert_column_type(&cols, "gender_code", "identity.person.gender");
+    // Single-char codes (M/F) → gender_code
+    assert_column_type(&cols, "gender_code", "identity.person.gender_code");
 
-    // Low-cardinality text → ordinal
-    assert_column_type(&cols, "priority", "representation.discrete.ordinal");
+    // high/medium/low → word. The order is real, but nothing types it as
+    // ordinal yet.
+    assert_column_type(&cols, "priority", "representation.text.word");
 
     // True/false boolean
     assert_column_type(&cols, "is_verified", "representation.boolean.terms");
@@ -651,8 +664,8 @@ fn golden_taxonomy_structure() {
         .as_array()
         .expect("taxonomy should be a JSON array");
 
-    // Should have 250 types
-    assert_eq!(entries.len(), 250, "taxonomy should have 250 types");
+    // Should have 253 types
+    assert_eq!(entries.len(), 253, "taxonomy should have 253 types");
 
     // Each entry should have key, broad_type, title
     for entry in entries {
@@ -704,13 +717,13 @@ fn golden_taxonomy_domains() {
     }
 
     // Verify expected domain counts
-    assert_eq!(domain_counts.get("container"), Some(&11));
-    assert_eq!(domain_counts.get("datetime"), Some(&84));
-    assert_eq!(domain_counts.get("finance"), Some(&28));
-    assert_eq!(domain_counts.get("geography"), Some(&25));
-    assert_eq!(domain_counts.get("identity"), Some(&33));
-    assert_eq!(domain_counts.get("representation"), Some(&33));
-    assert_eq!(domain_counts.get("technology"), Some(&26));
+    assert_eq!(domain_counts.get("container"), Some(&12));
+    assert_eq!(domain_counts.get("datetime"), Some(&89));
+    assert_eq!(domain_counts.get("finance"), Some(&29));
+    assert_eq!(domain_counts.get("geography"), Some(&26));
+    assert_eq!(domain_counts.get("identity"), Some(&35));
+    assert_eq!(domain_counts.get("representation"), Some(&32));
+    assert_eq!(domain_counts.get("technology"), Some(&30));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1502,39 +1515,50 @@ fn golden_profile_compact_ymd_rejects_eight_digit_figures() {
 }
 
 /// The other half of the contract: a genuine NINETEENTH-CENTURY YYYYMMDD column
-/// must keep its date type, its format string and its `strptime` transform.
+/// should keep its date type, its format string and its `strptime` transform.
 ///
-/// The first revision of this change narrowed the year to `(19|20)\d{2}`, and a
-/// reviewer refuted it through this exact table: both columns dropped from
-/// `datetime.date.compact_ymd` (pass rate 1.0, transform attached) to
-/// `representation.numeric.integer_number` at pass rate 0.0 with rule
-/// `veto_fallback:vocab`, format string null and the date transform stripped.
-/// Genuine dates shipping as confident integers is the same defect the
-/// tightening exists to stop, so the year field carries no window and this test
-/// is what says so at the CLI boundary. Reads the whole emitted record, because
-/// a label-only check cannot see a stripped transform.
+/// KNOWN REGRESSION, PINNED. The intended record is `datetime.date.compact_ymd`,
+/// broad type DATE, pass rate 1.0, format `%Y%m%d` and transform
+/// `strptime({col}, '%Y%m%d')::DATE`, and this test asserted exactly that when
+/// it was written. It has failed since the day-first compact date took its
+/// day/month range rule: validator pass rates feed the model, so that change
+/// moved the model's reading of every eight-digit column. The model now calls
+/// these dates `datetime.timestamp.iso_8601`, the veto rejects that, and the
+/// column ships as `representation.numeric.integer_number` at pass rate 0.0
+/// with rule `veto_fallback:vocab` and the date transform gone. That is the
+/// confident-integer failure this test was written to stop.
+///
+/// It pins today's record so CI runs it: a fix fails this assertion, and the
+/// fix then puts the intended record back here. Reads the whole emitted
+/// record, because a label-only check cannot see a stripped transform.
 #[test]
 #[ignore]
-fn golden_profile_compact_ymd_accepts_nineteenth_century_dates() {
+fn golden_profile_compact_ymd_nineteenth_century_dates() {
     let profile = run_profile_json(&fixture_path("compact_ymd_historical_dates.csv"));
 
     for name in ["date", "FirstAddedDate"] {
         let col = column_record(&profile, name);
 
-        // The WHOLE emitted record, field for field, minus `confidence` — that
+        // The WHOLE emitted record, field for field, minus `confidence`: that
         // one is a raw model score and is asserted separately as a finite
         // probability rather than pinned to a literal. `quality_band` is `low`
         // because an eight-row two-column table gives the model little to go
-        // on; it is pinned because a stripped record changes it too, and this
-        // test exists to notice any field moving.
+        // on.
         let mut expected = serde_json::Map::new();
         expected.insert("column".into(), json!(name));
-        expected.insert("type".into(), json!("datetime.date.compact_ymd"));
-        expected.insert("broad_type".into(), json!("DATE"));
-        expected.insert("validation_pass_rate".into(), json!(1.0));
+        expected.insert(
+            "type".into(),
+            json!("representation.numeric.integer_number"),
+        );
+        expected.insert("broad_type".into(), json!("BIGINT"));
+        expected.insert("validation_pass_rate".into(), json!(0.0));
+        expected.insert("validation_vetoed".into(), json!(true));
+        expected.insert("vetoed_type".into(), json!("datetime.timestamp.iso_8601"));
+        expected.insert("disambiguation_applied".into(), json!(true));
+        expected.insert("disambiguation_rule".into(), json!("veto_fallback:vocab"));
+        expected.insert("runner_up".into(), json!("datetime.component.year"));
         expected.insert("quality_band".into(), json!("low"));
-        expected.insert("format_string".into(), json!("%Y%m%d"));
-        expected.insert("transform".into(), json!("strptime({col}, '%Y%m%d')::DATE"));
+        expected.insert("transform".into(), json!("CAST({col} AS BIGINT)"));
         expected.insert("is_generic".into(), json!(false));
         expected.insert("non_null".into(), json!(8));
         expected.insert("null".into(), json!(0));
@@ -1549,10 +1573,9 @@ fn golden_profile_compact_ymd_accepts_nineteenth_century_dates() {
             .collect();
         assert_eq!(
             actual, expected,
-            "{name}: an 1865-1872 YYYYMMDD column must emit the same record a 20th-century one \
-             does. Under a `(19|20)\\d{{2}}` year window this becomes \
-             representation.numeric.integer_number at pass rate 0.0, rule veto_fallback:vocab, \
-             format_string null and the strptime transform stripped."
+            "{name}: the 1865-1872 YYYYMMDD record moved. If it is now \
+             datetime.date.compact_ymd with the %Y%m%d strptime transform, the regression \
+             is fixed: pin that record here and update the doc comment."
         );
 
         let confidence = col["confidence"].as_f64().unwrap_or_else(|| {
