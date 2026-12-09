@@ -933,6 +933,8 @@ jobs:
           python-version: "3.13"
       - name: Cap, decontamination, eval-leakage filter and augmentation reach the build
         run: python3 scripts/test_prepare_corpus_wiring.py
+      - name: Cede filter drops targets, keeps sibling context and validates labels/ceded_leaves.txt
+        run: python3 scripts/test_cede_filter.py
 
   python-types:
     # Every accuracy number this repository quotes is produced or adjudicated by
