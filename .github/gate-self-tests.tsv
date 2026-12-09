@@ -113,3 +113,4 @@ release_tag_rehearsal	python3 scripts/check_release_tag.py --release-rehearsal	-
 
 label_stability	python3 scripts/check_label_stability.py --self-test	scripts/check_label_stability.py, tests/fixtures/label_stability/BASELINE.md, tests/fixtures/label_stability/gleif_corpus.csv, tests/fixtures/label_stability/naics_corpus.csv
 readme_version_table	scripts/check_readme_version_table.py --self-test	scripts/check_readme_version_table.py, README.md
+taxonomy_examples	python3 scripts/test_taxonomy_examples.py --self-test	scripts/test_taxonomy_examples.py, output/taxonomy-examples/baseline.json
