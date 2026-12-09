@@ -742,7 +742,7 @@ geography.transportation.hs_code:
   tier: [VARCHAR, transportation]
   validation:
     type: string
-    pattern: "^\\d{4}\\.?\\d{2}(\\.?\\d{2}){0,2}$"
+    pattern: "^(?:0[1-9]|[1-9]\\d)(?:\\d{2}(?:\\.?\\d{2}){0,3})?$"
   samples: ["8471.30"]
 geography.transportation.unlocode:
   title: UN/LOCODE
