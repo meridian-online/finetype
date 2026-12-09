@@ -15,8 +15,10 @@
 #   ./scripts/overnight_potion.sh --potion minishlab/potion-base-4M --two-view minishlab/potion-base-32M \
 #        --config models/m2v-tv-4m32m-244-config.json --tag m2v-tv-4m32m
 #   ./scripts/overnight_potion.sh --score-only        # reuse models, just rescore
-#   # the live taxonomy (253 labels), value encoder read from a local directory:
-#   ./scripts/overnight_potion.sh --potion models/m2v8m --config models/m2v8m-253-config.json --tag m2v8m253
+#   # the live taxonomy (253 labels):
+#   ./scripts/overnight_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
+#
+# The run is forced offline, so the potion must already be in the Hugging Face cache.
 #
 # The training file is output/multibranch-training/<tag>-<valid_dim>.ftmb, where
 # valid_dim is the config's label count.
