@@ -146,6 +146,8 @@ PYVE
 fi
 
 echo "[3/4] Snapshotting proxy Sense distribution on the fixed file list..."
+# A drift report from an earlier run under this name must not outlive a refused snapshot.
+rm -f "$DRIFT_JSON"
 FINETYPE_BIN="$BIN" FINETYPE_MODEL="$MODEL_DIR" \
     python3 scripts/snapshot_sense_distribution.py \
         --label "$NAME" --file-list "$FILE_LIST" --out-dir "$OUT_DIR" >/dev/null

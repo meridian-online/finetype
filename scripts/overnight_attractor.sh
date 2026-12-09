@@ -53,9 +53,14 @@ grep -E "records|label types|npi|upc|integer_number|plain_text|unix_seconds|deci
 
 echo "--- STEP B: destination-drift proxy precheck (BLOCKING; unix-only flag pre-adjudicated) ---"
 PROXY_NAME="${TAG}-proxy${PROXY_EPOCHS}"
-if scripts/proxy_pretrain.sh --name "$PROXY_NAME" --ftmb "$FTMB" --epochs "$PROXY_EPOCHS" \
-     --baseline "$BASE_SNAP" --config "$CONFIG"; then
+PROXY_RC=0
+scripts/proxy_pretrain.sh --name "$PROXY_NAME" --ftmb "$FTMB" --epochs "$PROXY_EPOCHS" \
+     --baseline "$BASE_SNAP" --config "$CONFIG" || PROXY_RC=$?
+if [[ "$PROXY_RC" -eq 0 ]]; then
   echo "PROXY GO"
+elif [[ "$PROXY_RC" -ne 1 ]]; then
+  # Only exit 1 is a drift verdict. Anything else produced no drift report.
+  echo "FAIL: proxy pre-check did not run to a verdict (exit $PROXY_RC)"; exit 1
 else
   # Pre-registered adjudication (derisk review 2026-07-06): datetime.epoch.unix_seconds
   # is the recipe's own targeted destination (verified ~92% Created-epoch corrections);
