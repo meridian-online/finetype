@@ -118,6 +118,8 @@ To run the **B07 consumer-graph audit** before a load-bearing edit, use the **co
 
 **Before judging a retrained model against the shipped one:** Read `docs/PAIRED_DISAGREEMENT_GATE.md`.
 
+**Before retraining the default model to a larger label count:** Read `docs/retrain-253-campaign.md` (the 253-label retrain stopped at the drift pre-check: `country` over-emission).
+
 **For shipped feature history and release notes:** See `CHANGELOG.md`.
 
 **Before publishing or changing a per-type confusion figure (types that look alike, such as epoch units):** Read `eval/confusion/README.md`.

@@ -34,6 +34,8 @@
 #
 # Exit: 0 = GO (no untargeted boundary tripped), 1 = NO-GO (drift detected),
 #       2 = usage/precondition error.
+#       4 = more than a tenth of the fixed file list is not on disk (the
+#           snapshot refuses it; no drift verdict is produced).
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -77,6 +79,9 @@ mkdir -p "$OUT_DIR"
 MODEL_DIR="models/sherlock-${NAME}-s${SEED}"
 PROXY_SNAP="$OUT_DIR/sense_dist_${NAME}.json"
 DRIFT_JSON="$OUT_DIR/proxy_drift_${NAME}.json"
+# A drift report from an earlier run under this name must not outlive a run
+# that fails before it writes its own.
+rm -f "$DRIFT_JSON"
 
 echo "================================================================"
 echo " Destination-drift proxy pre-check: $NAME"

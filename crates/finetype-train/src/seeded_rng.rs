@@ -155,8 +155,12 @@ fn seeded_init(
     });
     match values {
         None => Ok(None),
+        // Built on the CPU and moved: the draws are f64, and Metal holds no
+        // f64 tensor to convert from.
         Some(values) => Ok(Some(
-            Tensor::from_vec(values, shape, device)?.to_dtype(dtype)?,
+            Tensor::from_vec(values, shape, &Device::Cpu)?
+                .to_dtype(dtype)?
+                .to_device(device)?,
         )),
     }
 }
@@ -304,6 +308,28 @@ mod tests {
             a.iter().any(|v| *v != 0.0),
             "kaiming init produced an all-zero weight"
         );
+    }
+
+    /// Metal holds no f64 tensor, and the draws are f64: seeded weights must
+    /// still reach a Metal device, as f32 and with the CPU's values.
+    #[cfg(feature = "metal")]
+    #[test]
+    fn seeded_parameter_init_reaches_a_metal_device() {
+        let metal = Device::new_metal(0).expect("a Metal device under --features metal");
+        let weights = |device: &Device| -> Vec<f32> {
+            let _g = seed_thread(42);
+            let varmap = VarMap::new();
+            let vb = seeded_var_builder(&varmap, DType::F32, device);
+            let linear = candle_nn::linear(16, 8, vb.pp("l")).unwrap();
+            assert!(linear.weight().device().same_device(device));
+            linear
+                .weight()
+                .flatten_all()
+                .unwrap()
+                .to_vec1::<f32>()
+                .unwrap()
+        };
+        assert_eq!(weights(&metal), weights(&Device::Cpu));
     }
 
     /// The seeded backend registers its variables in the `VarMap` it was given,
