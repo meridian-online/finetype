@@ -12,15 +12,18 @@
 //!
 //! `scripts/check_registry_expressions.py` is the caller.
 //!
-//! SCOPE: `transform`, `decompose` and `samples`, and nothing else. They are
-//! emitted as parsed, with no judgement: the caller decides which shapes it can
-//! run and refuses the rest.
+//! SCOPE: `transform`, `decompose`, `samples` and the base `validation.pattern`,
+//! and nothing else. They are emitted as parsed, with no judgement: the caller
+//! decides which shapes it can run and refuses the rest. The pattern is here
+//! because the registry's pages match it against the samples in DuckDB, so it
+//! is a SQL surface too; `validation_by_locale` is not emitted.
 //!
 //! Protocol — arguments in, one JSON object per line out, one line per leaf in
 //! `Taxonomy::labels()` order:
 //!
 //! ```text
-//!     {"label":"…","transform":"…"|null,"decompose":{…}|"…"|null,"samples":[…]}
+//!     {"label":"…","transform":"…"|null,"decompose":{…}|"…"|null,"samples":[…],
+//!      "pattern":"…"|null}
 //! ```
 //!
 //! Every leaf gets a line, including a leaf with neither field, so a caller can
@@ -69,6 +72,7 @@ fn main() {
             "transform": definition.transform,
             "decompose": definition.decompose.as_ref().map(to_json),
             "samples": definition.samples.iter().map(to_json).collect::<Vec<_>>(),
+            "pattern": definition.validation.as_ref().and_then(|v| v.pattern.as_deref()),
         });
         out.push_str(&record.to_string());
         out.push('\n');

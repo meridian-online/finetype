@@ -39,7 +39,6 @@ pub const SAMPLES_CHECK_EXCEPTIONS: &[&str] = &[
     "datetime.date.dmy_space_full",
     "datetime.date.full_month_no_comma",
     "datetime.date.weekday_dmy_full",
-    "finance.crypto.bitcoin_address",
     "finance.currency.amount_apostrophe",
     "finance.currency.amount_code_prefix",
     "identity.person.weight",
@@ -1987,7 +1986,8 @@ representation.discrete.categorical:
 
     #[test]
     fn dgd_ac01_real_imprecise_user_agent() {
-        // From labels/definitions_technology.yaml (technology.internet.user_agent).
+        // technology.internet.user_agent's pattern as labels/ carried it before it
+        // gained its `[\s\S]*$` tail.
         let v = validation_with_pattern(
             r"^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)",
         );
@@ -1999,7 +1999,7 @@ representation.discrete.categorical:
 
     #[test]
     fn dgd_ac01_real_imprecise_wkt() {
-        // From labels/definitions_geography.yaml (geography.format.wkt).
+        // An earlier form of geography.format.wkt's pattern, open at its end.
         let v = validation_with_pattern(
             r"^(POINT|LINESTRING|POLYGON|MULTI(POINT|LINESTRING|POLYGON)|GEOMETRYCOLLECTION)\s*(Z|M|ZM)?\s*(\(|EMPTY)",
         );
