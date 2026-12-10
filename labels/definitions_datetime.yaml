@@ -3470,9 +3470,9 @@ datetime.date.dmy_dash_abbrev:
     A day-first date with a short month name and dashes, such as 15-Jan-2024.
     You'll meet it in Oracle, banking and financial exports.
 
-    Day-MonthAbbr-Year with dash separators. The Oracle NLS_DATE_FORMAT
-    default. Extremely common in banking and financial data exports.
-    Unambiguous due to named month.
+    Day-MonthAbbr-Year with dash separators, the four-digit-year form of
+    Oracle's DD-MON-YYYY format mask. Common in banking and financial data
+    exports. Unambiguous due to named month.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3497,10 +3497,17 @@ datetime.date.dmy_dash_abbrev:
     - "31-Dec-2023"
     - "01-Jun-2000"
   icon: calendar
-  references: null
+  references:
+    - title: "Setting Up a Globalization Support Environment (Oracle Database 21)"
+      link: "https://docs.oracle.com/en/database/oracle/oracle-database/21/nlspg/setting-up-globalization-support-environment.html"
   notes: >
-    New in format coverage expansion. Oracle NLS_DATE_FORMAT default (DD-MON-YYYY).
-    High prevalence in enterprise database exports.
+    New in format coverage expansion. Not Oracle's default date format:
+    Oracle derives NLS_DATE_FORMAT from NLS_TERRITORY, and its Globalization
+    Support Guide lists dd-mon-rr for both the UK and the US, with the
+    example 28-Feb-03, which is the two-digit-year sibling
+    datetime.date.dmy_dash_abbrev_short. This four-digit form appears where
+    an export sets DD-MON-YYYY explicitly. High prevalence in enterprise
+    database exports.
 
 datetime.date.dmy_dash_abbrev_short:
   title: DMY Date with Abbreviated Month (dash, 2-digit year)
@@ -3535,9 +3542,14 @@ datetime.date.dmy_dash_abbrev_short:
     - "31-Dec-99"
     - "01-Jun-00"
   icon: calendar
-  references: null
+  references:
+    - title: "Setting Up a Globalization Support Environment (Oracle Database 21)"
+      link: "https://docs.oracle.com/en/database/oracle/oracle-database/21/nlspg/setting-up-globalization-support-environment.html"
   notes: >
     New in format coverage expansion. Oracle classic DD-MON-RR format.
+    Oracle derives NLS_DATE_FORMAT from NLS_TERRITORY, and its Globalization
+    Support Guide lists dd-mon-rr as the date format for both the UK and the
+    US, with the example 28-Feb-03.
 
 datetime.date.mdy_short_slash:
   title: MDY Short Date (slash, 2-digit year)
