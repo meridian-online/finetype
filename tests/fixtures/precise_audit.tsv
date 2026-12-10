@@ -150,7 +150,7 @@ geography.location.country_code	true	^[A-Z]{2}$	true
 geography.location.country_code_alpha3	true	^[A-Z]{3}$	true
 geography.location.region	false		false
 geography.location.state_code	false	^[A-Z]{2,3}$	false
-geography.transportation.hs_code	false	^\d{4}\.?\d{2}(\.?\d{2}){0,2}$	true
+geography.transportation.hs_code	false	^(?:0[1-9]|[1-9]\d)(?:\d{2}(?:\.?\d{2}){0,3})?$	true
 geography.transportation.iata_code	false	^[A-Z]{3}$	false
 geography.transportation.icao_code	false	^[A-Z]{4}$	false
 geography.transportation.iso6346	false	^[A-Z]{3}[UJZ]\d{7}$	false

@@ -43,6 +43,13 @@
 //!      with `0`, so a comma decimal (`3,14`, `0,125`) or a misplaced comma
 //!      (`1,23.4`) still rejects.
 //!
+//!   6. `geography.transportation.hs_code`: admits 2-digit chapters (`01` to
+//!      `99`) and 4-digit headings (`0101` to `9999`) alongside 6-, 8- and
+//!      10-digit subheadings, tariff lines and statistical lines, excluding
+//!      chapter `00`. A discrimination detector keeps the 6- to 10-digit shape
+//!      for inference so bare 2-digit numbers and 4-digit years conform without
+//!      counting toward the label.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -3292,5 +3299,205 @@ fn widening_decimal_number_accepts_comma_grouping() {
             "1.234,56",   // comma-decimal with point grouping
             "1, 234.56",  // space inside the number
         ],
+    );
+}
+
+const HS_CODE_LABEL: &str = "geography.transportation.hs_code";
+
+/// Widening 6: `geography.transportation.hs_code` admits 2-digit chapters
+/// (`01` to `99`) and 4-digit headings (`0101` to `9999`) alongside 6-, 8- and
+/// 10-digit subheadings, tariff lines and statistical lines, dotted or bare.
+///
+/// ACCEPT-set: every HS hierarchy level as published by WCO HS, USITC HTS
+/// (`0101.21.00.10`) and Census Schedule B (`0101.21.0000`), dotted and
+/// digits-only, including national special-provision chapters 98 and 99 and
+/// export-only heading 8800.
+///
+/// REJECT-set: chapter `00` (never issued in HS), odd digit counts, codes
+/// exceeding 10 digits, dot after the 2-digit chapter (`01.01`, `12.34`),
+/// signed or plain decimals, trailing/double dots, and non-digit characters.
+#[test]
+fn pvc_widening_hs_code_accepts_chapters_and_headings() {
+    assert_pattern_boundary(
+        HS_CODE_LABEL,
+        // ACCEPT
+        &[
+            // 2-digit chapters (01 to 99)
+            "01",
+            "09",
+            "84",
+            "97",
+            "98",
+            "99",
+            // 4-digit headings
+            "0101",
+            "8471",
+            "8800",
+            "9922",
+            // 6-digit subheadings (dotted and bare)
+            "0101.21",
+            "8471.30",
+            "010121",
+            "847130",
+            "880000",
+            // 8-digit tariff lines (dotted and bare)
+            "0101.21.00",
+            "6110.20.20",
+            "01012100",
+            "99225212",
+            // 10-digit statistical / commodity lines (HTS dotted, Schedule B dotted, bare)
+            "0101.21.00.10",
+            "0901.11.00.10",
+            "0101.21.0000",
+            "0101210010",
+            "9803200000",
+        ],
+        // REJECT
+        &[
+            // Chapter 00 is never issued
+            "00",
+            "0000",
+            "0001.21",
+            "0003.46.48",
+            "000000",
+            // Odd digit counts and out-of-range lengths
+            "1",
+            "123",
+            "12345",
+            "1234567",
+            "123456789",
+            "010121001012",
+            "0101.21.00.10.20",
+            // Dot after 2-digit chapter collides with decimals
+            "01.01",
+            "12.34",
+            "01.01.21",
+            // Plain / signed decimals and malformed punctuation
+            "3.14",
+            "0.887",
+            "-8471.30",
+            "+8471.30",
+            "8471.3",
+            "8471.30.1",
+            "8471.",
+            "0101..21",
+            ".010121",
+            // Non-digits
+            "HS01",
+            "8471.30A",
+            "0101 21 00",
+        ],
+    );
+}
+
+/// The `hs_code` discrimination detector holds to the 6- to 10-digit shape:
+/// 2-digit chapters and 4-digit headings conform to the published rule, but do
+/// not count toward choosing `hs_code` in inference or disarming the veto.
+#[test]
+fn hs_code_detector_holds_to_six_to_ten_digit_shape() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(HS_CODE_LABEL, &tax).expect("hs_code rule");
+    let detector = detector_for(HS_CODE_LABEL);
+    assert!(detector.is_some(), "hs_code must register a detector");
+
+    for counted in [
+        "0101.21",
+        "8471.30",
+        "847130",
+        "6110.20.20",
+        "01012100",
+        "0901.11.00.10",
+        "0101.21.0000",
+        "0101210010",
+    ] {
+        assert!(rule.is_valid(counted), "{counted:?} conforms");
+        assert!(
+            passes_detector_or_rule(detector, &rule, counted),
+            "{counted:?} counts for discrimination"
+        );
+    }
+
+    for conforming_only in ["01", "84", "99", "0101", "2024", "8471", "9922"] {
+        assert!(
+            rule.is_valid(conforming_only),
+            "{conforming_only:?} conforms"
+        );
+        assert!(
+            !passes_detector_or_rule(detector, &rule, conforming_only),
+            "{conforming_only:?} must NOT count for discrimination"
+        );
+    }
+
+    for rejected in [
+        "00",
+        "0000",
+        "0001.21",
+        "01.01",
+        "12.34",
+        "3.14",
+        "12345",
+        "8471.3",
+        "0101..21",
+        "0101.21.00.10.20",
+    ] {
+        assert!(!rule.is_valid(rejected), "{rejected:?} rejected by rule");
+        assert!(
+            !passes_detector_or_rule(detector, &rule, rejected),
+            "{rejected:?} rejected by detector"
+        );
+    }
+}
+
+/// A mixed-level HS code column (chapters, headings, subheadings, tariff and
+/// statistical/commodity lines, dotted or bare) satisfies the canonical pattern
+/// directly, so `fit_pattern_to_observed` publishes it `AsIs` with no widening.
+#[test]
+fn mixed_level_hs_code_column_fits_canonical_pattern_as_is() {
+    use finetype_core::constraint_fit::{fit_pattern_to_observed, PatternFit};
+    let tax = load_taxonomy();
+    let pattern = tax
+        .get(HS_CODE_LABEL)
+        .and_then(|d| d.validation.as_ref())
+        .and_then(|v| v.pattern.as_deref())
+        .expect("hs_code canonical pattern");
+
+    let hts_bare: Vec<String> = [
+        "01",
+        "0101",
+        "010121",
+        "01012100",
+        "0101210010",
+        "99",
+        "9922",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(
+        fit_pattern_to_observed(pattern, &hts_bare),
+        PatternFit::AsIs(pattern.to_string()),
+        "bare HTS codes across all 5 levels should fit AsIs without widening"
+    );
+
+    let hts_and_sched_b_display: Vec<String> = [
+        "01",
+        "0101",
+        "0101.21",
+        "0101.21.00",
+        "0101.21.00.10",
+        "0101.21.0000",
+        "98",
+        "9803",
+        "9803.20.0000",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(
+        fit_pattern_to_observed(pattern, &hts_and_sched_b_display),
+        PatternFit::AsIs(pattern.to_string()),
+        "dotted HTS and Schedule B codes across all levels should fit AsIs without widening"
     );
 }
