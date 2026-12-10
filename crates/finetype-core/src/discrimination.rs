@@ -1265,44 +1265,6 @@ mod tests {
     }
 
     #[test]
-    fn hs_code_detector_requires_subheading_or_deeper() {
-        let tax = taxonomy(true);
-        let detect = detector_for("geography.transportation.hs_code").expect("hs_code detector");
-        let rule = resolve_label_validator("geography.transportation.hs_code", &tax).expect("rule");
-        for ok in [
-            "0101.21",
-            "8471.30",
-            "847130",
-            "6110.20.20",
-            "01012100",
-            "0901.11.00.10",
-            "0101.21.0000",
-            "0101210010",
-        ] {
-            assert!(detect(ok) && rule.is_valid(ok), "{ok}");
-        }
-        // Chapters and headings conform to the published rule, but are not counted.
-        for conforming_only in ["01", "84", "99", "0101", "2024", "8471"] {
-            assert!(rule.is_valid(conforming_only), "{conforming_only}");
-            assert!(!detect(conforming_only), "{conforming_only}");
-        }
-        // Invalid shapes (chapter 00, odd lengths, decimals, too many groups) fail both.
-        for bad in [
-            "00",
-            "0000",
-            "0001.21",
-            "01.01",
-            "12.34",
-            "12345",
-            "8471.3",
-            "0101..21",
-            "0101.21.00.10.20",
-        ] {
-            assert!(!detect(bad) && !rule.is_valid(bad), "{bad}");
-        }
-    }
-
-    #[test]
     fn no_detector_means_published_rule() {
         let label = "representation.identifier.uuid";
         assert!(detector_for(label).is_none());

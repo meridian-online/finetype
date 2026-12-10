@@ -3432,10 +3432,14 @@ fn hs_code_detector_holds_to_six_to_ten_digit_shape() {
 
     for rejected in [
         "00",
+        "0000",
         "0001.21",
+        "01.01",
         "12.34",
         "3.14",
         "12345",
+        "8471.3",
+        "0101..21",
         "0101.21.00.10.20",
     ] {
         assert!(!rule.is_valid(rejected), "{rejected:?} rejected by rule");
