@@ -921,7 +921,7 @@ identity.commerce.ean:
     pattern: "^[0-9]{8}$|^[0-9]{13}$"
   checksum: gs1
   tier: [VARCHAR, code]
-  aliases: [upc]
+  aliases: [ean_13, ean_8]
   samples:
     - "5901234123457"
     - "96385074"
