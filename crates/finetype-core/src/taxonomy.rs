@@ -2060,12 +2060,11 @@ representation.discrete.categorical:
     #[cfg(feature = "embedded-taxonomy")]
     #[test]
     fn test_embedded_taxonomy_and_frictionless_for() {
-        // Embedded taxonomy loads all 253 definitions without a labels/ dir
-        // (249 + finance.securities.ticker, the SEC-membership-backed ticker type,
-        // + technology.filesystem.filename, + geography.location.country_code_alpha3,
-        // + identity.occupation.soc).
+        // Embedded taxonomy loads all 259 definitions without a labels/ dir
+        // (253 prior + 6 timestamp coverage leaves: mdy_12h_seconds, dmy_dash_24h,
+        // sql_utc, ymd_12h, ctime_offset, ctime_tz).
         let tax = Taxonomy::embedded().expect("embedded taxonomy parses");
-        assert_eq!(tax.len(), 253, "expected 253 embedded definitions");
+        assert_eq!(tax.len(), 259, "expected 259 embedded definitions");
 
         // The accessor returns the authoritative map for known labels…
         let email = super::frictionless_for("identity.person.email").unwrap();

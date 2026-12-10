@@ -89,12 +89,12 @@ fn dgd_ac01b_emit_precise_audit_tsv() {
     std::fs::write(&out_path, &contents)
         .unwrap_or_else(|e| panic!("write {}: {}", out_path.display(), e));
 
-    // Spec verification — 253 rows ± 1, non-zero on both sides (252 prior +
-    // identity.occupation.soc).
+    // Spec verification — 259 rows ± 1, non-zero on both sides (253 prior +
+    // 6 timestamp coverage leaves).
     let n = keys.len();
     assert!(
-        (252..=254).contains(&n),
-        "expected 253 ± 1 taxonomy rows, got {n}"
+        (258..=260).contains(&n),
+        "expected 259 ± 1 taxonomy rows, got {n}"
     );
     assert!(
         n_precise_true >= 1,

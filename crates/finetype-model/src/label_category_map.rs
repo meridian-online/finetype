@@ -79,6 +79,9 @@ const TEMPORAL_LABELS: &[&str] = &[
     "datetime.time.iso",
     "datetime.timestamp.clf",
     "datetime.timestamp.ctime",
+    "datetime.timestamp.ctime_offset",
+    "datetime.timestamp.ctime_tz",
+    "datetime.timestamp.dmy_dash_24h",
     "datetime.timestamp.dmy_hm",
     "datetime.timestamp.dot_dmy_24h",
     "datetime.timestamp.dot_ymd_24h",
@@ -96,6 +99,7 @@ const TEMPORAL_LABELS: &[&str] = &[
     "datetime.timestamp.iso_seconds",
     "datetime.timestamp.iso_space_zulu",
     "datetime.timestamp.mdy_12h",
+    "datetime.timestamp.mdy_12h_seconds",
     "datetime.timestamp.mdy_24h",
     "datetime.timestamp.pg_short_offset",
     "datetime.timestamp.rfc_2822",
@@ -107,7 +111,9 @@ const TEMPORAL_LABELS: &[&str] = &[
     "datetime.timestamp.sql_milliseconds",
     "datetime.timestamp.sql_minutes",
     "datetime.timestamp.sql_standard",
+    "datetime.timestamp.sql_utc",
     "datetime.timestamp.syslog_bsd",
+    "datetime.timestamp.ymd_12h",
 ];
 
 const NUMERIC_LABELS: &[&str] = &[
@@ -451,12 +457,12 @@ mod tests {
     #[test]
     fn test_total_is_244() {
         let map = LabelCategoryMap::new();
-        assert_eq!(map.len(), 247, "Map should contain exactly 247 types");
+        assert_eq!(map.len(), 253, "Map should contain exactly 253 types");
     }
 
     #[test]
     fn test_category_counts() {
-        assert_eq!(TEMPORAL_LABELS.len(), 89, "temporal should have 89 types");
+        assert_eq!(TEMPORAL_LABELS.len(), 95, "temporal should have 95 types");
         assert_eq!(NUMERIC_LABELS.len(), 23, "numeric should have 23 types");
         assert_eq!(
             GEOGRAPHIC_LABELS.len(),
@@ -552,8 +558,8 @@ mod tests {
         let temporal = map.eligible_labels(BroadCategory::Temporal);
         assert_eq!(
             temporal.len(),
-            89,
-            "temporal eligible should be 89 (no overlaps)"
+            95,
+            "temporal eligible should be 95 (no overlaps)"
         );
 
         let geographic = map.eligible_labels(BroadCategory::Geographic);

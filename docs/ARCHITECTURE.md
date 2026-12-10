@@ -132,7 +132,7 @@ finetype-train (depends on core + model — training pipelines)
 ```
 finetype/
 ├── crates/                         # Rust workspace members (see Crates above)
-├── labels/                         # Taxonomy definitions (253 types, 7 domains, YAML)
+├── labels/                         # Taxonomy definitions (259 types, 7 domains, YAML)
 ├── models/                         # Pre-trained models (Sense, CharCNN, Model2Vec, Entity)
 ├── eval/                           # Evaluation infrastructure (gold corpus, GitTables, SOTAB)
 ├── docs/                           # Architecture and development guides
@@ -141,7 +141,7 @@ finetype/
 
 ## Taxonomy Definitions
 
-Each of the 253 types is defined in YAML under `labels/`:
+Each of the 259 types is defined in YAML under `labels/`:
 
 ```yaml
 datetime.timestamp.iso_8601:
@@ -216,7 +216,7 @@ The fields are `number` (a d3-format specifier for the stored number), `time` (a
 - `money`, `currency`, `fraction` and `bytes` need `number`. `currency` needs `money` and is three uppercase letters. `fraction` needs a `%` or `p` type. `bytes` and `money` exclude each other, and `fraction` excludes both.
 - `fraction` also needs a transform that divides by 100 or 10,000, or appends `e-2` or `e-4` before a `DOUBLE` cast. The percentage cast uses the `e-2` form so `99.99%` is exactly `0.9999`.
 
-**Which definitions take a block.** A definition takes one when its cast yields a number or a temporal value, decided from `broad_type`. Numeric means `broad_type` is `SMALLINT`, `INTEGER`, `BIGINT`, `HUGEINT`, `DECIMAL`, `DOUBLE`, `FLOAT` or `REAL`. Temporal means `DATE`, `TIME`, `TIMESTAMP`, `TIMESTAMPTZ` or `TIMESTAMP_NS`. Today that is 27 number blocks and 80 time blocks. A DuckDB test runs every transform on its first sample and checks that the returned base type matches `broad_type` (with `datetime.timestamp.syslog_bsd` as the sole documented exception, staying `VARCHAR` because its transform guesses the year). `BOOLEAN`, `UUID`, `JSON`, `STRUCT`, `INTERVAL` and `VARCHAR` definitions take none, and a block on one is a check failure. The rule is strict in both directions, so a later `broad_type` change cannot leave a stale block behind. `datetime.component.year` is `SMALLINT` and takes `number: "d"`. `technology.identifier.snowflake_id` declares `TIMESTAMP` (its cast stores the ID's creation timestamp), so it takes `time: "%Y-%m-%d %H:%M:%S.%L"` through the normal temporal rule. `datetime.duration.iso_8601` casts to `INTERVAL`, which neither specifier language can print, so it has no block.
+**Which definitions take a block.** A definition takes one when its cast yields a number or a temporal value, decided from `broad_type`. Numeric means `broad_type` is `SMALLINT`, `INTEGER`, `BIGINT`, `HUGEINT`, `DECIMAL`, `DOUBLE`, `FLOAT` or `REAL`. Temporal means `DATE`, `TIME`, `TIMESTAMP`, `TIMESTAMPTZ` or `TIMESTAMP_NS`. Today that is 27 number blocks and 85 time blocks. A DuckDB test runs every transform on its first sample and checks that the returned base type matches `broad_type` (with `datetime.timestamp.syslog_bsd` as the sole documented exception, staying `VARCHAR` because its transform guesses the year). `BOOLEAN`, `UUID`, `JSON`, `STRUCT`, `INTERVAL` and `VARCHAR` definitions take none, and a block on one is a check failure. The rule is strict in both directions, so a later `broad_type` change cannot leave a stale block behind. `datetime.component.year` is `SMALLINT` and takes `number: "d"`. `technology.identifier.snowflake_id` declares `TIMESTAMP` (its cast stores the ID's creation timestamp), so it takes `time: "%Y-%m-%d %H:%M:%S.%L"` through the normal temporal rule. `datetime.duration.iso_8601` casts to `INTERVAL`, which neither specifier language can print, so it has no block.
 
 **What the block leaves to the caller.** Anything that depends on the column's data: scale (bn, MiB), precision chosen from the spread (`.1%` against `.0%`), the currency symbol a file used, and locale. Specifiers are written for d3's default English locale.
 
@@ -305,7 +305,7 @@ Tier 0 (root): DuckDB-type router (VARCHAR, BIGINT, DOUBLE, DATE, etc.)
 
 ### Current taxonomy
 
-253 definitions across 7 domains (container: 12, datetime: 89, finance: 29, geography: 26, identity: 35, representation: 32, technology: 30). Labels: `domain.category.type`. Definitions in `labels/definitions_*.yaml`. (The shipped model predicts 244 labels; leaves added after the last retrain — e.g. `identity.industry.naics`, `identity.occupation.soc`, `container.object.s_expression` — are taxonomy-live and recovered at `profile` time by deterministic Sharpen guards.)
+259 definitions across 7 domains (container: 12, datetime: 95, finance: 29, geography: 26, identity: 35, representation: 32, technology: 30). Labels: `domain.category.type`. Definitions in `labels/definitions_*.yaml`. (The shipped model predicts 244 labels; leaves added after the last retrain — e.g. `identity.industry.naics`, `identity.occupation.soc`, `container.object.s_expression` — are taxonomy-live and recovered at `profile` time by deterministic Sharpen guards.)
 
 ## DuckDB Extension
 

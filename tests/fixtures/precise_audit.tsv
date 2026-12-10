@@ -71,35 +71,41 @@ datetime.time.hms_24h	false	^\d{1,2}:\d{2}:\d{2}(\.\d{1,6})?$	true
 datetime.time.iso	false	^\d{2}:\d{2}:\d{2}\.\d{1,9}$	true
 datetime.timestamp.clf	false	^\[?\d{2}/[A-Z][a-z]{2}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{2}(?::?\d{2})?\]?$	true
 datetime.timestamp.ctime	false	^[A-Z][a-z]{2} [A-Z][a-z]{2} [\s\d]\d \d{2}:\d{2}:\d{2} \d{4}$	true
-datetime.timestamp.dmy_hm	false	^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$	true
+datetime.timestamp.ctime_offset	false	^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [\s\d]?\d \d{2}:\d{2}:\d{2} [+-]\d{2}:?\d{2} \d{4}$	true
+datetime.timestamp.ctime_tz	false	^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [\s\d]?\d \d{2}:\d{2}:\d{2} [A-Z]{2,5} \d{4}$	true
+datetime.timestamp.dmy_dash_24h	false	^(?:0?[1-9]|[12]\d|3[01])-(?:0?[1-9]|1[0-2])-\d{4} (?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$	true
+datetime.timestamp.dmy_hm	false	^(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/\d{4} (?:[01]?\d|2[0-3]):[0-5]\d$	true
 datetime.timestamp.dot_dmy_24h	false	^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}:\d{2}$	true
 datetime.timestamp.dot_ymd_24h	false	^\d{4}\.\d{2}\.\d{2} \d{2}:\d{2}:\d{2}$	true
 datetime.timestamp.epoch_nanoseconds	false	^\d{19}$	false
 datetime.timestamp.iso_8601	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$	true
 datetime.timestamp.iso_8601_compact	false	^\d{8}T\d{6}$	true
-datetime.timestamp.iso_8601_micros_offset	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}[+-]\d{2}:\d{2}$	true
-datetime.timestamp.iso_8601_microseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$	true
-datetime.timestamp.iso_8601_millis_offset	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$	true
+datetime.timestamp.iso_8601_micros_offset	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}[+-]\d{2}(?::?\d{2})?$	true
+datetime.timestamp.iso_8601_microseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}Z$	true
+datetime.timestamp.iso_8601_millis_offset	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}(?::?\d{2})?$	true
 datetime.timestamp.iso_8601_milliseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$	true
 datetime.timestamp.iso_8601_offset	false	^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}[+-](?:\d{2}(?::?\d{2})?|\d:\d{2})$	true
-datetime.timestamp.iso_microseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}$	true
+datetime.timestamp.iso_microseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}$	true
 datetime.timestamp.iso_milliseconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$	true
 datetime.timestamp.iso_minutes	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$	true
 datetime.timestamp.iso_seconds	false	^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$	true
 datetime.timestamp.iso_space_zulu	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}Z$	true
-datetime.timestamp.mdy_12h	false	^\d{2}/\d{2}/\d{4} \d{2}:\d{2} [AP]M$	true
-datetime.timestamp.mdy_24h	false	^\d{2}/\d{2}/\d{4} \d{2}:\d{2}:\d{2}$	true
+datetime.timestamp.mdy_12h	false	^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/\d{4} (?:0?[1-9]|1[0-2]):[0-5]\d [APap][Mm]$	true
+datetime.timestamp.mdy_12h_seconds	false	^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/\d{4} (?:0?[1-9]|1[0-2]):[0-5]\d:[0-5]\d [APap][Mm]$	true
+datetime.timestamp.mdy_24h	false	^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/\d{4} (?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d$	true
 datetime.timestamp.pg_short_offset	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?[+-]\d{2}$	true
 datetime.timestamp.rfc_2822	false	^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} .+$	true
 datetime.timestamp.rfc_2822_ordinal	false	^\d{1,2}(?:st|nd|rd|th) [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}$	true
 datetime.timestamp.rfc_3339	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)? ?(?:[Zz]|[+-]\d{2}:?\d{2})$	true
 datetime.timestamp.slash_ymd_24h	false	^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}$	true
-datetime.timestamp.sql_microseconds	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$	true
+datetime.timestamp.sql_microseconds	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{1,6}$	true
 datetime.timestamp.sql_microseconds_offset	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}[+-]\d{2}:\d{2}$	true
 datetime.timestamp.sql_milliseconds	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$	true
 datetime.timestamp.sql_minutes	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$	true
 datetime.timestamp.sql_standard	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$	true
+datetime.timestamp.sql_utc	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})? (?:UTC|GMT)$	true
 datetime.timestamp.syslog_bsd	false	^[A-Z][a-z]{2} [\s\d]\d \d{2}:\d{2}:\d{2}$	true
+datetime.timestamp.ymd_12h	false	^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(?::\d{2})? [APap][Mm]$	true
 finance.banking.aba_routing	false	^(0[0-9]|1[0-2]|2[1-9]|3[0-2]|6[1-9]|7[0-2]|80)\d{7}$	true
 finance.banking.bsb	false	^\d{3}-\d{3}$	true
 finance.banking.iban	false	^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$	false

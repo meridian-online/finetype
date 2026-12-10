@@ -70,6 +70,9 @@ fn ok_day(d: u32) -> bool {
 fn ok_hour(h: u32) -> bool {
     h <= 23
 }
+fn ok_hour12(h: u32) -> bool {
+    (1..=12).contains(&h)
+}
 fn ok_minsec(x: u32) -> bool {
     x <= 60 // allow leap second 60
 }
@@ -95,6 +98,59 @@ fn chk_ymd_hm(c: &regex::Captures) -> bool {
         && ok_day(n(c, 3))
         && ok_hour(n(c, 4))
         && ok_minsec(n(c, 5))
+}
+fn chk_ymd_hm12_opt_s(c: &regex::Captures) -> bool {
+    ok_year4(n(c, 1))
+        && ok_month(n(c, 2))
+        && ok_day(n(c, 3))
+        && ok_hour12(n(c, 4))
+        && ok_minsec(n(c, 5))
+        && c.get(6)
+            .is_none_or(|m| m.as_str().parse::<u32>().is_ok_and(ok_minsec))
+}
+fn chk_mdy_hm12(c: &regex::Captures) -> bool {
+    ok_month(n(c, 1))
+        && ok_day(n(c, 2))
+        && ok_year4(n(c, 3))
+        && ok_hour12(n(c, 4))
+        && ok_minsec(n(c, 5))
+}
+fn chk_mdy_hms12(c: &regex::Captures) -> bool {
+    ok_month(n(c, 1))
+        && ok_day(n(c, 2))
+        && ok_year4(n(c, 3))
+        && ok_hour12(n(c, 4))
+        && ok_minsec(n(c, 5))
+        && ok_minsec(n(c, 6))
+}
+fn chk_dmy_hm_opt_s(c: &regex::Captures) -> bool {
+    ok_day(n(c, 1))
+        && ok_month(n(c, 2))
+        && ok_year4(n(c, 3))
+        && ok_hour(n(c, 4))
+        && ok_minsec(n(c, 5))
+        && c.get(6)
+            .is_none_or(|m| m.as_str().parse::<u32>().is_ok_and(ok_minsec))
+}
+fn chk_ctime_offset(c: &regex::Captures) -> bool {
+    let day_ok = c
+        .get(1)
+        .and_then(|m| m.as_str().trim().parse::<u32>().ok())
+        .is_some_and(ok_day);
+    day_ok
+        && ok_hour(n(c, 2))
+        && ok_minsec(n(c, 3))
+        && ok_minsec(n(c, 4))
+        && ok_hour(n(c, 5))
+        && n(c, 6) <= 59
+        && ok_year4(n(c, 7))
+}
+fn chk_ctime_tz(c: &regex::Captures) -> bool {
+    let day_ok = c
+        .get(1)
+        .and_then(|m| m.as_str().trim().parse::<u32>().ok())
+        .is_some_and(ok_day);
+    day_ok && ok_hour(n(c, 2)) && ok_minsec(n(c, 3)) && ok_minsec(n(c, 4)) && ok_year4(n(c, 5))
 }
 fn chk_ym(c: &regex::Captures) -> bool {
     ok_year4(n(c, 1)) && ok_month(n(c, 2))
@@ -128,18 +184,21 @@ fn formats() -> &'static [Format] {
         let ymd_t_hm = r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})";
         let ymd_sp_hm = r"(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})";
         vec![
-            // ── ISO-8601 with `T` separator (most specific suffixes first for reading;
-            //    mutual exclusivity makes order non-load-bearing) ──
-            f(
-                "datetime.timestamp.iso_8601_micros_offset",
-                true,
-                &format!(r"^{ymd_t}\.\d{{6}}[+-]\d{{2}}:?\d{{2}}$"),
-                chk_ymd_hms,
-            ),
+            // ── ISO-8601 with `T` separator ──
+            // Exact 3-digit millisecond forms precede 1..=6-digit microsecond forms:
+            // detect_datetime_format breaks ties in favour of the earlier entry, so a
+            // pure 3-digit column wins `*_millis*`, while 1, 2, 4, 5, 6-digit or
+            // mixed-precision fractional columns win `*_micros*`.
             f(
                 "datetime.timestamp.iso_8601_millis_offset",
                 true,
-                &format!(r"^{ymd_t}\.\d{{3}}[+-]\d{{2}}:?\d{{2}}$"),
+                &format!(r"^{ymd_t}\.\d{{3}}[+-]\d{{2}}(?::?\d{{2}})?$"),
+                chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.iso_8601_micros_offset",
+                true,
+                &format!(r"^{ymd_t}\.\d{{1,6}}[+-]\d{{2}}(?::?\d{{2}})?$"),
                 chk_ymd_hms,
             ),
             f(
@@ -153,15 +212,15 @@ fn formats() -> &'static [Format] {
             // through to the iso_seconds/_milliseconds/_microseconds siblings
             // below — spec 2026-06-19-zoneless-iso-datetime-leaves.
             f(
-                "datetime.timestamp.iso_8601_microseconds",
-                true,
-                &format!(r"^{ymd_t}\.\d{{6}}Z$"),
-                chk_ymd_hms,
-            ),
-            f(
                 "datetime.timestamp.iso_8601_milliseconds",
                 true,
                 &format!(r"^{ymd_t}\.\d{{3}}Z$"),
+                chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.iso_8601_microseconds",
+                true,
+                &format!(r"^{ymd_t}\.\d{{1,6}}Z$"),
                 chk_ymd_hms,
             ),
             f(
@@ -173,15 +232,15 @@ fn formats() -> &'static [Format] {
             // Zoneless ISO siblings (no trailing Z, mutually exclusive with the
             // zoned leaves above by the absence of Z).
             f(
-                "datetime.timestamp.iso_microseconds",
-                true,
-                &format!(r"^{ymd_t}\.\d{{6}}$"),
-                chk_ymd_hms,
-            ),
-            f(
                 "datetime.timestamp.iso_milliseconds",
                 true,
                 &format!(r"^{ymd_t}\.\d{{3}}$"),
+                chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.iso_microseconds",
+                true,
+                &format!(r"^{ymd_t}\.\d{{1,6}}$"),
                 chk_ymd_hms,
             ),
             f(
@@ -203,6 +262,12 @@ fn formats() -> &'static [Format] {
                 "datetime.timestamp.iso_space_zulu",
                 true,
                 &format!(r"^{ymd_sp}Z$"),
+                chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.sql_utc",
+                true,
+                &format!(r"^{ymd_sp}(?:\.\d{{1,6}})? (?:UTC|GMT)$"),
                 chk_ymd_hms,
             ),
             f(
@@ -229,15 +294,15 @@ fn formats() -> &'static [Format] {
                 chk_ymd_hms,
             ),
             f(
-                "datetime.timestamp.sql_microseconds",
-                true,
-                &format!(r"^{ymd_sp}\.\d{{6}}$"),
-                chk_ymd_hms,
-            ),
-            f(
                 "datetime.timestamp.sql_milliseconds",
                 true,
                 &format!(r"^{ymd_sp}\.\d{{3}}$"),
+                chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.sql_microseconds",
+                true,
+                &format!(r"^{ymd_sp}\.\d{{1,6}}$"),
                 chk_ymd_hms,
             ),
             f(
@@ -254,7 +319,14 @@ fn formats() -> &'static [Format] {
                 &format!(r"^{ymd_sp_hm}$"),
                 chk_ymd_hm,
             ),
-            // ── Slash / dot YMD (year unambiguously first) ──
+            // Year-first 12-hour datetime (minute or second precision).
+            f(
+                "datetime.timestamp.ymd_12h",
+                true,
+                r"^(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})(?::(\d{2}))? [APap][Mm]$",
+                chk_ymd_hm12_opt_s,
+            ),
+            // ── Slash / dot / dash regional timestamps ──
             f(
                 "datetime.timestamp.slash_ymd_24h",
                 true,
@@ -266,6 +338,37 @@ fn formats() -> &'static [Format] {
                 true,
                 r"^(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2}):(\d{2})$",
                 chk_ymd_hms,
+            ),
+            f(
+                "datetime.timestamp.mdy_12h_seconds",
+                true,
+                r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2}) [APap][Mm]$",
+                chk_mdy_hms12,
+            ),
+            f(
+                "datetime.timestamp.mdy_12h",
+                true,
+                r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}) [APap][Mm]$",
+                chk_mdy_hm12,
+            ),
+            f(
+                "datetime.timestamp.dmy_dash_24h",
+                true,
+                r"^(\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2})(?::(\d{2}))?$",
+                chk_dmy_hm_opt_s,
+            ),
+            // ── ctime with offset or zone abbreviation ──
+            f(
+                "datetime.timestamp.ctime_offset",
+                true,
+                r"^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([\s\d]?\d) (\d{2}):(\d{2}):(\d{2}) [+-](\d{2}):?(\d{2}) (\d{4})$",
+                chk_ctime_offset,
+            ),
+            f(
+                "datetime.timestamp.ctime_tz",
+                true,
+                r"^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ([\s\d]?\d) (\d{2}):(\d{2}):(\d{2}) [A-Z]{2,5} (\d{4})$",
+                chk_ctime_tz,
             ),
             // ── Dates ──
             f("datetime.date.iso", true, &format!(r"^{ymd}$"), chk_ymd),
@@ -447,6 +550,85 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
         }
     }
 
+    // Pass 3: single-sided slash timestamps (`dmy_hm`, `mdy_24h`), resolved only when
+    // column-wide field ranges prove the day/month order.
+    if let Some(leaf) = resolve_unambiguous_slash_timestamp(&values) {
+        return Some(DetectedDatetime {
+            leaf,
+            delimited: true,
+        });
+    }
+
+    None
+}
+
+/// Resolve `dmy_hm` (`D/M/YYYY H:MM`) and `mdy_24h` (`M/D/YYYY H:MM:SS`) only when
+/// at least one value proves the day/month order (`f1 > 12` for DMY, `f2 > 12` for MDY)
+/// and no value contradicts it. Ambiguous columns (all fields <= 12) return `None` so
+/// locale is never guessed.
+fn resolve_unambiguous_slash_timestamp(values: &[&str]) -> Option<&'static str> {
+    static DMY_HM: OnceLock<Regex> = OnceLock::new();
+    static MDY_24H: OnceLock<Regex> = OnceLock::new();
+    let dmy_hm = DMY_HM.get_or_init(|| {
+        Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2})$")
+            .expect("dmy_hm regex compiles")
+    });
+    let mdy_24h = MDY_24H.get_or_init(|| {
+        Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})$")
+            .expect("mdy_24h regex compiles")
+    });
+
+    let mut dmy_hits = 0usize;
+    let mut dmy_proven = false;
+    let mut dmy_contradicted = false;
+    let mut mdy_hits = 0usize;
+    let mut mdy_proven = false;
+    let mut mdy_contradicted = false;
+
+    for v in values {
+        if let Some(c) = dmy_hm.captures(v) {
+            let (f1, f2, y, h, m) = (n(&c, 1), n(&c, 2), n(&c, 3), n(&c, 4), n(&c, 5));
+            if ok_year4(y)
+                && (1..=31).contains(&f1)
+                && (1..=31).contains(&f2)
+                && ok_hour(h)
+                && ok_minsec(m)
+            {
+                dmy_hits += 1;
+                if f1 > 12 && f2 <= 12 {
+                    dmy_proven = true;
+                }
+                if f2 > 12 {
+                    dmy_contradicted = true;
+                }
+            }
+        } else if let Some(c) = mdy_24h.captures(v) {
+            let (f1, f2, y, h, m, s) = (n(&c, 1), n(&c, 2), n(&c, 3), n(&c, 4), n(&c, 5), n(&c, 6));
+            if ok_year4(y)
+                && (1..=31).contains(&f1)
+                && (1..=31).contains(&f2)
+                && ok_hour(h)
+                && ok_minsec(m)
+                && ok_minsec(s)
+            {
+                mdy_hits += 1;
+                if f2 > 12 && f1 <= 12 {
+                    mdy_proven = true;
+                }
+                if f1 > 12 {
+                    mdy_contradicted = true;
+                }
+            }
+        }
+    }
+
+    let min_hits = (values.len() as f64) * MATCH_THRESHOLD;
+    if dmy_proven && !dmy_contradicted && (dmy_hits as f64) >= min_hits {
+        return Some("datetime.timestamp.dmy_hm");
+    }
+    if mdy_proven && !mdy_contradicted && (mdy_hits as f64) >= min_hits {
+        return Some("datetime.timestamp.mdy_24h");
+    }
     None
 }
 
@@ -729,11 +911,105 @@ mod tests {
             leaves.push(fam.day_first_leaf);
             leaves.push(fam.month_first_leaf);
         }
+        leaves.push("datetime.timestamp.dmy_hm");
+        leaves.push("datetime.timestamp.mdy_24h");
         for leaf in leaves {
             assert!(
                 tax.get(leaf).is_some(),
                 "detector emits leaf `{leaf}` absent from the taxonomy"
             );
         }
+    }
+
+    #[test]
+    fn variable_fractional_seconds_and_offset_variants() {
+        // Exact 3 digits still wins millis leaves (tie-breaker in favour of earlier entry).
+        assert_eq!(
+            leaf(&[
+                "2020-06-09T12:02:22.000+0200",
+                "2020-06-10T13:04:55.123+0200"
+            ]),
+            Some("datetime.timestamp.iso_8601_millis_offset")
+        );
+        assert_eq!(
+            leaf(&["2016-02-09T09:03:56.526+06", "2016-02-10T10:04:57.001-05"]),
+            Some("datetime.timestamp.iso_8601_millis_offset")
+        );
+        // 1, 2, 4, 5, 6 digits (or mixed widths) route to microsecond siblings.
+        assert_eq!(
+            leaf(&[
+                "2020-09-23T20:13:15.3580-0400",
+                "2020-09-23T20:13:54.2790-0400"
+            ]),
+            Some("datetime.timestamp.iso_8601_micros_offset")
+        );
+        assert_eq!(
+            leaf(&["2012-07-26 00:28:16.0", "2012-07-27 01:15:00.5"]),
+            Some("datetime.timestamp.sql_microseconds")
+        );
+        assert_eq!(
+            leaf(&["2020-03-22T10:03:39.0", "2020-03-23T11:04:40.25"]),
+            Some("datetime.timestamp.iso_microseconds")
+        );
+        assert_eq!(
+            leaf(&["2020-02-06T09:26:24.9Z", "2020-02-07T10:27:25.12Z"]),
+            Some("datetime.timestamp.iso_8601_microseconds")
+        );
+        // 7+ fraction digits stay unrecognised (DuckDB %f caps at 6).
+        assert_eq!(det(&["2014-09-08T20:58:08.051000000"]), None);
+    }
+
+    #[test]
+    fn six_new_timestamp_leaves_and_unpadded_slash_timestamps() {
+        assert_eq!(
+            leaf(&["04/28/2016 04:30:40 PM", "7/15/2013 2:53:55 PM"]),
+            Some("datetime.timestamp.mdy_12h_seconds")
+        );
+        assert_eq!(
+            leaf(&["5/19/2017 07:43 AM", "12/31/2019 11:59 pm"]),
+            Some("datetime.timestamp.mdy_12h")
+        );
+        // Day > 12 in field 1 must not match month-first mdy_12h_seconds.
+        assert_eq!(det(&["28/04/2016 04:30:40 PM"]), None);
+        assert_eq!(
+            leaf(&["15-05-2015 16:00", "28-11-2017 07:29:32"]),
+            Some("datetime.timestamp.dmy_dash_24h")
+        );
+        // Month > 12 in field 2 must not match day-first dmy_dash_24h.
+        assert_eq!(det(&["05-28-2015 16:00"]), None);
+        assert_eq!(
+            leaf(&["2019-10-23 03:57:33 UTC", "2018-03-01 08:13:44.456 UTC"]),
+            Some("datetime.timestamp.sql_utc")
+        );
+        assert_eq!(
+            leaf(&["2013-10-02 11:52 PM", "2013-10-03 6:05:30 am"]),
+            Some("datetime.timestamp.ymd_12h")
+        );
+        assert_eq!(
+            leaf(&[
+                "Sat Apr 11 00:42:07 +0000 2009",
+                "Sat Jun  1 08:15:30 -0500 2024"
+            ]),
+            Some("datetime.timestamp.ctime_offset")
+        );
+        assert_eq!(
+            leaf(&[
+                "Sun Aug 17 13:12:39 EDT 2019",
+                "Fri Feb 17 17:12:43 CET 2017",
+                "Mon Jan  5 08:15:30 UTC 2024"
+            ]),
+            Some("datetime.timestamp.ctime_tz")
+        );
+        // Unambiguous unpadded dmy_hm and mdy_24h recover; ambiguous columns stay None.
+        assert_eq!(
+            leaf(&["19/5/2020 06:49", "25/12/2020 14:30"]),
+            Some("datetime.timestamp.dmy_hm")
+        );
+        assert_eq!(
+            leaf(&["5/19/2017 7:43:00", "12/31/2019 23:59:59"]),
+            Some("datetime.timestamp.mdy_24h")
+        );
+        assert_eq!(det(&["05/06/2020 06:49", "01/02/2020 14:30"]), None);
+        assert_eq!(det(&["05/06/2020 06:49:00", "01/02/2020 14:30:00"]), None);
     }
 }
