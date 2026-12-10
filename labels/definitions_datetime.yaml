@@ -2895,7 +2895,7 @@ datetime.timestamp.ctime_offset:
   broad_type: TIMESTAMPTZ
   frictionless:
     type: datetime
-    format: "%a %b %-d %H:%M:%S %z %Y"
+    format: "%a %b %d %H:%M:%S %z %Y"
   display:
     time: "%a %b %-d %H:%M:%S %Z %Y"
   format_string: "%a %b %-d %H:%M:%S %z %Y"

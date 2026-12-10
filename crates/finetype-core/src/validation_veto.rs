@@ -145,9 +145,12 @@ pub fn evaluate_validation_veto(
 }
 
 /// Whether a column vetoed off a date or time label still reads as a date or
-/// time: at least [`VETO_THRESHOLD`] of its values pass the validation of
-/// another `datetime` label that carries a parse format. Such a column is a
-/// date in a format the prediction got wrong, not an identifier or a word, so
+/// time: either at least [`VETO_THRESHOLD`] of its values pass the validation
+/// of another `datetime` label that carries a parse format, or at least
+/// [`VETO_THRESHOLD`] of its values look like a timestamp (a valid clock time
+/// beside a delimited date or an English month name, even when no taxonomy leaf
+/// matches). Such a column is a date or timestamp in a format the prediction
+/// got wrong or the taxonomy does not carry, not an identifier or a word, so
 /// the caller keeps it `unknown` rather than apply [`veto_shape_fallback`].
 /// Always `false` for a vetoed label outside `datetime`.
 pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: &Taxonomy) -> bool {
