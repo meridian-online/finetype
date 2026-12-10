@@ -651,7 +651,7 @@ pub(crate) fn read_csv_input(
         row_count += 1;
         for (i, field) in record.iter().enumerate() {
             if i < n_cols {
-                let trimmed = field.trim();
+                let trimmed = finetype_core::fast_path::trim_sample(field);
                 if !is_missing(trimmed) {
                     columns[i].push(trimmed.to_string());
                 }

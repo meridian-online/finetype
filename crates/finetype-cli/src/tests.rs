@@ -511,3 +511,18 @@ fn test_format_cli_version_missing_disk_model_falls_back() {
         assert_eq!(lines[1], "model: none");
     }
 }
+
+// Needs the duckdb CLI: run by name in CI's smoke job.
+#[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_keeps_unicode_padding() {
+    // Only space, tab, CR and LF are trimmed; NBSP and U+2028 reach the
+    // classifier, so a strict type such as json can refuse the value.
+    let f = write_tmp_csv("x\n\"  {} \"\n\"\u{a0}{}\u{a0}\"\n\"\u{2028}{}\"\n");
+    let (_headers, columns, _row_count) = profile_io::read_csv_input(f.path(), None).unwrap();
+    assert_eq!(
+        columns[0],
+        vec!["{}", "\u{a0}{}\u{a0}", "\u{2028}{}"],
+        "Unicode padding is kept"
+    );
+}

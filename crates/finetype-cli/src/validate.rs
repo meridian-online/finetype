@@ -135,7 +135,7 @@ pub(crate) fn cmd_validate_table(
         };
         let row: Vec<Option<String>> = (0..n_cols)
             .map(|i| {
-                let val = record.get(i).unwrap_or("").trim();
+                let val = finetype_core::fast_path::trim_sample(record.get(i).unwrap_or(""));
                 if val.is_empty() || val == "NULL" || val == "null" {
                     None
                 } else {

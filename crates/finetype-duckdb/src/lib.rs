@@ -469,7 +469,7 @@ fn infer(call: &mut Call) -> Result<(), String> {
             out.set_null(row)?;
             continue;
         };
-        let trimmed = text.trim();
+        let trimmed = finetype_core::fast_path::trim_sample(text);
         if trimmed.is_empty() {
             out.set_varchar(row, "unknown")?;
             continue;

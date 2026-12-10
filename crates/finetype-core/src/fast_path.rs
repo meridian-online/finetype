@@ -90,7 +90,14 @@ pub(crate) const CONCLUSIVE_LEAVES: &[&str] = &[
 /// whitespace, and `str::trim_ascii` would also strip form feed (U+000C);
 /// strict parsers such as DuckDB's JSON cast reject those, so leaving them
 /// intact lets each type's rule and detector refuse them.
-const SAMPLE_TRIM_CHARS: [char; 4] = [' ', '\t', '\n', '\r'];
+pub const SAMPLE_TRIM_CHARS: [char; 4] = [' ', '\t', '\n', '\r'];
+
+/// Trim `value` of [`SAMPLE_TRIM_CHARS`] only. Ingestion entry points (the CLI's
+/// CSV readers and the DuckDB functions) use this in place of `str::trim`, so
+/// NBSP or U+2028 padding reaches the classifier and validators intact.
+pub fn trim_sample(value: &str) -> &str {
+    value.trim_matches(SAMPLE_TRIM_CHARS)
+}
 
 /// ≥90% of the sample's non-empty values must pass `leaf`'s validator (and its
 /// discrimination detector, when one exists). Shared by `deterministic_fast_path`
@@ -110,7 +117,7 @@ pub fn sample_validates_label(tax: &Taxonomy, leaf: &str, sample: &[String]) -> 
     let mut remaining = sample.len();
     for v in sample {
         remaining -= 1;
-        let t = v.trim_matches(SAMPLE_TRIM_CHARS);
+        let t = trim_sample(v);
         if t.is_empty() {
             continue;
         }
@@ -133,10 +140,7 @@ pub fn sample_validates_label(tax: &Taxonomy, leaf: &str, sample: &[String]) -> 
 ///
 /// `tax` must have its validators compiled (`compile_validators`).
 pub fn deterministic_fast_path(tax: &Taxonomy, sample: &[String]) -> Option<String> {
-    if sample
-        .iter()
-        .all(|v| v.trim_matches(SAMPLE_TRIM_CHARS).is_empty())
-    {
+    if sample.iter().all(|v| trim_sample(v).is_empty()) {
         return None;
     }
 
@@ -185,6 +189,16 @@ mod tests {
 
     fn s(values: &[&str]) -> Vec<String> {
         values.iter().map(|v| v.to_string()).collect()
+    }
+
+    /// The ingestion trim strips JSON/XML whitespace and leaves NBSP, U+2028
+    /// and form feed for the type rules to see.
+    #[test]
+    fn trim_sample_keeps_unicode_padding() {
+        assert_eq!(trim_sample(" \t\r\n42 \n"), "42");
+        assert_eq!(trim_sample("\u{a0}42\u{a0}"), "\u{a0}42\u{a0}");
+        assert_eq!(trim_sample("\u{2028}{}"), "\u{2028}{}");
+        assert_eq!(trim_sample("\u{c}x"), "\u{c}x");
     }
 
     #[test]
