@@ -1063,6 +1063,23 @@ fn chinese_ymd_transform_casts_padded_and_unpadded_values() {
 
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn julian_transform_reads_a_two_digit_year_in_both_centuries() {
+    let tax = test_taxonomy();
+    let label = "datetime.date.julian";
+    // The ordinal-date source writes 11 December 1999 as 99345, so a 99 year
+    // is 1999, not 2099. DuckDB's %y reads 00 to 68 as 20xx, 69 to 99 as 19xx.
+    for (value, expected) in [
+        ("99-345", "1999-12-11"),
+        ("69-001", "1969-01-01"),
+        ("68-001", "2068-01-01"),
+        ("24-015", "2024-01-15"),
+    ] {
+        assert_eq!(run_transform(&tax, label, value, ""), expected, "{value:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
 fn amount_space_transform_strips_every_grouping_space() {
     let tax = test_taxonomy();
     let label = "finance.currency.amount_space";
