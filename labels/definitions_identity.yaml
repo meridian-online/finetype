@@ -902,9 +902,10 @@ identity.commerce.ean:
     An EAN barcode number of 8 or 13 digits that identifies a retail product,
     such as 5901234123457. You'll meet it in product catalogues and stock lists.
 
-    European Article Number (also called Universal Product Code / UPC).
-    Standard versions: EAN-8 (8 digits) and EAN-13 (13 digits).
-    Last digit is check digit.
+    European Article Number, now International Article Number. EAN-13
+    extends the earlier 12-digit Universal Product Code (UPC-A); a UPC-A
+    is its own type, identity.commerce.upc. Standard versions: EAN-8
+    (8 digits) and EAN-13 (13 digits). Last digit is check digit.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -920,7 +921,7 @@ identity.commerce.ean:
     pattern: "^[0-9]{8}$|^[0-9]{13}$"
   checksum: gs1
   tier: [VARCHAR, code]
-  aliases: [upc]
+  aliases: [ean_13, ean_8]
   samples:
     - "5901234123457"
     - "96385074"
@@ -929,7 +930,10 @@ identity.commerce.ean:
   references: null
   notes: >
     v1 migration: Was code.ean. EAN-13 is most common. EAN-8 used for small
-    packages. Check digit via Luhn algorithm (validated in crate).
+    packages. The check digit follows GS1's method, not Luhn: multiply the
+    other digits alternately by 3 and 1 starting from the right, add the
+    results, and subtract the sum from the nearest equal or higher multiple
+    of ten (validated in crate).
 
 identity.commerce.isbn:
   title: "ISBN"
