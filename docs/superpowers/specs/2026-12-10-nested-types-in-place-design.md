@@ -100,19 +100,22 @@ Scalar leaves follow a two-way policy based on their DuckDB logical type:
 
 1. **Direct native mapping (confidence `1.0`, no ML call, count non-null observations only):**
 
-| DuckDB logical type | FineType label | `duckdb_type` |
-|---|---|---|
-| `DATE` | `datetime.date.iso` | `DATE` |
-| `TIME` / `TIME_NS` | `datetime.time.iso` | `TIME` (or logical type text) |
-| `TIME_TZ` | `datetime.time.iso` | `TIMETZ` |
-| `TIMESTAMP` / `TIMESTAMP_SEC` / `TIMESTAMP_MS` / `TIMESTAMP_NS` | `datetime.timestamp.iso_8601` | `TIMESTAMP` (or logical type text) |
-| `TIMESTAMP_TZ` / `TIMESTAMP_TZ_NS` | `datetime.timestamp.rfc_3339` | `TIMESTAMPTZ` (or logical type text) |
-| `INTERVAL` | `datetime.duration.iso_8601` | `INTERVAL` |
-| `UUID` | `representation.identifier.uuid` | `UUID` |
-| `BOOLEAN` | `representation.boolean.terms` | `BOOLEAN` |
-| `GEOMETRY` (including CRS forms like `GEOMETRY('OGC:CRS84')`) | `geography.format.geometry` | Logical type text (e.g. `GEOMETRY` or `GEOMETRY('OGC:CRS84')`) |
-| `SQLNULL` (all-null literal / JSON inference) | `unknown` | `VARCHAR` (confidence `0.0`, `samples: 0`) |
-| `BLOB` / `BIT` | `unknown` | Logical type text (`BLOB` / `BIT`, confidence `0.0`, no text decode) |
+   Already-typed DuckDB temporal, boolean, UUID, and interval columns have binary storage and no text format of their own. Each maps to its closest semantic representative in the taxonomy (providing `broad_type`, icon, and display category while `duckdb_type` carries DuckDB's exact logical type text, preserving timezone awareness and sub-second precision); text-only metadata on those taxonomy definitions (`format_string`, `transform`, and regex `validation`) applies to text columns and does not describe a DuckDB binary column's storage encoding.
+
+| DuckDB logical type | FineType label | `duckdb_type` | Notes |
+|---|---|---|---|
+| `DATE` | `datetime.date.iso` | `DATE` | Matches `DATE::VARCHAR` (`YYYY-MM-DD`) |
+| `TIME` | `datetime.time.hms_24h` | `TIME` | Matches `TIME::VARCHAR` (`HH:MM:SS` and fractional seconds up to 6 digits) |
+| `TIME_NS` | `datetime.time.iso` | `TIME_NS` | Covers nanosecond fractional precision |
+| `TIME_TZ` | `datetime.time.hms_24h` | `TIMETZ` (logical type text) | Taxonomy has no zoned time-only leaf; `duckdb_type` preserves timezone awareness |
+| `TIMESTAMP` / `TIMESTAMP_S` / `TIMESTAMP_MS` / `TIMESTAMP_NS` | `datetime.timestamp.sql_standard` | Logical type text (`TIMESTAMP`, `TIMESTAMP_S`, `TIMESTAMP_MS`, `TIMESTAMP_NS`) | Zoneless SQL timestamp (never `iso_8601`, which claims UTC `Z`); matches `TIMESTAMP::VARCHAR` (`YYYY-MM-DD HH:MM:SS`) |
+| `TIMESTAMP_TZ` / `TIMESTAMP_TZ_NS` | `datetime.timestamp.rfc_3339` | Logical type text (`TIMESTAMP WITH TIME ZONE`, `TIMESTAMP_TZ_NS`) | Space-separated zoned timestamp representative |
+| `INTERVAL` | `datetime.duration.iso_8601` | `INTERVAL` | Semantic duration representative (DuckDB `INTERVAL::VARCHAR` uses SQL text such as `1 day`, not ISO-8601 duration text) |
+| `UUID` | `representation.identifier.uuid` | `UUID` | Matches `UUID::VARCHAR` |
+| `BOOLEAN` | `representation.boolean.terms` | `BOOLEAN` | Matches `BOOLEAN::VARCHAR` (`true` / `false`) |
+| `GEOMETRY` (including CRS forms like `GEOMETRY('OGC:CRS84')`) | `geography.format.geometry` | Logical type text (e.g. `GEOMETRY` or `GEOMETRY('OGC:CRS84')`) | Native DuckDB 2.0 core geometry |
+| `SQLNULL` (all-null literal / JSON inference) | `unknown` | `VARCHAR` (confidence `0.0`, `samples: 0`) | No concrete type |
+| `BLOB` / `BIT` | `unknown` | Logical type text (`BLOB` / `BIT`, confidence `0.0`, no text decode) | Binary storage, never UTF-8 decoded |
 
    - **Zero-sample (all-NULL or 0-row) contract:**
      - **Direct-mapped native types (`DATE`, `TIME*`, `TIMESTAMP*`, `INTERVAL`, `UUID`, `BOOLEAN`, `GEOMETRY`), containers (`STRUCT`, `TUPLE`, `LIST`, `ARRAY`, `MAP`, `UNION`, `VARIANT`), and `JSON`:** keep the DuckDB-derived label with `confidence: 1.0`, `duckdb_type: <logical_type_text>`, and `samples: 0`. The label is known deterministically from DuckDB's schema (preserving Parquet's schema fidelity on all-null slices), while `samples: 0` honestly reports that no non-null values were observed.
@@ -229,7 +232,7 @@ Implementation must pass all existing repository gates plus targeted new coverag
 - **DuckDB 2.0.1 SQL integration tests (`test/sql/`):**
   - Compiled extension spike / end-to-end tests proving `finetype_profile(col)` and `finetype_detail(col)` bind and run on `VARCHAR`, `INTEGER`, `DOUBLE`, `DECIMAL`, `DATE`, `TIMESTAMP`, `TIMESTAMPTZ`, `UUID`, `BOOLEAN`, `ENUM`, `JSON`, `GEOMETRY`, `SQLNULL`, `STRUCT`, `TUPLE`, nested `STRUCT`, XML `STRUCT("#text", ...)`, `LIST<scalar>`, `LIST<STRUCT>`, fixed-size `ARRAY`, `MAP`, `UNION`, and `VARIANT`.
   - Sparse fields inside `STRUCT`, NULL parent rows, empty lists, multi-group `GROUP BY`, `FILTER`, `ORDER BY`, and multi-threaded scans (`combine` across >10,000 rows).
-  - `FROM finetype_profile('tbl')` on a table mixing scalar, all-null `JSON`, all-null `INTEGER`/`DATE`, `STRUCT`, `TUPLE`, `LIST`, `MAP`, `VARIANT`, and `GEOMETRY` columns, plus parity tests asserting that `finetype_profile(col)`, `finetype_profile(col::VARCHAR)`, and `FROM finetype_profile('tbl')` agree on `DOUBLE` (including whole values like `100.0`) and `DECIMAL(10, 2)` (including scaled values like `5.00`).
+  - `FROM finetype_profile('tbl')` on a table mixing scalar, all-null `JSON`, all-null `INTEGER`/`DATE`, `STRUCT`, `TUPLE`, `LIST`, `MAP`, `VARIANT`, and `GEOMETRY` columns, plus parity tests asserting that `finetype_profile(col)`, `finetype_profile(col::VARCHAR)`, and `FROM finetype_profile('tbl')` agree on `DOUBLE` (including whole values like `100.0`) and `DECIMAL(10, 2)` (including scaled values like `5.00`), and verifying every direct-mapped temporal/boolean/UUID label from Section 5.3 (`TIMESTAMP` -> `datetime.timestamp.sql_standard`, `TIMESTAMPTZ` -> `datetime.timestamp.rfc_3339`, `TIME` -> `datetime.time.hms_24h`, `TIMETZ` -> `datetime.time.hms_24h` with `duckdb_type` preserving timezone, `DATE` -> `datetime.date.iso`, `INTERVAL` -> `datetime.duration.iso_8601`, `UUID` -> `representation.identifier.uuid`, `BOOLEAN` -> `representation.boolean.terms`).
 - **Catalog and doc gates:** `scripts/check_duckdb_catalog.py`, `test/sql/finetype_function_docs.test`, `scripts/check_sql_examples.py`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo machete`.
 
 ## 6. Calls Made on the Author's Behalf
