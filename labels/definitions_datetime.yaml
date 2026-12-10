@@ -1238,7 +1238,11 @@ datetime.date.long_full_month:
     it in documents, reports and exports meant for people to read.
 
     Date with full month name. Locale-specific because month names
-    vary by language (January vs janvier vs Januar).
+    vary by language (January vs janvier vs Januar), and so does the
+    order. In the Unicode CLDR locale data, the long date pattern for
+    English (en) is MMMM d, y (January 15, 2024), for French (fr) it is
+    d MMMM y (15 janvier 2024), and for German (de) it is d. MMMM y, with
+    a full stop after the day (15. Januar 2024).
   designation: locale_specific
   locales:
     - EN
@@ -1274,7 +1278,13 @@ datetime.date.long_full_month:
     - "June 1, 2000"
     - "December 31, 2019"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en/ca-gregorian.json"
+    - title: "Unicode CLDR French Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/fr/ca-gregorian.json"
+    - title: "Unicode CLDR German Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/de/ca-gregorian.json"
   notes: "v1 name: date.long_full_month_name"
 
 datetime.date.weekday_abbreviated_month:
