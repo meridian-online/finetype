@@ -88,6 +88,7 @@ GATE_VALIDATED_EXCEPTIONS = [
     "datetime.component.periodicity",
     "representation.numeric.decimal_number",
     "datetime.date.compact_dmy",
+    "identity.medical.loinc",
 ]
 
 
@@ -161,6 +162,21 @@ RESIDUAL_NOTES: dict[str, str] = {
         "That cost is real and is not a reason to skip the hard veto: an "
         "advisory verdict here left 946 columns shipping a strptime transform "
         "over financial figures.",
+    "identity.medical.loinc":
+        "ZERO agreement columns in this corpus (ydf never agrees with sense "
+        "on loinc), so the sweep cannot rate it and the veto stayed advisory: "
+        "an order-number column (ORD-93810, ...) kept the label at a 0.0 pass "
+        "rate. Measured instead by a census of this corpus "
+        "(scripts/loinc_veto_census.py, docs/loinc-veto-census.json). The "
+        "false-veto side is empty: of 38 columns whose header names a LOINC "
+        "code (LOINC_NUM, LoincNumber, loinc_code, Loinc), 37 score at or "
+        "above the threshold and the one below holds the literal word LOINC "
+        "(a code-system column), not codes. The over-emission side is large: "
+        "of 1,232 columns sense types as loinc, 1,099 fall below the "
+        "threshold and 1,079 match the pattern on no sampled value (score "
+        "ranges such as 0-99, dollar amounts, PC-1786 machine ids, plant-name "
+        "ids with a multi-digit suffix). The hard veto hands them to the shape "
+        "fallback instead of shipping a medical code.",
 }
 
 
@@ -269,7 +285,8 @@ def main() -> int:
         "# hard-veto-safe at corpus scale elsewhere — per-label provenance is",
         "# in RESIDUAL_NOTES in the generator; the first two are",
         "# output/corpus-honest-gate/veto_statusbp_finding.md, the third is",
-        f"# docs/compact-dmy-corpus-family.json): {', '.join(GATE_VALIDATED_EXCEPTIONS)}.",
+        "# docs/compact-dmy-corpus-family.json, the fourth is",
+        f"# docs/loinc-veto-census.json): {', '.join(GATE_VALIDATED_EXCEPTIONS)}.",
         f"# {len(veto_safe)} labels total.",
         "",
     ]

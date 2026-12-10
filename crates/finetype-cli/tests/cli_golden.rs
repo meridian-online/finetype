@@ -392,10 +392,14 @@ fn golden_profile_ecommerce_orders() {
     assert_eq!(cols.len(), 12, "ecommerce_orders should have 12 columns");
 
     // Key type assertions
-    // Known misclassification: `ORD-93810` order numbers type as LOINC at a
-    // 0.0 validation pass rate, and LOINC's veto is soft so the label stays.
-    // The golden pins it so a fix (or a further drift) shows up here.
-    assert_column_type(&cols, "order_id", "identity.medical.loinc");
+    // `ORD-93810` order numbers: the model reaches for LOINC, no value matches
+    // LOINC's pattern, and LOINC's veto is hard, so the column falls back to
+    // an identifier by its shape.
+    assert_column_type(
+        &cols,
+        "order_id",
+        "representation.identifier.alphanumeric_id",
+    );
     assert_column_type(&cols, "customer_email", "identity.person.email");
     assert_column_type(&cols, "order_date", "datetime.date.iso");
     // A bare number is not money: amount_bare_number_veto demotes a
