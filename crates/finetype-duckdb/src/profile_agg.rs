@@ -279,7 +279,7 @@ unsafe extern "C" fn profile_update(
                     continue;
                 }
                 if let Some(text) = value {
-                    let trimmed = text.trim();
+                    let trimmed = finetype_core::fast_path::trim_sample(text);
                     if !trimmed.is_empty() {
                         reservoir_push(&mut *state, trimmed.to_string());
                     }

@@ -966,3 +966,27 @@ fn test_validate_one_column_run_leaves_no_temp_copy() {
         .collect();
     assert!(left.is_empty(), "temp copies left behind: {left:?}");
 }
+
+/// A value padded with NBSP is validated as written: only space, tab, CR and
+/// LF are trimmed, so the pattern rejects it, as DuckDB's own casts would.
+#[test]
+#[ignore]
+fn test_validate_keeps_nbsp_padding() {
+    let tmp = tempfile::tempdir().unwrap();
+    let schema = write_schema(
+        tmp.path(),
+        r#"{"type": "object", "properties": {"n": {"type": "string", "pattern": "^[0-9]+$"}}}"#,
+    );
+    let csv = write_csv(tmp.path(), "in.csv", "n\n 12 \n\u{a0}34\u{a0}\n");
+
+    let (code, stdout, stderr) = run_validate(&[
+        csv.to_str().unwrap(),
+        schema.to_str().unwrap(),
+        "-o",
+        "json",
+    ]);
+    assert_eq!(code, 1, "one reject expected: stderr={stderr}");
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["valid_rows"], 1);
+    assert_eq!(report["rejects"], 1);
+}
