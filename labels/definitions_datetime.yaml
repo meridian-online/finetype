@@ -3947,13 +3947,18 @@ datetime.date.chinese_ymd:
     ISO-like; the parse accepts padded and unpadded fields alike.
 
 datetime.date.korean_ymd:
-  title: Korean Standard Date
+  title: Korean Character Date
   description: >
     A date written with the Korean characters for year, month and day, such as
-    2024년 1월 15일. You'll meet it in Korean government and institutional data.
+    2024년 1월 15일. You'll meet it in Korean-language data.
 
-    Year-Month-Day with Korean character delimiters and spaces.
-    Standard in Korean government and institutional data.
+    Year-Month-Day with Korean character delimiters and spaces. It is not
+    the official-document form: South Korea's Regulation on the Operation
+    and Innovation of Administrative Affairs has dates in official documents
+    written in numerals, with the characters for year, month and day left out
+    and a period in their place, as in 2001. 11. 29., where the trailing
+    period and the spaces are part of the form. This type does not cover
+    that dotted form.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3975,9 +3980,13 @@ datetime.date.korean_ymd:
     - "2023\uB144 12\uC6D4 25\uC77C"
     - "2022\uB144 6\uC6D4 1\uC77C"
   icon: calendar
-  references: null
+  references:
+    - title: "Regulation on the Operation and Innovation of Administrative Affairs (South Korea)"
+      link: "https://www.nepla.ai/law/%ED%96%89%EC%A0%95%EC%97%85%EB%AC%B4%EC%9D%98-%EC%9A%B4%EC%98%81-%EB%B0%8F-%ED%98%81%EC%8B%A0%EC%97%90-%EA%B4%80%ED%95%9C-%EA%B7%9C%EC%A0%95"
+    - title: "Date and time notation in South Korea (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Date_and_time_notation_in_South_Korea"
   notes: >
-    New in format coverage expansion. Korean standard date with Unicode
+    New in format coverage expansion. Korean date with Unicode
     delimiters. Transform strips Korean characters and parses as ISO-like.
 
 datetime.date.jp_era_short:
