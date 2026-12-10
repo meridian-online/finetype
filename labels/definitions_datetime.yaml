@@ -546,10 +546,12 @@ datetime.timestamp.dmy_dash_24h:
     Dash-separated sibling of dmy_hm and dot_dmy_24h. Accepts minute or
     second precision; recovered deterministically by
     datetime_format_refinement when column-wide field ranges prove day-first
-    order. frictionless.format fixes day-first %d-%m-%Y %H:%M by default, and
-    profile -o datapackage selects format_string_alt (%d-%m-%Y %H:%M:%S) on
-    second-precision columns so Frictionless readers never fall back to
-    month-first dateutil parsing.
+    order. frictionless.format fixes day-first %d-%m-%Y %H:%M on minute-only
+    columns, profile -o datapackage selects format_string_alt
+    (%d-%m-%Y %H:%M:%S) on second-only columns, and mixed-precision columns
+    fall back to string with the fitted pattern constraint so no row is
+    rejected and Frictionless readers never fall back to month-first dateutil
+    parsing.
 
 datetime.timestamp.iso_microseconds:
   title: ISO Datetime with Microseconds (no timezone)

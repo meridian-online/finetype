@@ -193,26 +193,32 @@ pub fn emit_datapackage(
     })
 }
 
-/// Pick the column-appropriate Frictionless `format` when a datetime leaf
-/// carries a Python-strptime-compatible `format_string_alt` (for example,
-/// `datetime.timestamp.dmy_dash_24h` publishing `%d-%m-%Y %H:%M` on
-/// minute-precision columns and `%d-%m-%Y %H:%M:%S` on second-precision ones,
-/// keeping day-first order explicit for Frictionless readers).
-fn resolved_datetime_format(
-    published: &crate::taxonomy::LabelPublication,
+/// Adjust a datetime field's Frictionless `type` and `format` for leaves that
+/// carry a Python-strptime-compatible `format_string_alt` (such as
+/// `datetime.timestamp.dmy_dash_24h`):
+/// - Pure primary columns keep `type: "datetime"` and `published.format`.
+/// - Pure alternate columns keep `type: "datetime"` and emit `format_string_alt`.
+/// - Columns that mix both precisions cannot be parsed by any single `strptime`
+///   string (and `format: any` would hand day-first values to month-first
+///   `dateutil` parsing), so they fall back to `type: "string"` with no `format`
+///   and the fitted `pattern` routed into `constraints`.
+fn resolve_datetime_publication(
+    published: &mut crate::taxonomy::LabelPublication,
     def: Option<&crate::taxonomy::Definition>,
     values: &[String],
-) -> Option<String> {
-    let primary = published.format.as_deref()?;
+) {
+    let Some(primary) = published.format.as_deref() else {
+        return;
+    };
     if published.ftype != "datetime" || primary == "any" || primary == "default" {
-        return Some(primary.to_string());
+        return;
     }
     let Some(alt) = def.and_then(|d| d.format_string_alt.as_deref()) else {
-        return Some(primary.to_string());
+        return;
     };
     // Skip DuckDB-only / non-Python strptime directives (`%g`, `%-...`).
     if alt.contains("%g") || alt.contains("%-") {
-        return Some(primary.to_string());
+        return;
     }
     let present: Vec<&str> = values
         .iter()
@@ -220,7 +226,7 @@ fn resolved_datetime_format(
         .filter(|v| !v.is_empty())
         .collect();
     if present.is_empty() {
-        return Some(primary.to_string());
+        return;
     }
     let primary_hits = present
         .iter()
@@ -230,10 +236,26 @@ fn resolved_datetime_format(
         .iter()
         .filter(|v| crate::validation_veto::parses_under(v, alt))
         .count();
-    if alt_hits > primary_hits {
-        Some(alt.to_string())
-    } else {
-        Some(primary.to_string())
+    if primary_hits == 0 && alt_hits > 0 {
+        published.format = Some(alt.to_string());
+    } else if primary_hits > 0 && alt_hits > 0 {
+        // Mixed-precision column: no single strptime string parses every row.
+        // Fall back to `string` and re-route constraints under string vocabulary
+        // so the fitted `pattern` lives in `constraints` and every row validates.
+        published.ftype = "string".to_string();
+        published.format = None;
+        if let Some(vocabulary) = crate::frictionless_vocabulary::constraint_vocabulary("string") {
+            let mut all = Map::new();
+            all.append(&mut published.constraints);
+            all.append(&mut published.unsupported_constraints);
+            for (keyword, value) in all {
+                if vocabulary.contains(&keyword.as_str()) {
+                    published.constraints.insert(keyword, value);
+                } else {
+                    published.unsupported_constraints.insert(keyword, value);
+                }
+            }
+        }
     }
 }
 
@@ -257,13 +279,14 @@ fn field_object(col: &DatapackageColumn<'_>, taxonomy: &Taxonomy, enum_threshold
     // one function in `finetype-core` that decides what a label publishes. A
     // nomination reaches this emitter as a label and nothing else, so it takes
     // exactly this route and there is no second constraint path to bypass it.
-    let published = taxonomy.publication_for(
+    let mut published = taxonomy.publication_for(
         col.label,
         PatternSource::Observed(fit.as_ref().and_then(|f| f.published())),
     );
+    resolve_datetime_publication(&mut published, def, col.values);
     let ftype = published.ftype.as_str();
     field.insert("type".into(), json!(ftype));
-    if let Some(fmt) = resolved_datetime_format(&published, def, col.values) {
+    if let Some(fmt) = &published.format {
         field.insert("format".into(), json!(fmt));
     }
 
@@ -978,6 +1001,7 @@ test.display.shown:
         let taxonomy = Taxonomy::embedded().unwrap();
         let mins: Vec<String> = vec!["15-05-2024 16:00".into(), "05-03-2024 08:30".into()];
         let secs: Vec<String> = vec!["28-11-2024 07:29:32".into(), "05-03-2024 16:00:00".into()];
+        let mixed: Vec<String> = vec!["15-05-2024 16:00".into(), "28-11-2024 07:29:32".into()];
         let cols = vec![
             DatapackageColumn {
                 name: "minute_ts",
@@ -995,10 +1019,29 @@ test.display.shown:
                 locale: None,
                 nominated: false,
             },
+            DatapackageColumn {
+                name: "mixed_ts",
+                label: "datetime.timestamp.dmy_dash_24h",
+                values: &mixed,
+                confidence: Some(0.99),
+                locale: None,
+                nominated: false,
+            },
         ];
         let pkg = emit_datapackage(&cols, &meta(), &taxonomy, 32);
         let fields = pkg["resources"][0]["schema"]["fields"].as_array().unwrap();
+        assert_eq!(fields[0]["type"], json!("datetime"));
         assert_eq!(fields[0]["format"], json!("%d-%m-%Y %H:%M"));
+        assert_eq!(fields[1]["type"], json!("datetime"));
         assert_eq!(fields[1]["format"], json!("%d-%m-%Y %H:%M:%S"));
+        // Mixed-precision column falls back to string + fitted pattern constraint
+        // so neither precision is rejected and day/month order is never swapped.
+        assert_eq!(fields[2]["type"], json!("string"));
+        assert!(fields[2].get("format").is_none());
+        assert!(fields[2]["constraints"]["pattern"].is_string());
+        assert_eq!(
+            fields[2]["x-finetype-label"],
+            json!("datetime.timestamp.dmy_dash_24h")
+        );
     }
 }
