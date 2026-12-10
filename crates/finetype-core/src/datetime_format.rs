@@ -108,30 +108,6 @@ fn chk_ymd_hm12_opt_s(c: &regex::Captures) -> bool {
         && c.get(6)
             .is_none_or(|m| m.as_str().parse::<u32>().is_ok_and(ok_minsec))
 }
-fn chk_mdy_hm12(c: &regex::Captures) -> bool {
-    ok_month(n(c, 1))
-        && ok_day(n(c, 2))
-        && ok_year4(n(c, 3))
-        && ok_hour12(n(c, 4))
-        && ok_minsec(n(c, 5))
-}
-fn chk_mdy_hms12(c: &regex::Captures) -> bool {
-    ok_month(n(c, 1))
-        && ok_day(n(c, 2))
-        && ok_year4(n(c, 3))
-        && ok_hour12(n(c, 4))
-        && ok_minsec(n(c, 5))
-        && ok_minsec(n(c, 6))
-}
-fn chk_dmy_hm_opt_s(c: &regex::Captures) -> bool {
-    ok_day(n(c, 1))
-        && ok_month(n(c, 2))
-        && ok_year4(n(c, 3))
-        && ok_hour(n(c, 4))
-        && ok_minsec(n(c, 5))
-        && c.get(6)
-            .is_none_or(|m| m.as_str().parse::<u32>().is_ok_and(ok_minsec))
-}
 fn chk_ctime_offset(c: &regex::Captures) -> bool {
     let day_ok = c
         .get(1)
@@ -165,8 +141,11 @@ fn chk_true(_c: &regex::Captures) -> bool {
     true
 }
 
-/// The ordered format table. Order is irrelevant for correctness (formats are mutually
-/// exclusive per value) but groups related shapes for readability.
+/// The ordered format table. Most entries are mutually exclusive per value, EXCEPT the
+/// `*_millis*` (exact 3-digit fraction) and `*_micros*` (1..=6-digit fraction) siblings,
+/// which overlap on 3-digit fractions. `detect_datetime_format` breaks hit-count ties in
+/// favour of the earlier entry via strict `hits > b`, so every `*_millis*` entry MUST
+/// stay before its `*_micros*` sibling.
 fn formats() -> &'static [Format] {
     static FORMATS: OnceLock<Vec<Format>> = OnceLock::new();
     FORMATS.get_or_init(|| {
@@ -339,24 +318,6 @@ fn formats() -> &'static [Format] {
                 r"^(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2}):(\d{2})$",
                 chk_ymd_hms,
             ),
-            f(
-                "datetime.timestamp.mdy_12h_seconds",
-                true,
-                r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2}) [APap][Mm]$",
-                chk_mdy_hms12,
-            ),
-            f(
-                "datetime.timestamp.mdy_12h",
-                true,
-                r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}) [APap][Mm]$",
-                chk_mdy_hm12,
-            ),
-            f(
-                "datetime.timestamp.dmy_dash_24h",
-                true,
-                r"^(\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2})(?::(\d{2}))?$",
-                chk_dmy_hm_opt_s,
-            ),
             // ── ctime with offset or zone abbreviation ──
             f(
                 "datetime.timestamp.ctime_offset",
@@ -524,8 +485,10 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
     }
     let total = values.len() as f64;
 
-    // Pass 1: exact, per-value-unambiguous formats. Each value matches at most one, so the
-    // winner is simply the format the most values match, provided it clears threshold.
+    // Pass 1: per-value-unambiguous formats (plus overlapping `*_millis*`/`*_micros*`
+    // pairs where table order decides ties via strict `hits > b`, so exact 3-digit
+    // columns stay on `*_millis*` while 1, 2, 4, 5, 6-digit or mixed columns win
+    // `*_micros*`).
     let mut best: Option<(&Format, usize)> = None;
     for fmt in formats() {
         let hits = values.iter().filter(|v| matches(fmt, v)).count();
@@ -550,9 +513,10 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
         }
     }
 
-    // Pass 3: single-sided slash timestamps (`dmy_hm`, `mdy_24h`), resolved only when
-    // column-wide field ranges prove the day/month order.
-    if let Some(leaf) = resolve_unambiguous_slash_timestamp(&values) {
+    // Pass 3: single-sided regional slash/dash timestamps (`dmy_hm`, `mdy_24h`,
+    // `dmy_dash_24h`, `mdy_12h_seconds`, `mdy_12h`), resolved only when column-wide
+    // field ranges prove the day/month order so locale is never guessed.
+    if let Some(leaf) = resolve_unambiguous_regional_timestamp(&values) {
         return Some(DetectedDatetime {
             leaf,
             delimited: true,
@@ -562,72 +526,115 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
     None
 }
 
-/// Resolve `dmy_hm` (`D/M/YYYY H:MM`) and `mdy_24h` (`M/D/YYYY H:MM:SS`) only when
-/// at least one value proves the day/month order (`f1 > 12` for DMY, `f2 > 12` for MDY)
-/// and no value contradicts it. Ambiguous columns (all fields <= 12) return `None` so
+/// A regional timestamp whose taxonomy has only one day/month side (`day_first = true`
+/// for DMY, `false` for MDY). Capture groups 1, 2, 3 are always `(f1, f2, year)`; `check_time`
+/// validates the trailing time capture groups.
+struct SingleSidedTimestamp {
+    leaf: &'static str,
+    re: Regex,
+    day_first: bool,
+    check_time: fn(&regex::Captures) -> bool,
+}
+
+fn single_sided_timestamps() -> &'static [SingleSidedTimestamp] {
+    static FAMS: OnceLock<Vec<SingleSidedTimestamp>> = OnceLock::new();
+    FAMS.get_or_init(|| {
+        let chk_hm24 = |c: &regex::Captures| ok_hour(n(c, 4)) && ok_minsec(n(c, 5));
+        let chk_hms24 =
+            |c: &regex::Captures| ok_hour(n(c, 4)) && ok_minsec(n(c, 5)) && ok_minsec(n(c, 6));
+        let chk_hm24_opt_s = |c: &regex::Captures| {
+            ok_hour(n(c, 4))
+                && ok_minsec(n(c, 5))
+                && c.get(6)
+                    .is_none_or(|m| m.as_str().parse::<u32>().is_ok_and(ok_minsec))
+        };
+        let chk_hm12 = |c: &regex::Captures| ok_hour12(n(c, 4)) && ok_minsec(n(c, 5));
+        let chk_hms12 =
+            |c: &regex::Captures| ok_hour12(n(c, 4)) && ok_minsec(n(c, 5)) && ok_minsec(n(c, 6));
+        vec![
+            SingleSidedTimestamp {
+                leaf: "datetime.timestamp.dmy_hm",
+                re: Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2})$")
+                    .expect("dmy_hm regex compiles"),
+                day_first: true,
+                check_time: chk_hm24,
+            },
+            SingleSidedTimestamp {
+                leaf: "datetime.timestamp.mdy_24h",
+                re: Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})$")
+                    .expect("mdy_24h regex compiles"),
+                day_first: false,
+                check_time: chk_hms24,
+            },
+            SingleSidedTimestamp {
+                leaf: "datetime.timestamp.dmy_dash_24h",
+                re: Regex::new(r"^(\d{1,2})-(\d{1,2})-(\d{4}) (\d{1,2}):(\d{2})(?::(\d{2}))?$")
+                    .expect("dmy_dash_24h regex compiles"),
+                day_first: true,
+                check_time: chk_hm24_opt_s,
+            },
+            SingleSidedTimestamp {
+                leaf: "datetime.timestamp.mdy_12h_seconds",
+                re: Regex::new(
+                    r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2}) [APap][Mm]$",
+                )
+                .expect("mdy_12h_seconds regex compiles"),
+                day_first: false,
+                check_time: chk_hms12,
+            },
+            SingleSidedTimestamp {
+                leaf: "datetime.timestamp.mdy_12h",
+                re: Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}) [APap][Mm]$")
+                    .expect("mdy_12h regex compiles"),
+                day_first: false,
+                check_time: chk_hm12,
+            },
+        ]
+    })
+}
+
+/// Resolve single-sided regional timestamps only when at least one value proves the
+/// expected day/month order (`f1 > 12 && f2 <= 12` for DMY, `f2 > 12 && f1 <= 12` for MDY)
+/// and no value contradicts it. Ambiguous columns (every field <= 12) return `None` so
 /// locale is never guessed.
-fn resolve_unambiguous_slash_timestamp(values: &[&str]) -> Option<&'static str> {
-    static DMY_HM: OnceLock<Regex> = OnceLock::new();
-    static MDY_24H: OnceLock<Regex> = OnceLock::new();
-    let dmy_hm = DMY_HM.get_or_init(|| {
-        Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2})$")
-            .expect("dmy_hm regex compiles")
-    });
-    let mdy_24h = MDY_24H.get_or_init(|| {
-        Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})$")
-            .expect("mdy_24h regex compiles")
-    });
-
-    let mut dmy_hits = 0usize;
-    let mut dmy_proven = false;
-    let mut dmy_contradicted = false;
-    let mut mdy_hits = 0usize;
-    let mut mdy_proven = false;
-    let mut mdy_contradicted = false;
-
-    for v in values {
-        if let Some(c) = dmy_hm.captures(v) {
-            let (f1, f2, y, h, m) = (n(&c, 1), n(&c, 2), n(&c, 3), n(&c, 4), n(&c, 5));
-            if ok_year4(y)
-                && (1..=31).contains(&f1)
-                && (1..=31).contains(&f2)
-                && ok_hour(h)
-                && ok_minsec(m)
+fn resolve_unambiguous_regional_timestamp(values: &[&str]) -> Option<&'static str> {
+    let min_hits = (values.len() as f64) * MATCH_THRESHOLD;
+    for fam in single_sided_timestamps() {
+        let mut hits = 0usize;
+        let mut proven = false;
+        let mut contradicted = false;
+        for v in values {
+            let Some(c) = fam.re.captures(v) else {
+                continue;
+            };
+            let (f1, f2, y) = (n(&c, 1), n(&c, 2), n(&c, 3));
+            if !ok_year4(y)
+                || !(1..=31).contains(&f1)
+                || !(1..=31).contains(&f2)
+                || !(fam.check_time)(&c)
             {
-                dmy_hits += 1;
+                continue;
+            }
+            hits += 1;
+            if fam.day_first {
                 if f1 > 12 && f2 <= 12 {
-                    dmy_proven = true;
+                    proven = true;
                 }
                 if f2 > 12 {
-                    dmy_contradicted = true;
+                    contradicted = true;
                 }
-            }
-        } else if let Some(c) = mdy_24h.captures(v) {
-            let (f1, f2, y, h, m, s) = (n(&c, 1), n(&c, 2), n(&c, 3), n(&c, 4), n(&c, 5), n(&c, 6));
-            if ok_year4(y)
-                && (1..=31).contains(&f1)
-                && (1..=31).contains(&f2)
-                && ok_hour(h)
-                && ok_minsec(m)
-                && ok_minsec(s)
-            {
-                mdy_hits += 1;
+            } else {
                 if f2 > 12 && f1 <= 12 {
-                    mdy_proven = true;
+                    proven = true;
                 }
                 if f1 > 12 {
-                    mdy_contradicted = true;
+                    contradicted = true;
                 }
             }
         }
-    }
-
-    let min_hits = (values.len() as f64) * MATCH_THRESHOLD;
-    if dmy_proven && !dmy_contradicted && (dmy_hits as f64) >= min_hits {
-        return Some("datetime.timestamp.dmy_hm");
-    }
-    if mdy_proven && !mdy_contradicted && (mdy_hits as f64) >= min_hits {
-        return Some("datetime.timestamp.mdy_24h");
+        if proven && !contradicted && (hits as f64) >= min_hits {
+            return Some(fam.leaf);
+        }
     }
     None
 }
@@ -911,8 +918,9 @@ mod tests {
             leaves.push(fam.day_first_leaf);
             leaves.push(fam.month_first_leaf);
         }
-        leaves.push("datetime.timestamp.dmy_hm");
-        leaves.push("datetime.timestamp.mdy_24h");
+        for fam in single_sided_timestamps() {
+            leaves.push(fam.leaf);
+        }
         for leaf in leaves {
             assert!(
                 tax.get(leaf).is_some(),
@@ -1009,7 +1017,15 @@ mod tests {
             leaf(&["5/19/2017 7:43:00", "12/31/2019 23:59:59"]),
             Some("datetime.timestamp.mdy_24h")
         );
+        // Undecidable regional slash/dash timestamps (every field <= 12) stay None
+        // so locale is never guessed.
         assert_eq!(det(&["05/06/2020 06:49", "01/02/2020 14:30"]), None);
         assert_eq!(det(&["05/06/2020 06:49:00", "01/02/2020 14:30:00"]), None);
+        assert_eq!(det(&["05-06-2020 16:00", "01-02-2020 14:30"]), None);
+        assert_eq!(det(&["05/06/2020 04:30 PM", "01/02/2020 09:15 AM"]), None);
+        assert_eq!(
+            det(&["05/06/2020 04:30:40 PM", "01/02/2020 09:15:00 AM"]),
+            None
+        );
     }
 }
