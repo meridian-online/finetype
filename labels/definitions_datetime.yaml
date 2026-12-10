@@ -521,7 +521,7 @@ datetime.timestamp.dmy_dash_24h:
   broad_type: TIMESTAMP
   frictionless:
     type: datetime
-    format: "%d-%m-%Y %H:%M"
+    format: any
   display:
     time: "%d-%m-%Y %H:%M"
   format_string: "%d-%m-%Y %H:%M"
@@ -3090,7 +3090,7 @@ datetime.timestamp.sql_utc:
   broad_type: TIMESTAMPTZ
   frictionless:
     type: datetime
-    format: "%Y-%m-%d %H:%M:%S %Z"
+    format: any
   display:
     time: "%Y-%m-%d %H:%M:%S %Z"
   format_string: "%Y-%m-%d %H:%M:%S %Z"
@@ -3129,7 +3129,7 @@ datetime.timestamp.ymd_12h:
   broad_type: TIMESTAMP
   frictionless:
     type: datetime
-    format: "%Y-%m-%d %I:%M %p"
+    format: any
   display:
     time: "%Y-%m-%d %I:%M %p"
   format_string: "%Y-%m-%d %I:%M %p"
