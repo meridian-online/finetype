@@ -521,7 +521,7 @@ datetime.timestamp.dmy_dash_24h:
   broad_type: TIMESTAMP
   frictionless:
     type: datetime
-    format: any
+    format: "%d-%m-%Y %H:%M"
   display:
     time: "%d-%m-%Y %H:%M"
   format_string: "%d-%m-%Y %H:%M"
@@ -537,7 +537,7 @@ datetime.timestamp.dmy_dash_24h:
   samples:
     - "15-05-2024 16:00"
     - "31-12-2019 23:59"
-    - "28-11-2024 07:29:32"
+    - "28-11-2024 7:29"
   icon: clock
   references:
     - title: "Date format by country - Europe"
@@ -545,7 +545,11 @@ datetime.timestamp.dmy_dash_24h:
   notes: >
     Dash-separated sibling of dmy_hm and dot_dmy_24h. Accepts minute or
     second precision; recovered deterministically by
-    datetime_format_refinement when day/month ranges fit day-first order.
+    datetime_format_refinement when column-wide field ranges prove day-first
+    order. frictionless.format fixes day-first %d-%m-%Y %H:%M so Frictionless
+    readers do not fall back to month-first dateutil parsing; second-precision
+    values (:SS) are not parsed by that single strptime string and are cast
+    through transform.
 
 datetime.timestamp.iso_microseconds:
   title: ISO Datetime with Microseconds (no timezone)
