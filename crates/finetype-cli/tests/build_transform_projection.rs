@@ -1063,6 +1063,31 @@ fn chinese_ymd_transform_casts_padded_and_unpadded_values() {
 
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn amount_space_transform_strips_every_grouping_space() {
+    let tax = test_taxonomy();
+    let label = "finance.currency.amount_space";
+    // French has grouped with the narrow no-break space (U+202F) since CLDR 34;
+    // older data uses the no-break space (U+00A0) or a plain space.
+    for value in [
+        "1 234,56 \u{20ac}",
+        "1\u{a0}234,56\u{a0}\u{20ac}",
+        "1\u{202f}234,56\u{a0}\u{20ac}",
+        "1\u{202f}234,56\u{202f}\u{20ac}",
+    ] {
+        assert_eq!(
+            run_transform(&tax, label, value, ""),
+            "1234.56",
+            "{value:?}"
+        );
+    }
+    assert_eq!(
+        run_transform(&tax, label, "-1\u{202f}234,56 \u{20ac}", ""),
+        "-1234.56"
+    );
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
 fn amount_multisym_transform_strips_a_trailing_symbol() {
     let tax = test_taxonomy();
     let label = "finance.currency.amount_multisym";

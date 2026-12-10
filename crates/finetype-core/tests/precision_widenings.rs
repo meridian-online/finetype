@@ -2747,6 +2747,27 @@ fn iana_rejects_undefined_forms() {
     );
 }
 
+/// French has grouped thousands with the narrow no-break space (U+202F) since
+/// CLDR 34, replacing the no-break space (U+00A0); both, and a plain space,
+/// stay valid group separators.
+#[test]
+fn amount_space_accepts_each_grouping_space() {
+    assert_pattern_boundary(
+        "finance.currency.amount_space",
+        &[
+            "1 234,56 \u{20ac}",
+            "1\u{a0}234,56\u{a0}\u{20ac}",
+            "1\u{202f}234,56\u{a0}\u{20ac}",
+            "1\u{202f}234,56\u{202f}\u{20ac}",
+            "-1\u{202f}234\u{202f}567,89 \u{20ac}",
+        ],
+        &[
+            "1\u{202f}23,56 \u{20ac}",
+            "1\u{202f}\u{202f}234,56 \u{20ac}",
+        ],
+    );
+}
+
 const AMOUNT_MULTISYM_LABEL: &str = "finance.currency.amount_multisym";
 
 /// CLDR writes the symbol after the number for Czech (`1 234,56 Kč`), Polish
