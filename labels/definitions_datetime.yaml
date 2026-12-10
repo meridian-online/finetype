@@ -2874,9 +2874,13 @@ datetime.timestamp.ctime:
     A date and time in the C ctime form, such as Mon Jan 15 14:30:00 2024.
     You'll meet it in Unix tools, program output and older logs.
 
-    Output of C ctime() and asctime() functions, Python datetime.ctime(),
-    Ruby Time#to_s. Day-of-week abbreviation, month abbreviation,
-    space-padded day, 24-hour time, then 4-digit year.
+    Output of C ctime() and asctime() functions, Python datetime.ctime()
+    and time.asctime(), and Ruby Time#ctime. Day-of-week abbreviation,
+    month abbreviation, day, 24-hour time, then 4-digit year. Every field
+    has a fixed width, so the string is always 24 characters (C adds a
+    newline). The algorithm POSIX gives for asctime() prints the day with
+    %3d, so a single-digit day is padded with a space and follows the month
+    after two spaces, as in Python's example Wed Jun  9 04:26:40 1993.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2884,7 +2888,7 @@ datetime.timestamp.ctime:
     type: datetime
     format: "any"
   display:
-    time: "%a %b %-d %H:%M:%S %Y"
+    time: "%a %b %e %H:%M:%S %Y"
   format_string: "%a %b %-d %H:%M:%S %Y"
   transform: "strptime({col}, '%a %b %-d %H:%M:%S %Y')"
   transform_ext: null
@@ -2901,10 +2905,17 @@ datetime.timestamp.ctime:
     - "Tue Dec 31 23:59:59 2019"
     - "Sat Jun  1 08:15:30 2024"
   icon: clock
-  references: null
+  references:
+    - title: "POSIX asctime()"
+      link: "https://pubs.opengroup.org/onlinepubs/9799919799/functions/asctime.html"
+    - title: "Python time.asctime()"
+      link: "https://docs.python.org/3/library/time.html#time.asctime"
   notes: >
-    New in format coverage expansion. Unix tradition format. Day may be
-    space-padded. Python datetime.ctime(), C ctime()/asctime().
+    New in format coverage expansion. Unix tradition format. The source
+    pads a single-digit day with a space (%3d). DuckDB's strptime has no
+    space-padded day directive, so format_string uses %-d, which reads
+    the padded day because the extra space is skipped. The display block
+    uses d3's %e, which writes the day space-padded as the source does.
 
 datetime.timestamp.ctime_offset:
   title: C ctime with Numeric Offset
