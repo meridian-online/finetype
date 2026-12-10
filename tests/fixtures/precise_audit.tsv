@@ -105,7 +105,7 @@ datetime.timestamp.sql_minutes	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$	true
 datetime.timestamp.sql_standard	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$	true
 datetime.timestamp.sql_utc	false	^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})? (?:UTC|GMT)$	true
 datetime.timestamp.syslog_bsd	false	^[A-Z][a-z]{2} [\s\d]\d \d{2}:\d{2}:\d{2}$	true
-datetime.timestamp.ymd_12h	false	^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(?::\d{2})? [APap][Mm]$	true
+datetime.timestamp.ymd_12h	false	^\d{4}-\d{2}-\d{2} (?:0?[1-9]|1[0-2]):[0-5]\d(?::[0-5]\d)? [APap][Mm]$	true
 finance.banking.aba_routing	false	^(0[0-9]|1[0-2]|2[1-9]|3[0-2]|6[1-9]|7[0-2]|80)\d{7}$	true
 finance.banking.bsb	false	^\d{3}-\d{3}$	true
 finance.banking.iban	false	^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$	false

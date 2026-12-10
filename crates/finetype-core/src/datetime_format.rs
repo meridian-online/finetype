@@ -7,15 +7,23 @@
 //! sub-leaf even when it correctly sees "this is a timestamp". This module replaces that
 //! guess with a deterministic value-based reading.
 //!
-//! ## Why exact-anchored regexes, not optional suffixes
+//! ## Anchored regexes, precision tie-breaking, and regional disambiguation
 //!
-//! Every format below is anchored `^…$` with EXACT field widths and no optional trailing
-//! groups. Consequence: a value matches AT MOST ONE format (a `…:00.123` millisecond
-//! value matches only the millis regex, never the plain-second one). So there is no
-//! specificity-ordering hazard — detection is simply "which single format does ≥95% of
-//! the column match". A genuinely mixed column (some millis, some not) matches no single
-//! format at threshold and we assert nothing, leaving the model's guess intact. That is
-//! the safe default: we only override when the values speak with one voice.
+//! Every format below is anchored `^…$` and field-range checked, so most formats are
+//! mutually exclusive per value. Two deliberate refinements sit on top of that:
+//!
+//! - **Millisecond vs microsecond overlap:** `*_millis*` (exact 3-digit fraction) and
+//!   `*_micros*` (1..=6-digit fraction) overlap on 3-digit fractions. Pass 1 breaks
+//!   hit-count ties in favour of the earlier table entry via strict `hits > b`, so each
+//!   `*_millis*` entry precedes its `*_micros*` sibling: a pure 3-digit column wins
+//!   `*_millis*`, while a 1, 2, 4, 5, 6-digit or mixed-precision fractional column wins
+//!   `*_micros*`. A column mixing fractional and non-fractional values (e.g. millis and
+//!   plain seconds) still clears no single format at threshold and asserts nothing.
+//! - **Column-wide locale disambiguation:** Pass 2 resolves two-sided slash/dash dates
+//!   (`dmy_slash`/`mdy_slash`, `dmy_dash`/`mdy_dash`), and Pass 3 resolves single-sided
+//!   regional slash/dash timestamps (`dmy_hm`, `mdy_24h`, `dmy_dash_24h`,
+//!   `mdy_12h_seconds`, `mdy_12h`), both requiring at least one value with a field above
+//!   12 and zero contradictions so locale is never guessed.
 //!
 //! ## Over-emission safety
 //!

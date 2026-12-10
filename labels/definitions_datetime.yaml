@@ -3139,7 +3139,7 @@ datetime.timestamp.ymd_12h:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2} \\d{1,2}:\\d{2}(?::\\d{2})? [APap][Mm]$"
+    pattern: "^\\d{4}-\\d{2}-\\d{2} (?:0?[1-9]|1[0-2]):[0-5]\\d(?::[0-5]\\d)? [APap][Mm]$"
   tier: [TIMESTAMP, timestamp]
   aliases: []
   samples:
