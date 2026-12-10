@@ -3631,8 +3631,9 @@ datetime.date.dmy_short_dot:
     A day-first date with dots and a two-digit year, such as 15.01.24. You'll
     meet it in German and Central European data.
 
-    Day.Month.ShortYear with dot separators and 2-digit year.
-    CLDR de-DE short format (d.M.yy). Dot convention is nearly always DMY.
+    Day.Month.ShortYear with dot separators and 2-digit year. In the Unicode
+    CLDR locale data, the short date format for German (de) is dd.MM.yy, with
+    day and month zero-padded. Dot convention is nearly always DMY.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3657,9 +3658,11 @@ datetime.date.dmy_short_dot:
     - "31.12.23"
     - "01.06.00"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR German Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/de/ca-gregorian.json"
   notes: >
-    New in format coverage expansion. CLDR de-DE short format.
+    New in format coverage expansion. CLDR German (de) short format, dd.MM.yy.
 
 datetime.date.year_month:
   title: Year-Month (ISO truncated)
