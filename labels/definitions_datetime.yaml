@@ -203,7 +203,8 @@ datetime.timestamp.rfc_2822:
     and RSS feeds. Includes abbreviated weekday and month names. HTTP
     senders must generate dates in the IMF-fixdate form, which ends in GMT
     rather than a numeric offset. RFC 9110 gives Sun, 06 Nov 1994 08:49:37
-    GMT as an example of an IMF-fixdate.
+    GMT as an example of an IMF-fixdate. This type's cast reads a numeric
+    offset only, so a date ending in GMT does not convert through it.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMPTZ
