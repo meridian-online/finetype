@@ -13,6 +13,7 @@ mod device;
 pub mod embedding_aggregation;
 pub mod entity;
 pub mod features;
+pub mod identity;
 pub mod inference;
 pub mod label_category_map;
 pub mod model;
@@ -37,6 +38,7 @@ pub use embedding_aggregation::{
 };
 pub use entity::EntityClassifier;
 pub use features::{extract_features, FEATURE_DIM, FEATURE_NAMES};
+pub use identity::ModelIdentity;
 pub use inference::{ClassificationResult, ValueClassifier};
 pub use label_category_map::LabelCategoryMap;
 pub use model::{TextClassifier, TextClassifierConfig};

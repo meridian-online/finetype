@@ -39,7 +39,6 @@ pub const SAMPLES_CHECK_EXCEPTIONS: &[&str] = &[
     "datetime.date.dmy_space_full",
     "datetime.date.full_month_no_comma",
     "datetime.date.weekday_dmy_full",
-    "finance.crypto.bitcoin_address",
     "finance.currency.amount_apostrophe",
     "finance.currency.amount_code_prefix",
     "identity.person.weight",
@@ -224,8 +223,18 @@ impl Validation {
 
 /// Extract the body of an anchored regex (text between `^` and `$`),
 /// or `None` if the pattern isn't anchored.
+///
+/// A body ending in `[\s\S]*` is open at its end in all but name: the registry
+/// writes a prefix pattern that way so a whole-value reader (DuckDB's
+/// `regexp_full_match`) accepts what a search does. It reads as unanchored here,
+/// so writing the tail does not make a prefix pattern precise.
 fn anchored_body(pattern: &str) -> Option<&str> {
     let stripped = pattern.strip_prefix('^')?.strip_suffix('$')?;
+    if let Some(head) = stripped.strip_suffix("[\\s\\S]*") {
+        if !head.ends_with('\\') {
+            return None;
+        }
+    }
     Some(stripped)
 }
 
@@ -626,6 +635,7 @@ impl DdlInfo {
             // Date/Time types
             "DATE" => "DATE".to_string(),
             "TIMESTAMP" => "TIMESTAMP".to_string(),
+            "TIMESTAMP_NS" => "TIMESTAMP_NS".to_string(),
             "TIMESTAMPTZ" => "TIMESTAMP WITH TIME ZONE".to_string(),
             "TIME" => "TIME".to_string(),
             "INTERVAL" => "INTERVAL".to_string(),
@@ -1941,6 +1951,11 @@ representation.discrete.categorical:
         // string. Treat as imprecise.
         let v = validation_with_pattern(r"[A-Z]{2}");
         assert!(!v.is_precise(), "unanchored patterns must NOT be precise");
+        let open_tail = validation_with_pattern(r"^Mozilla/[\s\S]*$");
+        assert!(
+            !open_tail.is_precise(),
+            "a prefix written with a `[\\s\\S]*$` tail must NOT be precise"
+        );
     }
 
     #[test]
@@ -1987,7 +2002,8 @@ representation.discrete.categorical:
 
     #[test]
     fn dgd_ac01_real_imprecise_user_agent() {
-        // From labels/definitions_technology.yaml (technology.internet.user_agent).
+        // technology.internet.user_agent's pattern as labels/ carried it before it
+        // gained its `[\s\S]*$` tail.
         let v = validation_with_pattern(
             r"^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)",
         );
@@ -1999,7 +2015,7 @@ representation.discrete.categorical:
 
     #[test]
     fn dgd_ac01_real_imprecise_wkt() {
-        // From labels/definitions_geography.yaml (geography.format.wkt).
+        // An earlier form of geography.format.wkt's pattern, open at its end.
         let v = validation_with_pattern(
             r"^(POINT|LINESTRING|POLYGON|MULTI(POINT|LINESTRING|POLYGON)|GEOMETRYCOLLECTION)\s*(Z|M|ZM)?\s*(\(|EMPTY)",
         );
@@ -2410,6 +2426,14 @@ geography.address.postal_code:
         assert_eq!(
             DdlInfo::duckdb_type_from_broad_type("TIMESTAMP"),
             "TIMESTAMP"
+        );
+        assert_eq!(
+            DdlInfo::duckdb_type_from_broad_type("TIMESTAMP_NS"),
+            "TIMESTAMP_NS"
+        );
+        assert_eq!(
+            DdlInfo::duckdb_type_from_broad_type("TIMESTAMPTZ"),
+            "TIMESTAMP WITH TIME ZONE"
         );
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("DOUBLE"), "DOUBLE");
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("DATE"), "DATE");

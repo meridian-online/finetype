@@ -45,6 +45,12 @@ pub(crate) fn low_band_runner_up(
         .cloned()
 }
 
+/// One column's field object in the `-o arrow` output.
+fn arrow_field(p: &ColProfile) -> serde_json::Value {
+    let duckdb_type = p.broad_type.as_deref().unwrap_or("VARCHAR");
+    arrow_field_for(&p.name, duckdb_type, &p.label, p.transform.as_deref())
+}
+
 /// One column's object in the `-o json` output.
 ///
 /// A **nominated** column publishes `"nominated": true` and none of
@@ -1018,19 +1024,7 @@ pub(crate) fn cmd_profile(
             }
             OutputFormat::Arrow => {
                 // Arrow IPC JSON schema format
-                let fields: Vec<serde_json::Value> = profiles
-                    .iter()
-                    .map(|p| {
-                        let duckdb_type = p.broad_type.as_deref().unwrap_or("VARCHAR");
-                        let arrow_type = duckdb_to_arrow_type(duckdb_type);
-                        json!({
-                            "name": p.name,
-                            "type": arrow_type,
-                            "nullable": true,
-                            "children": [],
-                        })
-                    })
-                    .collect();
+                let fields: Vec<serde_json::Value> = profiles.iter().map(arrow_field).collect();
 
                 let schema = json!({
                     "fields": fields,
@@ -1416,5 +1410,21 @@ identity.person.email:
         assert_eq!(out.label, "identity.person.email");
         assert!(!out.nominated);
         assert_eq!(out.detected_locale.as_deref(), Some("EN_US"));
+    }
+
+    #[test]
+    fn arrow_field_carries_transform_decimal_precision_and_scale() {
+        let mut p = profile("finance.currency.amount_crypto", false);
+        p.name = "eth_amount".to_string();
+        p.broad_type = Some("DECIMAL".to_string());
+        p.transform =
+            Some("CAST(REGEXP_REPLACE({col}, '\\s*[A-Z]{2,5}$', '') AS DECIMAL(38,18))".into());
+
+        let field = arrow_field(&p);
+        assert_eq!(field["name"], "eth_amount");
+        assert_eq!(
+            field["type"],
+            json!({"name": "decimal", "precision": 38, "scale": 18, "bitWidth": 128})
+        );
     }
 }

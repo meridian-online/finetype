@@ -740,7 +740,7 @@ representation.file.file_size:
     bytes: true
   format_string: null
   transform: >
-    CASE REGEXP_EXTRACT({col}, '([A-Za-z]+)$', 1)
+    CAST(ROUND(CASE REGEXP_EXTRACT({col}, '([A-Za-z]+)$', 1)
       WHEN '' THEN 1
       WHEN 'B' THEN 1
       WHEN 'kB' THEN 1000
@@ -759,7 +759,7 @@ representation.file.file_size:
       WHEN 'TiB' THEN 1099511627776
       WHEN 'P' THEN 1125899906842624
       WHEN 'PiB' THEN 1125899906842624
-    END * CAST(REGEXP_EXTRACT({col}, '^([0-9.]+)', 1) AS DOUBLE)
+    END * CAST(REGEXP_EXTRACT({col}, '^([0-9.]+)', 1) AS DOUBLE)) AS BIGINT)
   transform_ext: null
   decompose:
     size: "CAST(REGEXP_EXTRACT({col}, '^([0-9.]+)', 1) AS DOUBLE)"

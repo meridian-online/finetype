@@ -106,9 +106,10 @@ def resolve_bin(binary_arg: str | None = None) -> str:
 
 def bin_version(binary: str) -> str:
     try:
-        return subprocess.run(
+        out = subprocess.run(
             [binary, "--version"], capture_output=True, text=True
         ).stdout.strip()
+        return out.splitlines()[0] if out else "?"
     except OSError:
         return "?"
 

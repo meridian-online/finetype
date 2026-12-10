@@ -331,17 +331,147 @@ pub(crate) fn levenshtein_distance(a: &str, b: &str) -> usize {
     prev[b_len]
 }
 
-/// Map DuckDB SQL type to Arrow DataType JSON representation.
+/// Parse `(precision, scale)` from a DuckDB `DECIMAL(p, s)` / `NUMERIC(p, s)`
+/// (or single-argument `DECIMAL(p)`, which defaults to scale 0) type specifier.
+///
+/// Rejects out-of-range Arrow decimal parameters (`precision` outside `1..=76`
+/// or `scale > precision`).
+fn parse_decimal_spec(spec: &str) -> Option<(u8, u8)> {
+    let trimmed = spec.trim();
+    let prefix = trimmed.get(..7)?;
+    if !(prefix.eq_ignore_ascii_case("DECIMAL") || prefix.eq_ignore_ascii_case("NUMERIC")) {
+        return None;
+    }
+    let rest = trimmed[7..].trim();
+    let inner = rest.strip_prefix('(')?.strip_suffix(')')?;
+    let mut parts = inner.split(',');
+    let precision: u8 = parts.next()?.trim().parse().ok()?;
+    let scale: u8 = match parts.next() {
+        Some(s) => s.trim().parse().ok()?,
+        None => 0,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    if (1..=76).contains(&precision) && scale <= precision {
+        Some((precision, scale))
+    } else {
+        None
+    }
+}
+
+/// Extract `(precision, scale)` from a DuckDB transform's final `DECIMAL(p, s)`
+/// or `NUMERIC(p, s)` cast.
+///
+/// Recognises both `CAST(... AS DECIMAL(p, s))` / `TRY_CAST(... AS DECIMAL(p, s))`
+/// and Postgres-style `...::DECIMAL(p, s)` at the end of the expression.
+/// Intermediate casts followed by further arithmetic (e.g.
+/// `CAST(... AS DECIMAL(18,4)) / 10000`) return `None`.
+pub(crate) fn decimal_precision_scale_from_transform(transform: &str) -> Option<(u8, u8)> {
+    let s = transform.trim().trim_end_matches(';').trim_end();
+
+    // Form 1: `... AS DECIMAL(p, s))` (closing paren of CAST / TRY_CAST).
+    if let Some(inside_cast) = s.strip_suffix(')').map(str::trim_end) {
+        if let Some((before_spec, spec)) = split_trailing_decimal_spec(inside_cast) {
+            let before_trimmed = before_spec.trim_end();
+            // Require keyword `AS` preceded by a non-identifier boundary and
+            // separated from the type name by at least one whitespace char.
+            if before_spec.len() > before_trimmed.len() {
+                if let Some(before_as) = strip_trailing_ascii_keyword(before_trimmed, "AS") {
+                    if before_as
+                        .chars()
+                        .last()
+                        .is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'))
+                    {
+                        return parse_decimal_spec(spec);
+                    }
+                }
+            }
+        }
+    }
+
+    // Form 2: `...::DECIMAL(p, s)`.
+    if let Some((before_spec, spec)) = split_trailing_decimal_spec(s) {
+        if before_spec.trim_end().ends_with("::") {
+            return parse_decimal_spec(spec);
+        }
+    }
+
+    None
+}
+
+/// If `s` ends with `DECIMAL(...)` or `NUMERIC(...)` (case-insensitive), split
+/// it into `(prefix_before_type, type_spec)`.
+fn split_trailing_decimal_spec(s: &str) -> Option<(&str, &str)> {
+    let s = s.trim_end();
+    if !s.ends_with(')') {
+        return None;
+    }
+    let open = s.rfind('(')?;
+    let before_open = s[..open].trim_end();
+    let type_start = before_open
+        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .map_or(0, |i| i + 1);
+    let type_name = &before_open[type_start..];
+    if type_name.eq_ignore_ascii_case("DECIMAL") || type_name.eq_ignore_ascii_case("NUMERIC") {
+        Some((&before_open[..type_start], &s[type_start..]))
+    } else {
+        None
+    }
+}
+
+/// Strip a trailing ASCII keyword (case-insensitive), returning the prefix before it.
+fn strip_trailing_ascii_keyword<'a>(s: &'a str, kw: &str) -> Option<&'a str> {
+    if s.len() < kw.len() {
+        return None;
+    }
+    let split = s.len() - kw.len();
+    if !s.is_char_boundary(split) {
+        return None;
+    }
+    if s[split..].eq_ignore_ascii_case(kw) {
+        Some(&s[..split])
+    } else {
+        None
+    }
+}
+
+/// Map DuckDB SQL type (and optional column transform) to Arrow DataType JSON representation.
 ///
 /// Uses the Arrow IPC JSON schema format compatible with arrow-rs and pyarrow.
-pub(crate) fn duckdb_to_arrow_type(duckdb_type: &str) -> serde_json::Value {
-    match duckdb_type {
+/// For `DECIMAL` types, precision and scale are derived from `duckdb_type` if
+/// parameterised (`DECIMAL(p,s)`), otherwise from the transform's final
+/// `DECIMAL(p,s)` cast, falling back to `(38, 10)`.
+pub(crate) fn duckdb_to_arrow_type(
+    duckdb_type: &str,
+    transform: Option<&str>,
+) -> serde_json::Value {
+    let base = duckdb_type
+        .split('(')
+        .next()
+        .unwrap_or(duckdb_type)
+        .trim()
+        .to_ascii_uppercase();
+    match base.as_str() {
         "VARCHAR" => json!({"name": "utf8"}),
         "DOUBLE" => json!({"name": "floatingpoint", "precision": "DOUBLE"}),
         "BIGINT" => json!({"name": "int", "bitWidth": 64, "isSigned": true}),
-        "DECIMAL" => json!({"name": "decimal", "precision": 38, "scale": 10, "bitWidth": 128}),
+        "DECIMAL" | "NUMERIC" => {
+            let (precision, scale) = parse_decimal_spec(duckdb_type)
+                .or_else(|| transform.and_then(decimal_precision_scale_from_transform))
+                .unwrap_or((38, 10));
+            let bit_width = if precision <= 38 { 128 } else { 256 };
+            json!({
+                "name": "decimal",
+                "precision": precision,
+                "scale": scale,
+                "bitWidth": bit_width,
+            })
+        }
         "DATE" => json!({"name": "date", "unit": "DAY"}),
         "TIMESTAMP" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": null}),
+        "TIMESTAMPTZ" => json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": "UTC"}),
+        "TIMESTAMP_NS" => json!({"name": "timestamp", "unit": "NANOSECOND", "timezone": null}),
         "TIME" => json!({"name": "time", "unit": "MICROSECOND", "bitWidth": 64}),
         "BOOLEAN" => json!({"name": "bool"}),
         "JSON" => json!({"name": "utf8"}),
@@ -349,6 +479,51 @@ pub(crate) fn duckdb_to_arrow_type(duckdb_type: &str) -> serde_json::Value {
         "LIST" => json!({"name": "list"}),
         _ => json!({"name": "utf8"}),
     }
+}
+
+/// Build an Arrow IPC JSON schema field for a profiled column.
+///
+/// `STRUCT` fields carry their child layout when known (today,
+/// `geography.coordinate.coordinates` produces `STRUCT(lat DOUBLE, lon DOUBLE)`),
+/// and fall back to `utf8` otherwise rather than emitting an empty `struct<>`.
+pub(crate) fn arrow_field_for(
+    name: &str,
+    duckdb_type: &str,
+    label: &str,
+    transform: Option<&str>,
+) -> serde_json::Value {
+    let base = duckdb_type
+        .split('(')
+        .next()
+        .unwrap_or(duckdb_type)
+        .trim()
+        .to_ascii_uppercase();
+    if base == "STRUCT" {
+        if label == "geography.coordinate.coordinates" {
+            let double = json!({"name": "floatingpoint", "precision": "DOUBLE"});
+            return json!({
+                "name": name,
+                "type": {"name": "struct"},
+                "nullable": true,
+                "children": [
+                    {"name": "lat", "type": double, "nullable": true, "children": []},
+                    {"name": "lon", "type": double, "nullable": true, "children": []},
+                ],
+            });
+        }
+        return json!({
+            "name": name,
+            "type": {"name": "utf8"},
+            "nullable": true,
+            "children": [],
+        });
+    }
+    json!({
+        "name": name,
+        "type": duckdb_to_arrow_type(duckdb_type, transform),
+        "nullable": true,
+        "children": [],
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -622,4 +797,167 @@ pub(crate) fn cmd_validate_value(
         .map_err(|e| anyhow::anyhow!("{}", e))?;
     println!("{}", if result.is_valid { "PASS" } else { "FAIL" });
     Ok(())
+}
+
+#[cfg(test)]
+mod arrow_type_tests {
+    use super::*;
+
+    #[test]
+    fn decimal_derives_precision_and_scale_from_final_cast() {
+        // amount_crypto: DECIMAL(38,18) preserves all 18 fractional places.
+        let crypto = duckdb_to_arrow_type(
+            "DECIMAL",
+            Some("CAST(REGEXP_REPLACE({col}, '\\s*[A-Z]{2,5}$', '') AS DECIMAL(38,18))"),
+        );
+        assert_eq!(
+            crypto,
+            json!({"name": "decimal", "precision": 38, "scale": 18, "bitWidth": 128})
+        );
+
+        // amount_code_prefix: DECIMAL(18,3).
+        let code_prefix = duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS DECIMAL(18,3))"));
+        assert_eq!(
+            code_prefix,
+            json!({"name": "decimal", "precision": 18, "scale": 3, "bitWidth": 128})
+        );
+
+        // Postgres-style cast and single-argument DECIMAL(p).
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("{col}::DECIMAL(12, 4)")),
+            json!({"name": "decimal", "precision": 12, "scale": 4, "bitWidth": 128})
+        );
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS numeric(18))")),
+            json!({"name": "decimal", "precision": 18, "scale": 0, "bitWidth": 128})
+        );
+
+        // Parameterised DuckDB type takes precedence over transform.
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL(20, 6)", Some("CAST({col} AS DECIMAL(18,2))")),
+            json!({"name": "decimal", "precision": 20, "scale": 6, "bitWidth": 128})
+        );
+
+        // Precision above 38 uses Arrow Decimal256.
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS DECIMAL(50, 10))")),
+            json!({"name": "decimal", "precision": 50, "scale": 10, "bitWidth": 256})
+        );
+    }
+
+    #[test]
+    fn decimal_falls_back_when_cast_is_absent_intermediate_or_invalid() {
+        let default = json!({"name": "decimal", "precision": 38, "scale": 10, "bitWidth": 128});
+
+        // No transform.
+        assert_eq!(duckdb_to_arrow_type("DECIMAL", None), default);
+
+        // Intermediate cast followed by arithmetic is not the final type.
+        assert_eq!(
+            duckdb_to_arrow_type(
+                "DECIMAL",
+                Some("CAST(REGEXP_REPLACE({col}, '\\s*(bps|bp)$', '') AS DECIMAL(18,4)) / 10000"),
+            ),
+            default
+        );
+
+        // Out-of-range precision or scale > precision falls back.
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS DECIMAL(0, 0))")),
+            default
+        );
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS DECIMAL(5, 10))")),
+            default
+        );
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("CAST({col} AS DECIMAL(80, 10))")),
+            default
+        );
+
+        // Word boundary on `AS`: `HAS DECIMAL(18,2))` is not an `AS` cast.
+        assert_eq!(
+            duckdb_to_arrow_type("DECIMAL", Some("HAS DECIMAL(18,2))")),
+            default
+        );
+    }
+
+    #[test]
+    fn every_decimal_taxonomy_label_resolves_its_cast_precision_and_scale() {
+        let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let labels_dir = manifest.parent().unwrap().parent().unwrap().join("labels");
+        let taxonomy = finetype_core::Taxonomy::from_directory(&labels_dir).expect("load taxonomy");
+
+        let mut seen = 0;
+        for (key, def) in taxonomy.definitions() {
+            if def.broad_type.as_deref() != Some("DECIMAL") {
+                continue;
+            }
+            seen += 1;
+            let tr = def
+                .transform
+                .as_deref()
+                .unwrap_or_else(|| panic!("{key} has DECIMAL broad_type without transform"));
+            let (p, s) = decimal_precision_scale_from_transform(tr)
+                .unwrap_or_else(|| panic!("{key}: could not parse DECIMAL(p,s) from {tr:?}"));
+            let arrow = duckdb_to_arrow_type("DECIMAL", Some(tr));
+            assert_eq!(arrow["precision"], json!(p), "{key}");
+            assert_eq!(arrow["scale"], json!(s), "{key}");
+            assert_eq!(arrow["bitWidth"], json!(128), "{key}");
+            match key.as_str() {
+                "finance.currency.amount_crypto" => assert_eq!((p, s), (38, 18), "{key}"),
+                "finance.currency.amount_code_prefix" => assert_eq!((p, s), (18, 3), "{key}"),
+                _ => assert_eq!((p, s), (18, 2), "{key}"),
+            }
+        }
+        assert!(
+            seen >= 11,
+            "expected at least 11 DECIMAL labels, got {seen}"
+        );
+    }
+
+    #[test]
+    fn arrow_field_coordinates_emits_lat_lon_struct_children() {
+        let field = arrow_field_for("coords", "STRUCT", "geography.coordinate.coordinates", None);
+        assert_eq!(field["name"], "coords");
+        assert_eq!(field["type"], json!({"name": "struct"}));
+        let children = field["children"].as_array().expect("struct children");
+        assert_eq!(children.len(), 2);
+        assert_eq!(children[0]["name"], "lat");
+        assert_eq!(
+            children[0]["type"],
+            json!({"name": "floatingpoint", "precision": "DOUBLE"})
+        );
+        assert_eq!(children[1]["name"], "lon");
+        assert_eq!(
+            children[1]["type"],
+            json!({"name": "floatingpoint", "precision": "DOUBLE"})
+        );
+    }
+
+    #[test]
+    fn arrow_field_unknown_struct_falls_back_to_utf8() {
+        let field = arrow_field_for("blob", "STRUCT", "some.other.struct", None);
+        assert_eq!(field["type"], json!({"name": "utf8"}));
+        assert_eq!(field["children"], json!([]));
+    }
+
+    #[test]
+    fn arrow_field_maps_timestamptz_and_timestamp_ns() {
+        let tz = arrow_field_for("ts", "TIMESTAMPTZ", "datetime.epoch.unix_seconds", None);
+        assert_eq!(
+            tz["type"],
+            json!({"name": "timestamp", "unit": "MICROSECOND", "timezone": "UTC"})
+        );
+        let ns = arrow_field_for(
+            "ns",
+            "TIMESTAMP_NS",
+            "datetime.timestamp.epoch_nanoseconds",
+            None,
+        );
+        assert_eq!(
+            ns["type"],
+            json!({"name": "timestamp", "unit": "NANOSECOND", "timezone": null})
+        );
+    }
 }

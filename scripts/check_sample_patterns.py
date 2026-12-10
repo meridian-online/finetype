@@ -104,8 +104,9 @@ LABELS_DIR = "labels"
 # Each entry is a leaf, a sample it publishes, and the pattern that leaf
 # publishes beside it. The two contradict each other. WHICH SIDE IS WRONG IS A
 # TAXONOMY JUDGEMENT AND THIS GATE DOES NOT MAKE IT: `::1` is a real IPv6 address
-# and the pattern that rejects it is the defect, while `1A1z7agoat2GPFH7pPPPP...`
-# is a truncated placeholder and the sample is the defect. Both need a decision
+# and the pattern that rejects it is the defect, while a truncated placeholder
+# such as the bitcoin_address sample `1A1z7agoat2GPFH7pPPPP...` (since replaced
+# with a whole address) puts the defect in the sample. Both need a decision
 # about the type, made by someone who owns the type.
 #
 # The list is a ratchet, not an exemption:
@@ -117,12 +118,6 @@ LABELS_DIR = "labels"
 #
 # Found 2026-08-06 by this gate's first run over 954 samples across 251 leaves.
 PUBLISHED_CONTRADICTIONS: tuple[tuple[str, str, str], ...] = (
-    (
-        "finance.crypto.bitcoin_address",
-        "1A1z7agoat2GPFH7pPPPP...",
-        "a truncated placeholder: the trailing `...` cannot match any address "
-        "pattern, and the value is not a real address either",
-    ),
     (
         "finance.currency.amount_apostrophe",
         "-CHF 999.99",

@@ -515,7 +515,17 @@ enum InferenceMode {
 }
 
 fn main() -> Result<()> {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(err) if err.kind() == clap::error::ErrorKind::DisplayVersion => {
+            println!(
+                "finetype {}",
+                format_cli_version(env!("CARGO_PKG_VERSION"), &resolve_model_path())
+            );
+            return Ok(());
+        }
+        Err(err) => err.exit(),
+    };
 
     // Initialize tracing: RUST_LOG takes precedence, then --verbose enables
     // debug-level tracing for the inference pipeline, otherwise use defaults.

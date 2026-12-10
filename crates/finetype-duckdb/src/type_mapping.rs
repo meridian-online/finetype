@@ -50,11 +50,12 @@ pub fn to_duckdb_type(label: &str) -> &'static str {
         | "datetime.timestamp.rfc_2822"
         | "datetime.timestamp.rfc_2822_ordinal"
         | "datetime.timestamp.rfc_3339" => "TIMESTAMPTZ",
+        "datetime.timestamp.epoch_nanoseconds" => "TIMESTAMP_NS",
 
         // ── datetime.epoch ─────────────────────────────────────────────
-        "datetime.epoch.unix_seconds" => "BIGINT",
-        "datetime.epoch.unix_milliseconds" => "BIGINT",
-        "datetime.epoch.unix_microseconds" => "BIGINT",
+        "datetime.epoch.unix_seconds"
+        | "datetime.epoch.unix_milliseconds"
+        | "datetime.epoch.unix_microseconds" => "TIMESTAMPTZ",
 
         // ── datetime.duration ──────────────────────────────────────────
         "datetime.duration.iso_8601" => "INTERVAL",
@@ -101,12 +102,13 @@ pub fn to_duckdb_type(label: &str) -> &'static str {
         // ── identity.commerce (moved from technology.code in v0.5.1) ──
         "identity.commerce.ean" | "identity.commerce.isbn" | "identity.commerce.issn" => "VARCHAR",
 
-        // ── technology.code ────────────────────────────────────────────
+        // ── technology.code / identifier ───────────────────────────────
         "technology.code.imei" | "technology.code.locale_code" | "technology.code.pin" => "VARCHAR",
+        "technology.identifier.snowflake_id" => "TIMESTAMP",
 
         // ── geography.coordinate ───────────────────────────────────────
         "geography.coordinate.latitude" | "geography.coordinate.longitude" => "DOUBLE",
-        "geography.coordinate.coordinates" => "POINT",
+        "geography.coordinate.coordinates" => "STRUCT",
 
         // ── geography.location ─────────────────────────────────────────
         "geography.location.city"
@@ -235,6 +237,25 @@ mod tests {
         assert_eq!(to_duckdb_type("representation.boolean.binary"), "BOOLEAN");
         assert_eq!(to_duckdb_type("representation.boolean.initials"), "BOOLEAN");
         assert_eq!(to_duckdb_type("representation.boolean.terms"), "BOOLEAN");
+        assert_eq!(to_duckdb_type("representation.file.file_size"), "BIGINT");
+        assert_eq!(
+            to_duckdb_type("technology.identifier.snowflake_id"),
+            "TIMESTAMP"
+        );
+        assert_eq!(to_duckdb_type("datetime.epoch.unix_seconds"), "TIMESTAMPTZ");
+        assert_eq!(
+            to_duckdb_type("datetime.epoch.unix_milliseconds"),
+            "TIMESTAMPTZ"
+        );
+        assert_eq!(
+            to_duckdb_type("datetime.epoch.unix_microseconds"),
+            "TIMESTAMPTZ"
+        );
+        assert_eq!(
+            to_duckdb_type("datetime.timestamp.epoch_nanoseconds"),
+            "TIMESTAMP_NS"
+        );
+        assert_eq!(to_duckdb_type("geography.coordinate.coordinates"), "STRUCT");
     }
 
     #[test]

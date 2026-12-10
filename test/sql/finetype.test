@@ -18,9 +18,9 @@ Catalog Error
 # Load the extension from now on.
 require finetype
 
-# Version string is well-formed.
+# Version string names finetype and reports model identity without loading weights.
 query I
-SELECT finetype_version() LIKE 'finetype %';
+SELECT finetype_version() LIKE 'finetype % (model %)';
 ----
 true
 
@@ -29,6 +29,13 @@ query I
 SELECT finetype_infer('https://example.com');
 ----
 technology.internet.url
+
+# After the first classifying call loads the model, finetype_version() reports
+# the loaded weights SHA-256 and label count.
+query I
+SELECT regexp_matches(finetype_version(), '^finetype [0-9]+\.[0-9]+\.[0-9]+ \(model sha256:[0-9a-f]{12}, [0-9]+ labels, (rev [0-9a-f]+|local)\)$');
+----
+true
 
 query I
 SELECT finetype_infer('2024-01-15');

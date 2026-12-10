@@ -74,6 +74,8 @@ pub struct MultiBranchClassifier {
     config: MultiBranchConfig,
     /// Index → label mapping (sorted by index).
     labels: Vec<String>,
+    /// Weights SHA-256 digest and label count for the loaded model.
+    identity: crate::identity::ModelIdentity,
     /// Model2Vec resources for header encoding (and the value branch when no
     /// separate value encoder is configured).
     model2vec: Model2VecResources,
@@ -328,6 +330,9 @@ impl MultiBranchClassifier {
             }
         };
 
+        let identity =
+            crate::identity::ModelIdentity::from_weights_and_label_count(model_bytes, labels.len());
+
         Ok(Self {
             char_branch,
             embed_branch,
@@ -341,11 +346,17 @@ impl MultiBranchClassifier {
             head,
             config,
             labels,
+            identity,
             model2vec,
             value_model2vec,
             validation_extractor,
             derived_validation_extractor: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Weights digest and label count of the loaded model.
+    pub fn identity(&self) -> &crate::identity::ModelIdentity {
+        &self.identity
     }
 
     /// Load Model2Vec resources. Tries model_dir/model2vec/ first, then

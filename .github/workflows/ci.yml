@@ -570,6 +570,12 @@ jobs:
         # hostname. The expressions come from the `registry-expressions` bin
         # `make build-extension` built above, which reads labels/ with the
         # product's own parser, so no build step of its own.
+        #
+        # It also matches every sample against its leaf's `validation.pattern`
+        # the way the registry's pages do: `regexp_full_match`, whole value,
+        # RE2. finetype reads the same pattern as a search in its own dialect,
+        # so the gate further down cannot see a lookahead DuckDB rejects or a
+        # prefix pattern a whole-value match refuses.
         run: scripts/check_registry_expressions.py
 
       - name: ...and the registry expression gate detects a failing expression
@@ -579,7 +585,9 @@ jobs:
         # rejects, a folded transform whose escape YAML never decodes, an
         # uncaptured extract in upper case, in lower case nested in a cast,
         # with a named group, in a transform with a comma inside its pattern,
-        # and a decompose that is a list.
+        # and a decompose that is a list. For the pattern match: a pattern open
+        # at its end, one with lookahead and one with a regex `\u` escape must
+        # fail, and a pair check_sample_patterns.py quarantines must pass.
         if: steps.route.outputs.registry_expressions == 'true'
         run: scripts/check_registry_expressions.py --self-test
 
@@ -760,6 +768,20 @@ jobs:
         with:
           tool: cargo-machete
       - run: cargo machete
+      # finetype-core's default build links no tokenizers and no HTTP stack, so a
+      # consumer that needs only the taxonomy and validators stays small.
+      - name: finetype-core default build links no tokenizers or HTTP crates
+        run: |
+          tree=$(cargo tree -p finetype-core -e normal --prefix none)
+          [ -n "$tree" ] || { echo "cargo tree printed nothing"; exit 1; }
+          rc=0
+          heavy=$(printf '%s\n' "$tree" \
+            | grep -E '^(tokenizers|hf-hub|reqwest|tokio|onig|rustls) ') || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "finetype-core's default build pulls in:"; echo "$heavy"; exit 1
+          elif [ "$rc" -ne 1 ]; then
+            echo "grep failed with exit code $rc"; exit 1
+          fi
 
   duckdb-bindings:
     # crates/finetype-duckdb-sys/src/bindings.rs is generated from the two
@@ -797,6 +819,10 @@ jobs:
       - name: Download model from HuggingFace
         run: .github/scripts/download-model.sh
       - run: cargo clippy -- -D warnings
+      # The workspace build turns on finetype-core's `tokenizer` feature through
+      # finetype-model, so check the crate alone, as a crates.io consumer builds it.
+      - name: finetype-core builds with default features
+        run: cargo clippy -p finetype-core --all-targets -- -D warnings
 
   test:
     name: Test
@@ -915,6 +941,8 @@ jobs:
           python-version: "3.13"
       - name: Cap, decontamination, eval-leakage filter and augmentation reach the build
         run: python3 scripts/test_prepare_corpus_wiring.py
+      - name: Cede filter drops targets, keeps sibling context and validates labels/ceded_leaves.txt
+        run: python3 scripts/test_cede_filter.py
 
   python-types:
     # Every accuracy number this repository quotes is produced or adjudicated by
@@ -1073,6 +1101,11 @@ jobs:
         # These check that profile reads such a file, and that the sniff stays
         # usable rather than falling back to unpinned auto-detection.
         run: cargo test -p finetype-cli --bin finetype single_quote -- --ignored
+      - name: Relaxed CSV sniff retry when strict sniffs refuse
+        # When both strict sniffs refuse a file (for instance mixed LF/CRLF
+        # line endings), profile retries with strict_mode=false while keeping
+        # header arbitration and exact row counts.
+        run: cargo test -p finetype-cli --bin finetype relaxed_sniff -- --ignored
       - name: FINETYPE_INJECT_LABEL reaches only an inject-label build
         # The first run holds what ships: the variable changes no label. The
         # second holds the evaluation build `scripts/compose_predictions.py`
