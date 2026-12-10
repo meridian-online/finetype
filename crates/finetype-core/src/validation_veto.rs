@@ -537,6 +537,30 @@ identity.person.gender_code:
     }
 
     #[test]
+    fn loinc_veto_is_hard_and_order_numbers_fall_back_to_an_id() {
+        // Order numbers the model reads as LOINC match LOINC's pattern on no
+        // value. LOINC is on the allowlist (measured by a corpus census, see
+        // scripts/loinc_veto_census.py), so the label goes and the column is
+        // typed by its shape.
+        let safe = audited_safe_labels();
+        let tax = real_taxonomy();
+        let orders = opts(&["ORD-93810", "ORD-38657", "ORD-65392", "ORD-15695"]);
+        let veto = evaluate_validation_veto("identity.medical.loinc", &orders, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "loinc is audited-safe => hard veto");
+        assert_eq!(
+            veto_shape_fallback(&orders),
+            Some("representation.identifier.alphanumeric_id")
+        );
+        // Genuine LOINC codes keep the label.
+        let codes = opts(&["2951-2", "718-7", "4548-4", "14749-6"]);
+        let veto = evaluate_validation_veto("identity.medical.loinc", &codes, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(1.0));
+        assert!(!veto.vetoed);
+        assert!(!veto.advisory_low);
+    }
+
+    #[test]
     fn unmeasured_date_label_no_value_parses_is_hard_vetoed() {
         // short_dmy is not audited-safe, but not one value has its shape: its
         // strptime transform would NULL the whole column, so the label goes.
