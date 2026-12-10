@@ -200,7 +200,10 @@ datetime.timestamp.rfc_2822:
     +0000. You'll meet it in email, HTTP headers and RSS feeds.
 
     Email header datetime format. Used in SMTP, HTTP headers,
-    and RSS feeds. Includes abbreviated weekday and month names.
+    and RSS feeds. Includes abbreviated weekday and month names. HTTP
+    senders must generate dates in the IMF-fixdate form, which ends in GMT
+    rather than a numeric offset. RFC 9110 gives Sun, 06 Nov 1994 08:49:37
+    GMT as an example of an IMF-fixdate.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMPTZ
@@ -226,6 +229,8 @@ datetime.timestamp.rfc_2822:
   references:
     - title: "RFC 2822 - Internet Message Format"
       link: "https://www.rfc-editor.org/rfc/rfc2822"
+    - title: "RFC 9110 - HTTP Semantics (Section 5.6.7, Date/Time Formats)"
+      link: "https://www.rfc-editor.org/rfc/rfc9110.txt"
   notes: null
 
 datetime.timestamp.rfc_3339:
