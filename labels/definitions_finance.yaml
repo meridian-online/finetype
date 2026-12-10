@@ -30,13 +30,15 @@
 finance.banking.swift_bic:
   title: "SWIFT/BIC"
   description: >
-    The SWIFT or BIC code that names a bank in international transfers, such as
-    DEUTDEFF. You'll meet it on payment instructions and supplier bank details.
+    The SWIFT or BIC code that names a bank or other business, such as DEUTDEFF.
+    You'll meet it on payment instructions and supplier bank details.
 
-    Society for Worldwide Interbank Financial Telecommunication code (also called
-    Bank Identifier Code). 8 or 11 character code identifying financial institutions.
-    Format: 4-letter bank code + 2-letter country code (ISO 3166) + 2-character
-    location code + optional 3-character branch code.
+    Society for Worldwide Interbank Financial Telecommunication code (ISO 9362
+    Business Identifier Code, formerly Bank Identifier Code). 8 or 11 character
+    code identifying financial and non-financial institutions: the 2009 update
+    of ISO 9362 broadened its scope beyond banks. Format: 4-letter institution
+    (bank) code + 2-letter country code (ISO 3166) + 2-character location code
+    + optional 3-character branch code.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -62,7 +64,9 @@ finance.banking.swift_bic:
     - "BOFAUS3N"
   icon: building-bank
   canonical: "https://www.iso.org/standard/84108.html"
-  references: null
+  references:
+    - title: "ISO 9362 (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/ISO_9362"
   notes: >
     New in v2. SWIFT/BIC codes are used for international wire transfers.
     8-character codes identify the head office; 11-character codes include a
