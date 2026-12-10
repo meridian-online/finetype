@@ -1310,9 +1310,11 @@ finance.currency.amount_neg_trailing:
     A money amount with its minus sign or CR/DR after the number, such as
     1,234.56-. You'll meet it in bank statements, SAP and mainframe exports.
 
-    Currency amount with trailing minus sign or CR/DR suffix for negative
-    values. Standard in SAP, COBOL/mainframe exports, and bank statement
-    formats. The negative indicator follows the amount.
+    Currency amount with a trailing minus sign or a CR/DR suffix after the
+    number. Standard in SAP, COBOL/mainframe exports, and bank statement
+    formats. A trailing minus always marks a negative value. CR and DR mark
+    credits and debits, which do not map to a fixed sign: which side counts
+    as negative depends on the normal balance of the account.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DECIMAL
@@ -1337,10 +1339,17 @@ finance.currency.amount_neg_trailing:
     - "$999.99-"
     - "10,000.00 DR"
   icon: cash
-  references: null
+  references:
+    - title: "Debits and credits (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Debits_and_credits"
   notes: >
     New in format coverage expansion. SAP, COBOL/mainframe, bank statements.
-    CR = credit (negative in expense context), DR = debit.
+    The transform follows the one-column bookkeeping convention: a debit is
+    written plain or with DR and stays positive, and a credit is written with
+    CR or a minus sign and becomes negative. An account whose normal balance
+    is a credit (a liability, income, or a bank statement read from the
+    customer's side) reads the other way, so flip the sign of CR and DR
+    values for such a column.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: rate
