@@ -28,6 +28,7 @@ pub fn detector_for(label: &str) -> Option<fn(&str) -> bool> {
         "geography.coordinate.mgrs" => Some(is_mgrs_discrimination_shape),
         "geography.coordinate.geohash" => Some(is_geohash_discrimination_shape),
         "geography.address.street_suffix" => Some(is_street_suffix_discrimination_shape),
+        "geography.transportation.hs_code" => Some(is_hs_code_discrimination_shape),
         "representation.scientific.smiles" => Some(is_smiles_discrimination_shape),
         "technology.internet.hostname" => Some(is_hostname_discrimination_shape),
         "technology.internet.ip_v6" => Some(is_ip_v6_discrimination_shape),
@@ -471,6 +472,41 @@ mod abbreviated_month_locales {
     }
 }
 
+/// `hs_code`: 6-, 8- or 10-digit codes with chapter 01 to 99 and optional dot
+/// separators between 2-digit groups after the 4-digit heading (the shape the
+/// type was first defined by, excluding chapter `00`). The published rule also
+/// admits 2-digit chapters (`01`) and 4-digit headings (`0101`), which are any
+/// 2- or 4-digit integer or year, so they conform without being counted for
+/// discrimination.
+fn is_hs_code_discrimination_shape(value: &str) -> bool {
+    let b = value.as_bytes();
+    // Chapter 01-99 plus 2 heading digits (4 digits total), then at least one
+    // 2-digit subheading group.
+    if b.len() < 6 || !b[..4].iter().all(u8::is_ascii_digit) {
+        return false;
+    }
+    if b[0] == b'0' && b[1] == b'0' {
+        return false;
+    }
+    // Remaining tail: 1 to 3 groups of optional '.' followed by 2 digits.
+    let mut i = 4;
+    let mut groups = 0u8;
+    while i < b.len() {
+        if groups == 3 {
+            return false;
+        }
+        if b[i] == b'.' {
+            i += 1;
+        }
+        if i + 2 > b.len() || !b[i].is_ascii_digit() || !b[i + 1].is_ascii_digit() {
+            return false;
+        }
+        i += 2;
+        groups += 1;
+    }
+    groups >= 1
+}
+
 /// `ein`: the hyphenated `NN-NNNNNNN`. The published rule also takes the bare
 /// nine digits (IRS extracts drop the hyphen), which are any nine-digit integer,
 /// so only the hyphenated form counts for discrimination.
@@ -911,7 +947,7 @@ mod state_code_copy {
 /// The published `geography.format.wkt` rule. A copy, because the library cannot
 /// read `labels/` when built from the crates.io package; the test
 /// `wkt_rule_copy_matches_the_taxonomy` keeps it equal to the taxonomy's.
-const WKT_RULE: &str = "^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\\s*(?:[Zz][Mm]|[Zz]|[Mm])?\\s*(?:\\(|[Ee][Mm][Pp][Tt][Yy])";
+const WKT_RULE: &str = "^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\\s*(?:[Zz][Mm]|[Zz]|[Mm])?\\s*(?:\\(|[Ee][Mm][Pp][Tt][Yy])[\\s\\S]*$";
 
 /// What `wkt` counts beyond the published rule (which fixes the keyword, ASCII
 /// only): `EMPTY` straight after the keyword, or a `(` followed, before the first
@@ -921,7 +957,7 @@ const WKT_RULE: &str = "^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii
 const WKT_BODY: &str = "(?s)^(?:[A-Za-z]+\\s*[ZMzm]{0,2}\\s*(?i-u:empty)\\s*$|[^(]*\\([^)]*?(?:[-+]?[0-9]+(?:\\.[0-9]+)?\\s+[-+]?[.0-9]|(?i-u:\\b(?:point|linestring|polygon|multipoint|multilinestring|multipolygon|geometrycollection|triangle|polyhedralsurface|tin)\\s*(?:zm|z|m)?\\s*empty\\b)))";
 
 /// `wkt`: the published rule and a body that is `EMPTY` or holds a coordinate pair
-/// or `EMPTY` inside the parentheses. The published rule stops at the opening
+/// or `EMPTY` inside the parentheses. The published rule checks nothing past the opening
 /// parenthesis, so `Triangle (1999)` and `Point (of sale)` conform; with no
 /// coordinate pair they do not count for discrimination or for a ceded recovery.
 fn is_wkt_discrimination_shape(value: &str) -> bool {
@@ -1142,6 +1178,7 @@ mod tests {
             "geography.coordinate.mgrs",
             "geography.coordinate.geohash",
             "geography.address.street_suffix",
+            "geography.transportation.hs_code",
             "representation.scientific.protein_sequence",
             "representation.scientific.smiles",
             "technology.internet.hostname",

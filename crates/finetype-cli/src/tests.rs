@@ -337,6 +337,99 @@ fn test_ingest_path_with_single_quote() {
 }
 
 #[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_relaxed_sniff_prose_quoted_and_apostrophe_headers() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let prose_raw = std::fs::read(repo_root.join("tests/fixtures/prose_semicolons.csv")).unwrap();
+    let body = prose_raw
+        .split(|&b| b == b'\n')
+        .skip(1)
+        .collect::<Vec<_>>()
+        .join(&b'\n');
+
+    let cases: [(&str, &[u8], &str); 3] = [
+        ("crlf_quoted.csv", b"\"description\"\r\n", "description"),
+        ("mixed_quoted.csv", b"\"description\"\n", "description"),
+        (
+            "mixed_apostrophe.csv",
+            b"it's description\n",
+            "it's description",
+        ),
+    ];
+
+    for (filename, header_line, expected_header) in cases {
+        let path = dir.path().join(filename);
+        let mut bytes = header_line.to_vec();
+        bytes.extend_from_slice(&body);
+        std::fs::write(&path, &bytes).unwrap();
+
+        let (headers, columns, row_count) = profile_io::read_csv_input(&path, None).unwrap();
+        assert_eq!(headers, vec![expected_header], "{filename}: single column");
+        assert_eq!(
+            row_count, 72,
+            "{filename}: exact row count (no phantom NULL rows)"
+        );
+        assert_eq!(columns[0].len(), 72, "{filename}: all 72 values present");
+        assert_eq!(
+            columns[0][0],
+            "cutting timber; transporting timber; and producing wood chips in the field",
+            "{filename}: semicolon-bearing prose read whole"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_relaxed_sniff_naics_window2_mixed_eol() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let w2_raw =
+        std::fs::read(repo_root.join("tests/fixtures/naics_description_window2.csv")).unwrap();
+    let w2_lines: Vec<&[u8]> = w2_raw.split(|&b| b == b'\n').collect();
+    let mut bytes = b"\"description\"\n".to_vec();
+    for (i, line) in w2_lines[1..].iter().enumerate() {
+        if i > 0 {
+            bytes.extend_from_slice(b"\r\n");
+        }
+        bytes.extend_from_slice(line);
+    }
+    let path = dir.path().join("w2_mixed.csv");
+    std::fs::write(&path, &bytes).unwrap();
+
+    let (headers, columns, row_count) = profile_io::read_csv_input(&path, None).unwrap();
+    assert_eq!(headers, vec!["description"]);
+    assert_eq!(row_count, 100);
+    assert_eq!(columns[0].len(), 100);
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+fn test_ingest_relaxed_sniff_ragged_mixed_eol() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let ragged_raw = std::fs::read(repo_root.join("tests/fixtures/ragged_short_rows.csv")).unwrap();
+    let lines: Vec<&[u8]> = ragged_raw.split(|&b| b == b'\n').collect();
+    let mut bytes = lines[0].to_vec();
+    bytes.push(b'\n');
+    for (i, line) in lines[1..].iter().enumerate() {
+        if i > 0 {
+            bytes.extend_from_slice(b"\r\n");
+        }
+        bytes.extend_from_slice(line);
+    }
+    let path = dir.path().join("ragged_mixed.csv");
+    std::fs::write(&path, &bytes).unwrap();
+
+    let (headers, columns, row_count) = profile_io::read_csv_input(&path, None).unwrap();
+    assert_eq!(headers, vec!["id", "name", "city"]);
+    assert_eq!(row_count, 40);
+    assert_eq!(columns[0].len(), 40);
+    assert_eq!(columns[1].len(), 40);
+    assert_eq!(columns[2].len(), 38, "two short rows padded with NULLs");
+}
+
+#[test]
 fn test_format_cli_version_disk_model_preserves_first_line_and_reports_hash() {
     let dir = tempfile::tempdir().unwrap();
     let model_dir = dir.path().join("m2v8m-s43");

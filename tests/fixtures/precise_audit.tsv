@@ -10,7 +10,7 @@ container.object.json	false	^[ \t\n\r]*\{[\s\S]*\}[ \t\n\r]*$	true
 container.object.json_array	false	^\[.*\]$	true
 container.object.s_expression	false	^\s*\(.*\)\s*$	true
 container.object.xml	false	^(?:<\?xml[^>]*\?>)?(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*(?:<!DOCTYPE\s[^\[>]*(?:\[[\s\S]*?\]\s*)?>(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*)?(?:<[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*(?:\s[^<>]*)?/>|<[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*(?:\s[^<>]*)?>[\s\S]*</[A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�][A-Za-z_:À-ÖØ-öø-˿Ͱ-ͽͿ-῿‌‍⁰-↏Ⰰ-⿯、-퟿豈-﷏ﷰ-�\-.0-9·̀-ͯ‿-⁀]*\s*>)(?:<!--[\s\S]*?-->|<\?[\s\S]*?\?>|\s+)*$	true
-container.object.yaml	false	^(---[ \t]*\r?\n)?(#[^\n]*\n)*([A-Za-z_][A-Za-z0-9_.-]*:\s*.*|-[ \t]+[^\n]+\r?\n([ \t]+[^\n]*\n)*[ \t]*-[ \t]+[\s\S]*)	false
+container.object.yaml	false	^(---[ \t]*\r?\n)?(#[^\n]*\n)*([A-Za-z_][A-Za-z0-9_.-]*:\s*.*|-[ \t]+[^\n]+\r?\n([ \t]+[^\n]*\n)*[ \t]*-[ \t]+[\s\S]*)[\s\S]*$	false
 datetime.component.day_of_week	true		true
 datetime.component.month_name	true		true
 datetime.component.periodicity	true		true
@@ -55,7 +55,7 @@ datetime.date.weekday_full_month	false	^[A-Za-z]+[, ]+(?:[A-Za-z]+ \d{1,2},? \d{
 datetime.date.year_month	false	^\d{4}-\d{2}$	true
 datetime.date.ymd_dot	false	^\d{4}\.\d{2}\.\d{2}$	true
 datetime.date.ymd_slash	false	^\d{4}/\d{2}/\d{2}$	true
-datetime.duration.iso_8601	false	^(?:-?P(?=\d|T\d)(?!.*[.,]\d+[A-Z]T?\d)(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)[DW])?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?|P\d{4}-(?:0\d|1[0-2])-(?:[0-2]\d|30)T(?:[01]\d|2[0-4]):[0-5]\d:[0-5]\d)$	true
+datetime.duration.iso_8601	false	^(?:-?P(?:(?:\d+(?:[.,]\d+)?Y|(?:\d+Y)?\d+(?:[.,]\d+)?M|(?:\d+Y)?(?:\d+M)?\d+(?:[.,]\d+)?[DW])T?|(?:\d+Y)?(?:\d+M)?(?:\d+[DW])?T(?:\d+(?:[.,]\d+)?H|(?:\d+H)?\d+(?:[.,]\d+)?M|(?:\d+H)?(?:\d+M)?\d+(?:[.,]\d+)?S))|P\d{4}-(?:0\d|1[0-2])-(?:[0-2]\d|30)T(?:[01]\d|2[0-4]):[0-5]\d:[0-5]\d)$	true
 datetime.epoch.unix_microseconds	false	^\d{16}$	false
 datetime.epoch.unix_milliseconds	false	^\d{13}$	false
 datetime.epoch.unix_seconds	false	^\d{10}$	false
@@ -147,7 +147,7 @@ geography.coordinate.latitude	false	^-?([0-8]?\d(\.\d+)?|90(\.0+)?)$	true
 geography.coordinate.longitude	false		false
 geography.coordinate.mgrs	false	^(?:\d{1,2}[C-HJ-NP-X]|[ABYZ])[A-HJ-NP-Z]{2}(?:\d\d){1,8}$	false
 geography.coordinate.plus_code	false	^[2-9Cc][2-9CcFfGgHhJjMmPpQqRrVv](?:[23456789CFGHJMPQRVWXcfghjmpqrvwx]{6}\+(?:[23456789CFGHJMPQRVWXcfghjmpqrvwx]{2,7})?|[23456789CFGHJMPQRVWXcfghjmpqrvwx]{4}00\+|[23456789CFGHJMPQRVWXcfghjmpqrvwx]{2}0{4}\+|0{6}\+)$	true
-geography.format.wkt	false	^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\s*(?:[Zz][Mm]|[Zz]|[Mm])?\s*(?:\(|[Ee][Mm][Pp][Tt][Yy])	false
+geography.format.wkt	false	^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\s*(?:[Zz][Mm]|[Zz]|[Mm])?\s*(?:\(|[Ee][Mm][Pp][Tt][Yy])[\s\S]*$	false
 geography.index.h3	false	^[0-9a-fA-F]{15}$	false
 geography.location.city	false		false
 geography.location.continent	true		true
@@ -156,7 +156,7 @@ geography.location.country_code	true	^[A-Z]{2}$	true
 geography.location.country_code_alpha3	true	^[A-Z]{3}$	true
 geography.location.region	false		false
 geography.location.state_code	false	^[A-Z]{2,3}$	false
-geography.transportation.hs_code	false	^\d{4}\.?\d{2}(\.?\d{2}){0,2}$	true
+geography.transportation.hs_code	false	^(?:0[1-9]|[1-9]\d)(?:\d{2}(?:\.?\d{2}){0,3})?$	true
 geography.transportation.iata_code	false	^[A-Z]{3}$	false
 geography.transportation.icao_code	false	^[A-Z]{4}$	false
 geography.transportation.iso6346	false	^[A-Z]{3}[UJZ]\d{7}$	false
@@ -171,7 +171,7 @@ identity.government.abn	false	^\d{2}\s?\d{3}\s?\d{3}\s?\d{3}$	false
 identity.government.ein	false	^\d{2}-?\d{7}$	true
 identity.government.eu_vat	false	^[A-Z]{2}[0-9A-Za-z+*.]{2,12}$	false
 identity.government.pan_india	false	^[A-Z]{5}\d{4}[A-Z]$	false
-identity.government.ssn	false	^(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}$|^(?!000|666|9\d{2})\d{3}(?!00)\d{2}(?!0000)\d{4}$	true
+identity.government.ssn	false	^(?:00[1-9]|0[1-9]\d|[1-5]\d{2}|6[0-5]\d|66[0-57-9]|6[7-9]\d|[78]\d{2})-(?:0[1-9]|[1-9]\d)-(?:000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})$|^(?:00[1-9]|0[1-9]\d|[1-5]\d{2}|6[0-5]\d|66[0-57-9]|6[7-9]\d|[78]\d{2})(?:0[1-9]|[1-9]\d)(?:000[1-9]|00[1-9]\d|0[1-9]\d{2}|[1-9]\d{3})$	true
 identity.government.vin	false	^[A-HJ-NPR-Z0-9]{17}$	false
 identity.industry.naics	false	^(11|2[1-3]|3[1-3]|4[1-2]|4[4-5]|4[8-9]|5[1-6]|6[1-2]|7[1-2]|8[1-2]|9[1-2])[0-9]{0,4}$|^(31-33|44-45|48-49)$	true
 identity.medical.cpt	false	^\d{5}$|^\d{4}[FTU]$	false
@@ -193,7 +193,7 @@ identity.person.height	false	^[0-9]+(\.[0-9]+)?\s*(cm|in|ft|inches|feet)?$|^[0-9
 identity.person.last_name	false	^[\p{L}\s'\-]+$	false
 identity.person.password	false		false
 identity.person.phone_e164	false	^\+[1-9]\d{6,14}$	true
-identity.person.phone_number	false	^[+]?[0-9\s()\-\./\u2013]+([\s]*(ext\.?|Ext\.?|x|#)[\s]*\d{1,5})?([\s]*(Work|Cell|Fax|Home|Office))?$	true
+identity.person.phone_number	false	^[+]?[0-9\s()\-\./–]+([\s]*(ext\.?|Ext\.?|x|#)[\s]*\d{1,5})?([\s]*(Work|Cell|Fax|Home|Office))?$	true
 identity.person.username	false	^[a-zA-Z0-9_.\-]{2,255}[a-zA-Z0-9_.\-$]$	false
 identity.person.weight	false	^[0-9]+(\.[0-9]+)?\s*(kg|lbs|lb|g|oz|stones)?$	true
 representation.boolean.binary	true		true
@@ -257,4 +257,4 @@ technology.internet.message_id	false	^<[^<>@\s]+@[^<>@\s]+>$	true
 technology.internet.top_level_domain	false	^(?:[a-z]{2,}|xn--[a-z0-9]+)(?:\.[a-z]{2,})?$	true
 technology.internet.url	false	^(?:(?:https?|ftp|file):)?//(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?::\d+)?(?:/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$	true
 technology.internet.urn	false	^urn:[a-z0-9][a-z0-9\-]{0,31}:.+$	true
-technology.internet.user_agent	false	^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)	false
+technology.internet.user_agent	false	^(Mozilla/|curl/|python-requests/|Wget/|Go-http-client/|axios/|PostmanRuntime/|kube-probe/|Java/|okhttp/|Apache-HttpClient/|libcurl/|node-fetch/|Dalvik/|CFNetwork/|Lynx/|Links |Scrapy/|Googlebot/|Bingbot/|Slackbot|Twitterbot/|facebookexternalhit/|LinkedInBot/|Prometheus/|Datadog/|Ruby/|Dart/|grpc-|HTTPie/|bot|spider|crawl)[\s\S]*$	false

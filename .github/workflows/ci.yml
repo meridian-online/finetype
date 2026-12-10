@@ -570,6 +570,12 @@ jobs:
         # hostname. The expressions come from the `registry-expressions` bin
         # `make build-extension` built above, which reads labels/ with the
         # product's own parser, so no build step of its own.
+        #
+        # It also matches every sample against its leaf's `validation.pattern`
+        # the way the registry's pages do: `regexp_full_match`, whole value,
+        # RE2. finetype reads the same pattern as a search in its own dialect,
+        # so the gate further down cannot see a lookahead DuckDB rejects or a
+        # prefix pattern a whole-value match refuses.
         run: scripts/check_registry_expressions.py
 
       - name: ...and the registry expression gate detects a failing expression
@@ -579,7 +585,9 @@ jobs:
         # rejects, a folded transform whose escape YAML never decodes, an
         # uncaptured extract in upper case, in lower case nested in a cast,
         # with a named group, in a transform with a comma inside its pattern,
-        # and a decompose that is a list.
+        # and a decompose that is a list. For the pattern match: a pattern open
+        # at its end, one with lookahead and one with a regex `\u` escape must
+        # fail, and a pair check_sample_patterns.py quarantines must pass.
         if: steps.route.outputs.registry_expressions == 'true'
         run: scripts/check_registry_expressions.py --self-test
 
@@ -933,6 +941,8 @@ jobs:
           python-version: "3.13"
       - name: Cap, decontamination, eval-leakage filter and augmentation reach the build
         run: python3 scripts/test_prepare_corpus_wiring.py
+      - name: Cede filter drops targets, keeps sibling context and validates labels/ceded_leaves.txt
+        run: python3 scripts/test_cede_filter.py
 
   python-types:
     # Every accuracy number this repository quotes is produced or adjudicated by
@@ -1016,12 +1026,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Which gates this diff changed
+        id: route
+        # In-job by design, and it audits before it plans; see the identical step
+        # in the `gate-routing-self-test` job for why.
+        run: .github/scripts/gate-self-tests.py plan --base "${{ github.event.pull_request.base.sha || github.event.before }}"
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
+      - name: Install duckdb CLI
+        # `finetype profile` shells out to duckdb for CSV ingestion, so the
+        # taxonomy-examples round-trip below needs the CLI on PATH. Same release
+        # as `doc-surface`, `smoke` and `label-stability`.
+        run: |
+          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
+          tar xzf duckdb.tar.gz
+          sudo mv duckdb /usr/local/bin/duckdb
+          duckdb --version
       - name: Download model from HuggingFace
         run: .github/scripts/download-model.sh
       - run: cargo build --release
       - run: ./target/release/finetype check --verbose
+      - name: The taxonomy-examples gate detects regressions, new fails and missing baselines
+        if: steps.route.outputs.taxonomy_examples == 'true'
+        env:
+          FINETYPE_BIN: target/release/finetype
+        run: python3 scripts/test_taxonomy_examples.py --self-test
+      - name: Every taxonomy type's examples round-trip through profile
+        # Profiles one isolated column per taxonomy type from its own `examples`
+        # array using the release binary built above with the pinned model from
+        # `.github/model-revision`, and gates against
+        # `output/taxonomy-examples/baseline.json` (fails on any regression or
+        # new unacknowledged fail). Lives in this required job so a broken
+        # example or Sharpen regression fails before merge.
+        env:
+          FINETYPE_BIN: target/release/finetype
+        run: python3 scripts/test_taxonomy_examples.py
 
   smoke:
     name: CLI Smoke Tests
@@ -1062,6 +1101,11 @@ jobs:
         # These check that profile reads such a file, and that the sniff stays
         # usable rather than falling back to unpinned auto-detection.
         run: cargo test -p finetype-cli --bin finetype single_quote -- --ignored
+      - name: Relaxed CSV sniff retry when strict sniffs refuse
+        # When both strict sniffs refuse a file (for instance mixed LF/CRLF
+        # line endings), profile retries with strict_mode=false while keeping
+        # header arbitration and exact row counts.
+        run: cargo test -p finetype-cli --bin finetype relaxed_sniff -- --ignored
       - name: FINETYPE_INJECT_LABEL reaches only an inject-label build
         # The first run holds what ships: the variable changes no label. The
         # second holds the evaluation build `scripts/compose_predictions.py`

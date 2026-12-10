@@ -113,29 +113,20 @@ fn dgd_ac01b_emit_precise_audit_tsv() {
     );
 }
 
-/// The registry patterns that are deliberately a prefix of the value they
-/// validate, each with the value it is a prefix of. Every other
-/// `validation.pattern` in `labels/definitions_*.yaml` ends in `$`.
+/// The registry patterns allowed to stop short of an end anchor, each with the
+/// value it is a prefix of. Every other `validation.pattern` in
+/// `labels/definitions_*.yaml` ends in `$`. The list is empty, and is kept so an
+/// exception has a place to be recorded with its reason.
 ///
 /// JSON Schema's `pattern` is a search, not a full match, so an unanchored
 /// pattern accepts any value that merely starts well — `R$ 1 apple` passed
-/// `finance.currency.amount_multisym` until it gained its end anchor. These
-/// three are right as they are: the value runs on past anything a pattern could
-/// name, so an end anchor would reject the real family.
-const UNANCHORED_PREFIXES: &[(&str, &str)] = &[
-    (
-        "container.object.yaml",
-        "a YAML mapping, whose `key: value` lines run on past the first key",
-    ),
-    (
-        "geography.format.wkt",
-        "a WKT geometry, whose coordinate list runs on past the opening parenthesis",
-    ),
-    (
-        "technology.internet.user_agent",
-        "a User-Agent header, whose product and comment tokens run on past the leading product",
-    ),
-];
+/// `finance.currency.amount_multisym` until it gained its end anchor. A pattern
+/// that is meant as a prefix, because the value runs on past anything a pattern
+/// could name (a YAML mapping, a WKT coordinate list, a User-Agent's comment
+/// tokens), ends in `[\s\S]*$` instead: finetype's search reads it exactly as
+/// before, and so does the whole-value `regexp_full_match` the type registry's
+/// pages run in DuckDB, which refused the bare prefix form.
+const UNANCHORED_PREFIXES: &[(&str, &str)] = &[];
 
 /// True when `pattern` ends in an unescaped `$`: an even run of backslashes
 /// (including none) before it, so a literal `\$` at the end is not an anchor.

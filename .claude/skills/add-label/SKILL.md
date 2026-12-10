@@ -76,6 +76,11 @@ The CLI goldens pin the same total and the per-domain counts: bump `golden_taxon
 cargo test -p finetype-cli --test cli_golden golden_taxonomy_ -- --ignored
 ```
 
+CI's `Taxonomy Check` job also runs `scripts/test_taxonomy_examples.py` against
+`output/taxonomy-examples/baseline.json`. A new leaf whose examples do not yet round-trip fails CI
+as a new unacknowledged fail; refresh the baseline (`make test-examples ARGS=--update-baseline`)
+when minting an inert leaf before its recovery guard ships.
+
 ## Verify all four
 
 ```

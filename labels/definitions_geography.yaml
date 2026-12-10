@@ -1481,7 +1481,7 @@ geography.format.wkt:
   decompose: null
   validation:
     type: string
-    pattern: "^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\\s*(?:[Zz][Mm]|[Zz]|[Mm])?\\s*(?:\\(|[Ee][Mm][Pp][Tt][Yy])"
+    pattern: "^(?:[Pp][Oo][Ii][Nn][Tt]|[Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ii][Nn][Tt]|[Mm][Uu][Ll][Tt][Ii][Ll][Ii][Nn][Ee][Ss][Tt][Rr][Ii][Nn][Gg]|[Mm][Uu][Ll][Tt][Ii][Pp][Oo][Ll][Yy][Gg][Oo][Nn]|[Gg][Ee][Oo][Mm][Ee][Tt][Rr][Yy][Cc][Oo][Ll][Ll][Ee][Cc][Tt][Ii][Oo][Nn]|[Tt][Rr][Ii][Aa][Nn][Gg][Ll][Ee]|[Pp][Oo][Ll][Yy][Hh][Ee][Dd][Rr][Aa][Ll][Ss][Uu][Rr][Ff][Aa][Cc][Ee]|[Tt][Ii][Nn])\\s*(?:[Zz][Mm]|[Zz]|[Mm])?\\s*(?:\\(|[Ee][Mm][Pp][Tt][Yy])[\\s\\S]*$"
   tier: [VARCHAR, format]
   aliases: [well_known_text]
   samples:
@@ -1990,8 +1990,10 @@ geography.transportation.hs_code:
     8471.30. You'll meet it in customs declarations and trade statistics.
 
     World Customs Organization Harmonized System code for classifying
-    traded products. 6 digits at HS level, up to 10 digits for national
-    sub-headings. May include dot separators between groups.
+    traded products: 2-digit chapters (01 to 99), 4-digit headings (0101),
+    6-digit international subheadings (8471.30), and 8- or 10-digit national
+    tariff and statistical lines (6110.20.20, 0901.11.00.10, 0101.21.0000).
+    May include dot separators between 2-digit groups after the heading.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -2003,7 +2005,7 @@ geography.transportation.hs_code:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}\\.?\\d{2}(\\.?\\d{2}){0,2}$"
+    pattern: "^(?:0[1-9]|[1-9]\\d)(?:\\d{2}(?:\\.?\\d{2}){0,3})?$"
   tier: [VARCHAR, transportation]
   aliases: [harmonized_system, tariff_code]
   samples:
@@ -2015,8 +2017,15 @@ geography.transportation.hs_code:
   icon: ship
   references: null
   notes: >
-    HS is maintained by the World Customs Organization. First 6 digits
-    are internationally standardised; additional digits are country-specific.
+    HS is maintained by the World Customs Organization. Chapters (2 digits,
+    01 to 97 internationally plus 98 and 99 for national provisions), headings
+    (4 digits) and subheadings (6 digits) form one hierarchy, extended to 8
+    or 10 digits for national tariff and statistical lines; chapter 00 is
+    never issued. The published rule admits chapters and headings so code
+    lists carrying every level conform without widening, while a
+    discrimination detector holds to the 6- to 10-digit shape so bare
+    2-digit numbers and 4-digit years or integers conform without counting
+    toward inference.
 
 geography.transportation.unlocode:
   title: "UN/LOCODE"

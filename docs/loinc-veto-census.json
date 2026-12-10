@@ -1,0 +1,154 @@
+{
+  "label": "identity.medical.loinc",
+  "pattern": "^\\d{1,5}-\\d$",
+  "veto_threshold": 0.5,
+  "corpus": "eval/gittables/corpus_pass/columns.parquet",
+  "false_veto_side": {
+    "loinc_code_headed_columns": 38,
+    "below_threshold": 1,
+    "headers_below_threshold": [
+      [
+        "loinc",
+        1
+      ]
+    ],
+    "headers": [
+      [
+        "loinc_num",
+        25
+      ],
+      [
+        "\ufeff\"loincnumber\"",
+        6
+      ],
+      [
+        "loinc_code",
+        4
+      ],
+      [
+        "loinc",
+        2
+      ],
+      [
+        "loincnumber",
+        1
+      ]
+    ],
+    "loinc_name_headed_columns_excluded": 7,
+    "excluded_headers": [
+      [
+        "loinc_long_common_name",
+        6
+      ],
+      [
+        "loinc_shortname",
+        1
+      ]
+    ]
+  },
+  "over_emission_side": {
+    "sense_loinc_columns": 1232,
+    "below_threshold": 1099,
+    "zero_pass": 1079,
+    "top_headers_below_threshold": [
+      [
+        "race discipline",
+        435
+      ],
+      [
+        "foreign",
+        193
+      ],
+      [
+        "pc-1786",
+        102
+      ],
+      [
+        "logon",
+        28
+      ],
+      [
+        "logon_1",
+        25
+      ],
+      [
+        "id_right",
+        23
+      ],
+      [
+        "octetno",
+        21
+      ],
+      [
+        "ipni_id",
+        20
+      ],
+      [
+        "%.1",
+        16
+      ],
+      [
+        "gameid",
+        10
+      ],
+      [
+        "id.exposure",
+        9
+      ],
+      [
+        "__index_level_2__",
+        6
+      ]
+    ],
+    "top_headers_at_or_above_threshold": [
+      [
+        "ipni_id",
+        101
+      ],
+      [
+        "gameid",
+        12
+      ],
+      [
+        "loinc_code",
+        4
+      ],
+      [
+        "unlock",
+        3
+      ],
+      [
+        "d1 roll",
+        2
+      ],
+      [
+        "d2 roll",
+        2
+      ],
+      [
+        "d3 roll",
+        2
+      ],
+      [
+        "ipni id",
+        2
+      ],
+      [
+        "code",
+        1
+      ],
+      [
+        "loinc",
+        1
+      ],
+      [
+        "race discipline",
+        1
+      ],
+      [
+        "servicesid",
+        1
+      ]
+    ]
+  }
+}
