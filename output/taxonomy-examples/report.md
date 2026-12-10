@@ -1,6 +1,6 @@
 # Taxonomy examples round-trip report
 
-Engine: `finetype profile` (isolated single-column, full Sense+Sharpen). Header: leaf-name. Rows/column: 20. Binary: `./target/release/finetype` (finetype 0.6.69).
+Engine: `finetype profile` (isolated single-column, full Sense+Sharpen). Header: leaf-name. Rows/column: 20. Binary: `target/release/finetype` (finetype 0.6.69).
 
 **Round-trip: 242/259 (93.4%).**
 
