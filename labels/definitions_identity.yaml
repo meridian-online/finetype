@@ -1249,8 +1249,9 @@ identity.medical.icd10:
     records, hospital data and insurance claims.
 
     International Classification of Diseases, 10th Revision code used to
-    classify diagnoses and procedures. Format: letter + 2 digits + optional
-    dot + up to 4 alphanumeric characters.
+    classify diagnoses. Procedures are coded in a separate companion system,
+    ICD-10-PCS. Format: letter + 2 digits + optional dot + up to 4
+    alphanumeric characters.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
