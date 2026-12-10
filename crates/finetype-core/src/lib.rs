@@ -3,7 +3,7 @@
 //! Core library for precision format detection taxonomy and data generation.
 //!
 //! - `taxonomy` — domain.category.type label format with transformation contracts
-//! - `generator` — synthetic data generation for all 253 types
+//! - `generator` — synthetic data generation for all 259 types
 //! - `checker` — taxonomy ↔ generator alignment validation
 //! - `tokenizer` — text tokenization for model training (feature `tokenizer`, off by default)
 //! - `json_schema`, `datapackage` — JSON Schema and Frictionless Data Package emitters

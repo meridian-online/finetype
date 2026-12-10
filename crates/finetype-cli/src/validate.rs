@@ -640,8 +640,10 @@ pub(crate) fn col_validation_veto(
 /// never re-asserts the vetoed label itself, and
 /// `FINETYPE_NO_VETO_FALLBACK=1` restores the pre-spec demotion. A column
 /// vetoed off a date or time label whose values still pass another date or
-/// time label is a date in the wrong format, so it stays `unknown` rather than
-/// take an id or vocabulary fallback. Returns
+/// time label, or carry a valid clock time beside a delimited date or an
+/// English month name even when no taxonomy leaf matches, is a date or
+/// timestamp rather than an identifier or word, so it stays `unknown` instead
+/// of taking an id or vocabulary fallback. Returns
 /// `(final_label, vetoed_type, fallback_rule)`.
 pub(crate) fn resolve_veto_outcome(
     vetoed: bool,

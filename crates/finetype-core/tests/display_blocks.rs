@@ -149,6 +149,10 @@ const ROUND_TRIP_EXEMPT: &[(&str, &str)] = &[
         "datetime.timestamp.iso_space_zulu",
         "source writes a literal Z; the specifier writes the offset",
     ),
+    (
+        "datetime.timestamp.sql_utc",
+        "source writes a zone name (UTC/GMT); the specifier writes the offset",
+    ),
 ];
 
 /// Rewrite each `%` directive of `fmt` through `map`, which gets the
@@ -255,7 +259,7 @@ fn every_temporal_definition_has_a_time_block() {
         .filter(|(k, d)| display_kind_for(k, d) == Some(DisplayKind::Time))
         .map(|(k, _)| k)
         .collect();
-    assert_eq!(temporal.len(), 80, "temporal definitions: {temporal:?}");
+    assert_eq!(temporal.len(), 85, "temporal definitions: {temporal:?}");
     let missing: Vec<&&String> = temporal
         .iter()
         .filter(|k| {
@@ -352,6 +356,6 @@ fn time_specifiers_round_trip() {
     );
     assert_eq!(
         checked,
-        80 - TIME_EXCEPTIONS.len() - ROUND_TRIP_EXEMPT.len()
+        85 - TIME_EXCEPTIONS.len() - ROUND_TRIP_EXEMPT.len()
     );
 }

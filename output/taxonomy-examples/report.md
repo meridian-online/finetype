@@ -2,7 +2,7 @@
 
 Engine: `finetype profile` (isolated single-column, full Sense+Sharpen). Header: leaf-name. Rows/column: 20. Binary: `target/release/finetype` (finetype 0.6.69).
 
-**Round-trip: 236/253 (93.3%).**
+**Round-trip: 242/259 (93.4%).**
 
 A type *round-trips* when a column of its own taxonomy examples profiles back to that type. Failures are grouped below; not all are bugs — many are types the 244-dim model cannot predict and that the Sharpen recovery guards only fire for on real column context (membership thresholds, anchored patterns), which a small synthetic example column need not satisfy.
 
@@ -23,7 +23,7 @@ A type *round-trips* when a column of its own taxonomy examples profiles back to
 | `datetime.date.compact_mdy` | `representation.identifier.numeric_code` |
 | `datetime.date.ordinal` | `unknown` |
 | `datetime.date.weekday_full_month` | `unknown` |
-| `datetime.timestamp.rfc_2822_ordinal` | `representation.text.word` |
+| `datetime.timestamp.rfc_2822_ordinal` | `unknown` |
 | `geography.contact.calling_code` | `representation.text.plain_text` |
 | `identity.person.username` | `representation.text.word` |
 | `representation.discrete.ordinal` | `representation.text.word` |

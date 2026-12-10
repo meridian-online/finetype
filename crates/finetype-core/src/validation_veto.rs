@@ -145,9 +145,12 @@ pub fn evaluate_validation_veto(
 }
 
 /// Whether a column vetoed off a date or time label still reads as a date or
-/// time: at least [`VETO_THRESHOLD`] of its values pass the validation of
-/// another `datetime` label that carries a parse format. Such a column is a
-/// date in a format the prediction got wrong, not an identifier or a word, so
+/// time: either at least [`VETO_THRESHOLD`] of its values pass the validation
+/// of another `datetime` label that carries a parse format, or at least
+/// [`VETO_THRESHOLD`] of its values look like a timestamp (a valid clock time
+/// beside a delimited date or an English month name, even when no taxonomy leaf
+/// matches). Such a column is a date or timestamp in a format the prediction
+/// got wrong or the taxonomy does not carry, not an identifier or a word, so
 /// the caller keeps it `unknown` rather than apply [`veto_shape_fallback`].
 /// Always `false` for a vetoed label outside `datetime`.
 pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: &Taxonomy) -> bool {
@@ -165,7 +168,7 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
     {
         return false;
     }
-    taxonomy.definitions().any(|(label, def)| {
+    let matches_known_leaf = taxonomy.definitions().any(|(label, def)| {
         let Some(format) = def.format_string.as_deref() else {
             return false;
         };
@@ -186,7 +189,59 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
             })
             .count();
         passing as f64 / present.len() as f64 >= VETO_THRESHOLD
-    })
+    });
+    if matches_known_leaf {
+        return true;
+    }
+
+    // Also keep unrepresented timestamp shapes out of the `alphanumeric_id`
+    // fallback: a column vetoed off `datetime.*` whose values carry a valid
+    // clock time beside a date or month name (e.g. `January 31, 2015 6:30 PM`,
+    // `12/10/2020, 10:22:47.092 AM`, `04 Feb 15:00`) is an untyped timestamp,
+    // not an identifier.
+    let ts_like = present
+        .iter()
+        .filter(|v| looks_like_timestamp(v.trim()))
+        .count();
+    ts_like as f64 / present.len() as f64 >= VETO_THRESHOLD
+}
+
+/// Whether a single string carries a valid clock time (`H:MM` or `HH:MM:SS`,
+/// with optional fractional seconds) paired with either a delimited date or an
+/// English month name. Used only after a `datetime.*` prediction is hard-vetoed,
+/// to keep long-tail timestamps `unknown` instead of mislabelling them as
+/// `representation.identifier.alphanumeric_id`.
+fn looks_like_timestamp(v: &str) -> bool {
+    use std::sync::OnceLock;
+    static CLOCK_RE: OnceLock<regex::Regex> = OnceLock::new();
+    static DATE_RE: OnceLock<regex::Regex> = OnceLock::new();
+    static MONTH_RE: OnceLock<regex::Regex> = OnceLock::new();
+    let clock_re = CLOCK_RE.get_or_init(|| {
+        regex::Regex::new(
+            r"(?:^|[\sT,@|])(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:$|[\sZz+-]|[APap][Mm]\b)",
+        )
+        .expect("timestamp clock regex compiles")
+    });
+    let date_re = DATE_RE.get_or_init(|| {
+        regex::Regex::new(r"(?:^|[^\d])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})(?:$|[^\d])")
+            .expect("timestamp date regex compiles")
+    });
+    let month_re = MONTH_RE.get_or_init(|| {
+        regex::Regex::new(
+            r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
+        )
+        .expect("timestamp month regex compiles")
+    });
+
+    let has_clock = clock_re.captures_iter(v).any(|c| {
+        let h = c[1].parse::<u32>().unwrap_or(u32::MAX);
+        let m = c[2].parse::<u32>().unwrap_or(u32::MAX);
+        let s = c
+            .get(3)
+            .map_or(0, |g| g.as_str().parse::<u32>().unwrap_or(u32::MAX));
+        h <= 23 && m <= 59 && s <= 60
+    });
+    has_clock && (date_re.is_match(v) || month_re.is_match(v))
 }
 
 /// Whether a value parses under a taxonomy format with every field in range: a
@@ -203,18 +258,29 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
 /// A format with a `.%f` fraction also reads a whole-second value, as the
 /// transforms do (`pg_short_offset`'s rule admits `2022-01-06 18:00:00+03`, and
 /// its transform tries the fraction-less format first).
-fn parses_under(value: &str, format: &str) -> bool {
-    let parses = |format: &str| {
+pub(crate) fn parses_under(value: &str, format: &str) -> bool {
+    let parses = |val: &str, format: &str| {
         let format = format.replace("%g", "%3f").replace("%z", "%#z");
         let mut parsed = chrono::format::Parsed::new();
         chrono::format::parse(
             &mut parsed,
-            value,
+            val,
             chrono::format::StrftimeItems::new(&format),
         )
         .is_ok()
     };
-    parses(format) || (format.contains(".%f") && parses(&format.replace(".%f", "")))
+    if let Some(prefix_fmt) = format.strip_suffix(" %Z") {
+        if let Some(prefix_val) = value
+            .strip_suffix(" UTC")
+            .or_else(|| value.strip_suffix(" GMT"))
+        {
+            return parses(prefix_val, prefix_fmt)
+                || (prefix_fmt.contains(".%f")
+                    && parses(prefix_val, &prefix_fmt.replace(".%f", "")));
+        }
+        return false;
+    }
+    parses(value, format) || (format.contains(".%f") && parses(value, &format.replace(".%f", "")))
 }
 
 /// Fallback label for a HARD-vetoed column, decided from value shape alone
@@ -890,5 +956,49 @@ identity.person.gender_code:
         ];
         vals.extend_from_slice(&["a", "b", "c", "d", "e", "f", "g"]);
         assert_eq!(veto_shape_fallback(&opts(&vals)), None);
+    }
+
+    #[test]
+    fn unrepresented_timestamps_read_as_other_datetime_while_ids_do_not() {
+        let tax = real_taxonomy();
+        // Long-tail timestamps with no taxonomy leaf must stay unknown rather than
+        // falling back to alphanumeric_id after a date veto.
+        for ts_col in [
+            &["January 31, 2015 6:30 PM", "February 1, 2015 9:15 AM"][..],
+            &["12/10/2020, 10:22:47.092 AM", "12/11/2020, 11:05:12.001 PM"][..],
+            &["May 22, 2020 @ 18:44:02.398", "May 23, 2020 @ 09:12:00.100"][..],
+            &["04 Feb 15:00", "11 Feb 12:30", "18 Feb 17:30"][..],
+            &[
+                "2014-09-08T20:58:08.051000000",
+                "2014-09-09T21:00:00.000000000",
+            ][..],
+            &[
+                "Tue Mar 17 18:52:25 GMT+06:00 2020",
+                "Wed Mar 18 09:10:00 GMT+06:00 2020",
+            ][..],
+        ] {
+            assert!(
+                reads_as_other_datetime("datetime.date.short_dmy", &opts(ts_col), &tax),
+                "expected timestamp shape to stay unknown: {ts_col:?}"
+            );
+        }
+
+        // Genuine alphanumeric identifiers still fall through to alphanumeric_id.
+        for id_col in [
+            &[
+                "2012-APHIS-02330-F",
+                "2012-APHIS-02331-F",
+                "2013-APHIS-00100-F",
+            ][..],
+            &["CVE-2020-24977", "CVE-2020-24978", "CVE-2021-10001"][..],
+            &["C234793915620", "C234793915621", "C234793915622"][..],
+            &["20160209BOSMIL-0", "20160210BOSMIL-1", "20160211BOSMIL-2"][..],
+            &["NYT_ENG_20020414.0071", "NYT_ENG_20020415.0072"][..],
+        ] {
+            assert!(
+                !reads_as_other_datetime("datetime.date.short_dmy", &opts(id_col), &tax),
+                "expected id column to fall through: {id_col:?}"
+            );
+        }
     }
 }

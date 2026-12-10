@@ -71,6 +71,9 @@ datetime.time.hms_24h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.time.iso	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.clf	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.ctime	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.ctime_offset	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.ctime_tz	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.dmy_dash_24h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.dmy_hm	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.dot_dmy_24h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.dot_ymd_24h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
@@ -88,6 +91,7 @@ datetime.timestamp.iso_minutes	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.iso_seconds	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.iso_space_zulu	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.mdy_12h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.mdy_12h_seconds	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.mdy_24h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.pg_short_offset	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.rfc_2822	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
@@ -99,7 +103,9 @@ datetime.timestamp.sql_microseconds_offset	0.0000	0.0000	0.0000	0.0000	0.0000	0.
 datetime.timestamp.sql_milliseconds	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.sql_minutes	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.sql_standard	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.sql_utc	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 datetime.timestamp.syslog_bsd	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
+datetime.timestamp.ymd_12h	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 finance.banking.aba_routing	0.0000	0.0000	0.0195	0.0195	0.0000	0.0000
 finance.banking.bsb	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000
 finance.banking.iban	0.0000	0.0000	0.0000	0.0000	0.0000	0.0000

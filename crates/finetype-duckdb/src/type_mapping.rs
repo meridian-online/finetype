@@ -42,14 +42,20 @@ pub fn to_duckdb_type(label: &str) -> &'static str {
         | "datetime.timestamp.iso_8601_microseconds"
         | "datetime.timestamp.iso_microseconds"
         | "datetime.timestamp.mdy_12h"
+        | "datetime.timestamp.mdy_12h_seconds"
         | "datetime.timestamp.mdy_24h"
         | "datetime.timestamp.dmy_hm"
+        | "datetime.timestamp.dmy_dash_24h"
+        | "datetime.timestamp.ymd_12h"
         | "datetime.timestamp.sql_standard" => "TIMESTAMP",
 
         "datetime.timestamp.iso_8601_offset"
         | "datetime.timestamp.rfc_2822"
         | "datetime.timestamp.rfc_2822_ordinal"
-        | "datetime.timestamp.rfc_3339" => "TIMESTAMPTZ",
+        | "datetime.timestamp.rfc_3339"
+        | "datetime.timestamp.sql_utc"
+        | "datetime.timestamp.ctime_offset" => "TIMESTAMPTZ",
+        "datetime.timestamp.ctime_tz" => "VARCHAR",
         "datetime.timestamp.epoch_nanoseconds" => "TIMESTAMP_NS",
 
         // ── datetime.epoch ─────────────────────────────────────────────

@@ -7,7 +7,7 @@
     "datetime.date.compact_mdy": "representation.identifier.numeric_code",
     "datetime.date.ordinal": "unknown",
     "datetime.date.weekday_full_month": "unknown",
-    "datetime.timestamp.rfc_2822_ordinal": "representation.text.word",
+    "datetime.timestamp.rfc_2822_ordinal": "unknown",
     "geography.contact.calling_code": "representation.text.plain_text",
     "identity.person.username": "representation.text.word",
     "representation.discrete.ordinal": "representation.text.word",
@@ -87,6 +87,9 @@
     "datetime.time.iso",
     "datetime.timestamp.clf",
     "datetime.timestamp.ctime",
+    "datetime.timestamp.ctime_offset",
+    "datetime.timestamp.ctime_tz",
+    "datetime.timestamp.dmy_dash_24h",
     "datetime.timestamp.dmy_hm",
     "datetime.timestamp.dot_dmy_24h",
     "datetime.timestamp.dot_ymd_24h",
@@ -104,6 +107,7 @@
     "datetime.timestamp.iso_seconds",
     "datetime.timestamp.iso_space_zulu",
     "datetime.timestamp.mdy_12h",
+    "datetime.timestamp.mdy_12h_seconds",
     "datetime.timestamp.mdy_24h",
     "datetime.timestamp.pg_short_offset",
     "datetime.timestamp.rfc_2822",
@@ -114,7 +118,9 @@
     "datetime.timestamp.sql_milliseconds",
     "datetime.timestamp.sql_minutes",
     "datetime.timestamp.sql_standard",
+    "datetime.timestamp.sql_utc",
     "datetime.timestamp.syslog_bsd",
+    "datetime.timestamp.ymd_12h",
     "finance.banking.aba_routing",
     "finance.banking.bsb",
     "finance.banking.iban",
@@ -259,5 +265,5 @@
     "technology.internet.urn",
     "technology.internet.user_agent"
   ],
-  "round_trip": "236/253"
+  "round_trip": "242/259"
 }

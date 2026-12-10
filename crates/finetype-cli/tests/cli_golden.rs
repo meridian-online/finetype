@@ -668,8 +668,8 @@ fn golden_taxonomy_structure() {
         .as_array()
         .expect("taxonomy should be a JSON array");
 
-    // Should have 253 types
-    assert_eq!(entries.len(), 253, "taxonomy should have 253 types");
+    // Should have 259 types
+    assert_eq!(entries.len(), 259, "taxonomy should have 259 types");
 
     // Each entry should have key, broad_type, title
     for entry in entries {
@@ -722,7 +722,7 @@ fn golden_taxonomy_domains() {
 
     // Verify expected domain counts
     assert_eq!(domain_counts.get("container"), Some(&12));
-    assert_eq!(domain_counts.get("datetime"), Some(&89));
+    assert_eq!(domain_counts.get("datetime"), Some(&95));
     assert_eq!(domain_counts.get("finance"), Some(&29));
     assert_eq!(domain_counts.get("geography"), Some(&26));
     assert_eq!(domain_counts.get("identity"), Some(&35));

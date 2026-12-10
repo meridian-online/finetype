@@ -90,12 +90,24 @@ impl Generator {
                 .random_datetime()
                 .format("%m/%d/%Y %I:%M %p")
                 .to_string()),
+            ("timestamp", "mdy_12h_seconds") => Ok(self
+                .random_datetime()
+                .format("%m/%d/%Y %I:%M:%S %p")
+                .to_string()),
             ("timestamp", "mdy_24h") => Ok(self
                 .random_datetime()
                 .format("%m/%d/%Y %H:%M:%S")
                 .to_string()),
             ("timestamp", "dmy_hm") => {
                 Ok(self.random_datetime().format("%d/%m/%Y %H:%M").to_string())
+            }
+            ("timestamp", "dmy_dash_24h") => {
+                let dt = self.random_datetime();
+                if self.rng.gen_bool(0.3) {
+                    Ok(dt.format("%d-%m-%Y %H:%M:%S").to_string())
+                } else {
+                    Ok(dt.format("%d-%m-%Y %H:%M").to_string())
+                }
             }
             ("timestamp", "iso_microseconds") => {
                 // v19: exactly 6 fractional digits, no timezone suffix.
@@ -240,6 +252,61 @@ impl Generator {
                     dt.format("%H:%M:%S"),
                     dt.format("%Y")
                 ))
+            }
+            ("timestamp", "ctime_offset") => {
+                // Twitter v1 / Ruby ctime with numeric offset: Sat Apr 11 00:42:07 +0000 2009
+                let dt = self.random_datetime();
+                let day = dt.day();
+                let offset_h = self.rng.gen_range(-12i32..=12);
+                Ok(format!(
+                    "{} {:>2} {} {:+03}00 {}",
+                    dt.format("%a %b"),
+                    day,
+                    dt.format("%H:%M:%S"),
+                    offset_h,
+                    dt.format("%Y")
+                ))
+            }
+            ("timestamp", "ctime_tz") => {
+                // POSIX date(1) / Java Date.toString(): Sun Aug 17 13:12:39 EDT 2019
+                const ZONES: &[&str] = &[
+                    "UTC", "GMT", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT", "CET",
+                    "CEST", "IST", "JST", "MSK",
+                ];
+                let dt = self.random_datetime();
+                let day = dt.day();
+                let tz = ZONES[self.rng.gen_range(0..ZONES.len())];
+                Ok(format!(
+                    "{} {:>2} {} {} {}",
+                    dt.format("%a %b"),
+                    day,
+                    dt.format("%H:%M:%S"),
+                    tz,
+                    dt.format("%Y")
+                ))
+            }
+            ("timestamp", "sql_utc") => {
+                let dt = self.random_datetime();
+                let zone = if self.rng.gen_bool(0.9) { "UTC" } else { "GMT" };
+                if self.rng.gen_bool(0.2) {
+                    let millis = self.rng.gen_range(0..1000u32);
+                    Ok(format!(
+                        "{}.{:03} {}",
+                        dt.format("%Y-%m-%d %H:%M:%S"),
+                        millis,
+                        zone
+                    ))
+                } else {
+                    Ok(format!("{} {}", dt.format("%Y-%m-%d %H:%M:%S"), zone))
+                }
+            }
+            ("timestamp", "ymd_12h") => {
+                let dt = self.random_datetime();
+                if self.rng.gen_bool(0.25) {
+                    Ok(dt.format("%Y-%m-%d %I:%M:%S %p").to_string())
+                } else {
+                    Ok(dt.format("%Y-%m-%d %I:%M %p").to_string())
+                }
             }
             ("timestamp", "epoch_nanoseconds") => {
                 // 19-digit nanosecond epoch (2015-2030 range)
