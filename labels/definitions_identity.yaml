@@ -1432,8 +1432,11 @@ identity.government.eu_vat:
     as DE123456789. You'll meet it on invoices and supplier records.
 
     European Union Value Added Tax identification number. Format: 2-letter
-    country code prefix followed by 2-12 alphanumeric characters. Each
-    EU member state has its own format rules.
+    prefix followed by 2-12 alphanumeric characters. The prefix is the
+    member state's ISO 3166-1 alpha-2 code, except that Greece uses EL and,
+    since Council Directive (EU) 2020/1756 amended Article 215 of Directive
+    2006/112/EC, Northern Ireland uses XI. Each EU member state has its own
+    format rules.
   designation: locale_specific
   locales: [DE, FR, ES, IT, NL, PL, AT, BE, IE, SE, DK, FI, CZ, HU, RO, GR, PT]
   broad_type: VARCHAR
@@ -1455,7 +1458,8 @@ identity.government.eu_vat:
     - "FR12345678901"
     - "ATU12345678"
     - "NL123456789B01"
-    - "GB123456789"
+    - "EL123456789"
+    - "XI123456789"
   icon: building-community
   references: null
   notes: >
