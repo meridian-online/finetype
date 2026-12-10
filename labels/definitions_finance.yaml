@@ -777,10 +777,17 @@ finance.banking.bsb:
     An Australian BSB number, six digits written ###-###, that identifies a bank
     branch. You'll meet it beside account numbers in Australian payment data.
 
-    Australian Bank-State-Branch number. 6-digit identifier formatted as
-    ###-### that identifies a bank branch in the Australian financial system.
-    First two digits identify the bank, third digit identifies the state,
-    last three digits identify the branch.
+    Australian Bank-State-Branch number. A six-digit code, usually presented
+    as nnn-nnn, that identifies a branch in the Australian financial system.
+    In the traditional structure the first two digits identify the bank, the
+    third digit the state and the last three digits the branch, but not every
+    institution follows it. Building societies and credit unions often do not
+    follow the traditional state and branch structure: many use an
+    intermediary, so the bank part names the intermediary (80 is Cuscal) and
+    the state and branch parts name the society or credit union. Some
+    institutions use one BSB regardless of branch or state: Bendigo Bank uses
+    633-000 nationally, and Suncorp Bank uses 484-799 for all deposit
+    accounts. The third digit therefore does not reliably name a state.
   designation: locale_specific
   locales: [EN_AU]
   broad_type: VARCHAR
@@ -806,12 +813,18 @@ finance.banking.bsb:
     - "063-010"
     - "013-252"
   icon: building-bank
-  references: null
+  references:
+    - title: "Bank state branch (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Bank_state_branch"
   notes: >
     New in taxonomy expansion. BSB numbers are used in Australian
-    domestic payments (BECS). The hyphen in position 4 is always present.
-    Bank codes: 01=ANZ, 03=WBC, 06=CBA, 08=NAB, 01x=other. State: 2=NSW,
-    3=VIC, 4=QLD, 5=SA, 6=WA, 7=TAS.
+    domestic payments (BECS). The BSB is a six-digit code, usually presented
+    as nnn-nnn; the validation pattern accepts only the hyphenated form, so a
+    column of bare six-digit BSBs does not match it. Bank codes: 01=ANZ,
+    03 or 73=WBC, 06 or 76=CBA, 08 or 78=NAB. Where a bank still uses state
+    codes, the third digit is the state: 2=NSW and ACT, 3=VIC, 4=QLD, 5=SA
+    and NT, 6=WA, 7=TAS, 8 and 9=intermediary. The state_code decomposition
+    reads that digit whether or not the institution uses it as a state.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: crypto
