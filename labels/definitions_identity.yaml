@@ -179,7 +179,11 @@ identity.person.email:
   canonical: "https://www.rfc-editor.org/rfc/rfc5322"
   references: null
   notes: >
-    v1 migration: Was person.email. Transform lowercases for canonical form.
+    v1 migration: Was person.email. Transform lowercases the whole address,
+    a common convention for matching addresses. RFC 5321 says the domain is
+    case-insensitive but the local-part must be treated as case sensitive,
+    so the lowercased form is not a canonical form: two addresses that differ
+    only in the case of the local-part may name different mailboxes.
     Decompose extracts local and domain parts. Pattern uses simplified RFC 5322.
   pii: true
 
