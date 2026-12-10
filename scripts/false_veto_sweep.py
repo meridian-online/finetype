@@ -80,10 +80,12 @@ VETO_SAFE_EXCEPTIONS = [
 
 # A DIFFERENT class of exception: labels the both-lens sweep cannot measure
 # at all (< MIN_AGREEMENT agreement columns — ydf rarely agrees with sense,
-# so the agreement set is starved) but which the corpus-honest gate MEASURED
-# as hard-veto safe at corpus scale. These are NOT "over the ceiling with a correct-veto residual";
-# they are unmeasurable-here, validated-elsewhere. Provenance is the gate run,
-# not this sweep — see output/corpus-honest-gate/veto_statusbp_finding.md.
+# so the agreement set is starved) but which were MEASURED hard-veto safe at
+# corpus scale another way: by a corpus-honest gate run (periodicity,
+# decimal_number — output/corpus-honest-gate/veto_statusbp_finding.md), a
+# profile pass (compact_dmy) or a pattern census (loinc). These are NOT "over
+# the ceiling with a correct-veto residual"; they are unmeasurable-here,
+# validated-elsewhere. Per-label provenance is in RESIDUAL_NOTES.
 GATE_VALIDATED_EXCEPTIONS = [
     "datetime.component.periodicity",
     "representation.numeric.decimal_number",
@@ -172,11 +174,15 @@ RESIDUAL_NOTES: dict[str, str] = {
         "code (LOINC_NUM, LoincNumber, loinc_code, Loinc), 37 score at or "
         "above the threshold and the one below holds the literal word LOINC "
         "(a code-system column), not codes. The over-emission side is large: "
-        "of 1,232 columns sense types as loinc, 1,099 fall below the "
+        "of 1,232 columns this pass's (pre-default) sense model typed as "
+        "loinc, 1,099 fall below the "
         "threshold and 1,079 match the pattern on no sampled value (score "
         "ranges such as 0-99, dollar amounts, PC-1786 machine ids, plant-name "
         "ids with a multi-digit suffix). The hard veto hands them to the shape "
-        "fallback instead of shipping a medical code.",
+        "fallback instead of shipping a medical code. The shipped default "
+        "calls loinc far less: on the 33,054-table gate sample it typed no "
+        "column loinc, so the fast corpus-honest gate (rule off vs on) moved "
+        "nothing and read GO with no triggers.",
 }
 
 
