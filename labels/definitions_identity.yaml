@@ -640,7 +640,7 @@ identity.person.password:
     - "correct-horse-battery-staple"
   icon: lock
   references:
-    - title: "NIST SP 800-63B Digital Identity Guidelines: Authentication and Lifecycle Management"
+    - title: "NIST SP 800-63B-4 Digital Identity Guidelines: Authentication and Authenticator Management"
       link: "https://pages.nist.gov/800-63-4/sp800-63b.html"
     - title: "OWASP Password Storage Cheat Sheet"
       link: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
