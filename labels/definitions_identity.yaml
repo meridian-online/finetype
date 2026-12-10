@@ -646,8 +646,10 @@ identity.person.gender:
     customer, patient and survey data.
 
     Administrative gender per HL7 FHIR AdministrativeGender: male, female,
-    other, or unknown. Matched case-insensitively (ac-02), so "Male"/"MALE"
-    validate. Identities beyond the administrative four (e.g. non-binary) map
+    other, or unknown. The FHIR code system is case-sensitive and its codes
+    are lowercase; FineType matches case-insensitively (ac-02), so
+    "Male"/"MALE" validate here although they are not FHIR codes as written.
+    Identities beyond the administrative four (e.g. non-binary) map
     to FHIR `other` at the data layer.
   designation: broad_words
   locales: [UNIVERSAL]
@@ -677,10 +679,13 @@ identity.person.gender:
   references:
     - title: "HL7 FHIR AdministrativeGender value set"
       link: "https://www.hl7.org/fhir/valueset-administrative-gender.html"
+    - title: "HL7 FHIR AdministrativeGender code system"
+      link: "https://hl7.org/fhir/codesystem-administrative-gender.html"
   notes: >
     Sourced to HL7 FHIR AdministrativeGender (male | female | other | unknown),
-    replacing the prior self-labelled-illustrative list. Matched
-    case-insensitively per ac-02. The administrative value set deliberately
+    replacing the prior self-labelled-illustrative list. The FHIR code system
+    is case-sensitive (lowercase codes); FineType matches case-insensitively
+    per ac-02, a looser reading than FHIR's own. The administrative value set deliberately
     collapses identity detail: non-binary and similar map to `other`,
     declined/withheld to `unknown`; those literal strings are not enum members.
 
