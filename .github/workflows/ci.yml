@@ -1026,12 +1026,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Which gates this diff changed
+        id: route
+        # In-job by design, and it audits before it plans; see the identical step
+        # in the `gate-routing-self-test` job for why.
+        run: .github/scripts/gate-self-tests.py plan --base "${{ github.event.pull_request.base.sha || github.event.before }}"
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
+      - name: Install duckdb CLI
+        # `finetype profile` shells out to duckdb for CSV ingestion, so the
+        # taxonomy-examples round-trip below needs the CLI on PATH. Same release
+        # as `doc-surface`, `smoke` and `label-stability`.
+        run: |
+          curl -fsSL -o duckdb.tar.gz https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
+          tar xzf duckdb.tar.gz
+          sudo mv duckdb /usr/local/bin/duckdb
+          duckdb --version
       - name: Download model from HuggingFace
         run: .github/scripts/download-model.sh
       - run: cargo build --release
       - run: ./target/release/finetype check --verbose
+      - name: The taxonomy-examples gate detects regressions, new fails and missing baselines
+        if: steps.route.outputs.taxonomy_examples == 'true'
+        env:
+          FINETYPE_BIN: target/release/finetype
+        run: python3 scripts/test_taxonomy_examples.py --self-test
+      - name: Every taxonomy type's examples round-trip through profile
+        # Profiles one isolated column per taxonomy type from its own `examples`
+        # array using the release binary built above with the pinned model from
+        # `.github/model-revision`, and gates against
+        # `output/taxonomy-examples/baseline.json` (fails on any regression or
+        # new unacknowledged fail). Lives in this required job so a broken
+        # example or Sharpen regression fails before merge.
+        env:
+          FINETYPE_BIN: target/release/finetype
+        run: python3 scripts/test_taxonomy_examples.py
 
   smoke:
     name: CLI Smoke Tests
