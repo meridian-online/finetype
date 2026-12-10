@@ -193,6 +193,50 @@ pub fn emit_datapackage(
     })
 }
 
+/// Pick the column-appropriate Frictionless `format` when a datetime leaf
+/// carries a Python-strptime-compatible `format_string_alt` (for example,
+/// `datetime.timestamp.dmy_dash_24h` publishing `%d-%m-%Y %H:%M` on
+/// minute-precision columns and `%d-%m-%Y %H:%M:%S` on second-precision ones,
+/// keeping day-first order explicit for Frictionless readers).
+fn resolved_datetime_format(
+    published: &crate::taxonomy::LabelPublication,
+    def: Option<&crate::taxonomy::Definition>,
+    values: &[String],
+) -> Option<String> {
+    let primary = published.format.as_deref()?;
+    if published.ftype != "datetime" || primary == "any" || primary == "default" {
+        return Some(primary.to_string());
+    }
+    let Some(alt) = def.and_then(|d| d.format_string_alt.as_deref()) else {
+        return Some(primary.to_string());
+    };
+    // Skip DuckDB-only / non-Python strptime directives (`%g`, `%-...`).
+    if alt.contains("%g") || alt.contains("%-") {
+        return Some(primary.to_string());
+    }
+    let present: Vec<&str> = values
+        .iter()
+        .map(|v| crate::fast_path::trim_sample(v))
+        .filter(|v| !v.is_empty())
+        .collect();
+    if present.is_empty() {
+        return Some(primary.to_string());
+    }
+    let primary_hits = present
+        .iter()
+        .filter(|v| crate::validation_veto::parses_under(v, primary))
+        .count();
+    let alt_hits = present
+        .iter()
+        .filter(|v| crate::validation_veto::parses_under(v, alt))
+        .count();
+    if alt_hits > primary_hits {
+        Some(alt.to_string())
+    } else {
+        Some(primary.to_string())
+    }
+}
+
 /// Build one Table Schema field: `{name, type, format?, constraints?}` plus the
 /// `x-finetype-*` custom properties (ac-03).
 fn field_object(col: &DatapackageColumn<'_>, taxonomy: &Taxonomy, enum_threshold: usize) -> Value {
@@ -219,7 +263,7 @@ fn field_object(col: &DatapackageColumn<'_>, taxonomy: &Taxonomy, enum_threshold
     );
     let ftype = published.ftype.as_str();
     field.insert("type".into(), json!(ftype));
-    if let Some(fmt) = &published.format {
+    if let Some(fmt) = resolved_datetime_format(&published, def, col.values) {
         field.insert("format".into(), json!(fmt));
     }
 
@@ -927,5 +971,34 @@ test.display.shown:
             without["resources"][0]["schema"]["fields"][0],
             "nominating `corpus` changed nothing at all"
         );
+    }
+
+    #[test]
+    fn dmy_dash_24h_publishes_day_first_format_matching_column_precision() {
+        let taxonomy = Taxonomy::embedded().unwrap();
+        let mins: Vec<String> = vec!["15-05-2024 16:00".into(), "05-03-2024 08:30".into()];
+        let secs: Vec<String> = vec!["28-11-2024 07:29:32".into(), "05-03-2024 16:00:00".into()];
+        let cols = vec![
+            DatapackageColumn {
+                name: "minute_ts",
+                label: "datetime.timestamp.dmy_dash_24h",
+                values: &mins,
+                confidence: Some(0.99),
+                locale: None,
+                nominated: false,
+            },
+            DatapackageColumn {
+                name: "second_ts",
+                label: "datetime.timestamp.dmy_dash_24h",
+                values: &secs,
+                confidence: Some(0.99),
+                locale: None,
+                nominated: false,
+            },
+        ];
+        let pkg = emit_datapackage(&cols, &meta(), &taxonomy, 32);
+        let fields = pkg["resources"][0]["schema"]["fields"].as_array().unwrap();
+        assert_eq!(fields[0]["format"], json!("%d-%m-%Y %H:%M"));
+        assert_eq!(fields[1]["format"], json!("%d-%m-%Y %H:%M:%S"));
     }
 }

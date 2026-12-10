@@ -20,7 +20,6 @@ fn is_same_timestamp_family(a: &str, b: &str) -> bool {
         // SQL family (precision and offset variants)
         &[
             "datetime.timestamp.sql_standard",
-            "datetime.timestamp.sql_minutes",
             "datetime.timestamp.sql_microseconds",
             "datetime.timestamp.sql_milliseconds",
             "datetime.timestamp.sql_microseconds_offset",

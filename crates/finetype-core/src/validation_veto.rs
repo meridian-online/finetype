@@ -258,7 +258,7 @@ fn looks_like_timestamp(v: &str) -> bool {
 /// A format with a `.%f` fraction also reads a whole-second value, as the
 /// transforms do (`pg_short_offset`'s rule admits `2022-01-06 18:00:00+03`, and
 /// its transform tries the fraction-less format first).
-fn parses_under(value: &str, format: &str) -> bool {
+pub(crate) fn parses_under(value: &str, format: &str) -> bool {
     let parses = |val: &str, format: &str| {
         let format = format.replace("%g", "%3f").replace("%z", "%#z");
         let mut parsed = chrono::format::Parsed::new();
