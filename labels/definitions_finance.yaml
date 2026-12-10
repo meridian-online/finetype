@@ -840,9 +840,10 @@ finance.crypto.bitcoin_address:
 
     Bitcoin wallet address. Legacy P2PKH addresses start with 1 and P2SH
     addresses with 3; both are Base58Check-encoded and 26-35 characters long.
-    Native SegWit addresses start with bc1 and are Bech32-encoded (BIP 173):
-    version 0 witness addresses are always 42 characters (P2WPKH) or 62
-    characters (P2WSH).
+    Native SegWit addresses start with bc1. Version 0 witness addresses are
+    Bech32-encoded (BIP 173) and always 42 characters (P2WPKH) or 62
+    characters (P2WSH); later witness versions, such as Taproot (bc1p), use
+    Bech32m (BIP 350).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -866,13 +867,15 @@ finance.crypto.bitcoin_address:
   references:
     - title: "BIP 173: Base32 address format for native v0-16 witness outputs"
       link: "https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki"
+    - title: "BIP 350: Bech32m format for v1+ witness addresses"
+      link: "https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki"
     - title: "Invoice address (Bitcoin Wiki)"
       link: "https://en.bitcoin.it/wiki/Invoice_address"
   notes: >
     v1 migration: Was payment.bitcoin_address. Pattern covers P2PKH (1..),
     P2SH (3..) and bc1 witness addresses. Old-style Base58 addresses (1.. and
     3..) are case-sensitive: their mixed case is part of the address, so
-    changing it gives a different, invalid address. Bech32 (bc1..) addresses
+    changing it gives a different, invalid address. bc1 addresses
     must be all lowercase or all uppercase, never mixed; the validation
     pattern accepts only the lowercase form.
 
