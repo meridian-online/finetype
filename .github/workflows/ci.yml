@@ -1070,6 +1070,11 @@ jobs:
         # These check that profile reads such a file, and that the sniff stays
         # usable rather than falling back to unpinned auto-detection.
         run: cargo test -p finetype-cli --bin finetype single_quote -- --ignored
+      - name: Relaxed CSV sniff retry when strict sniffs refuse
+        # When both strict sniffs refuse a file (for instance mixed LF/CRLF
+        # line endings), profile retries with strict_mode=false while keeping
+        # header arbitration and exact row counts.
+        run: cargo test -p finetype-cli --bin finetype relaxed_sniff -- --ignored
       - name: FINETYPE_INJECT_LABEL reaches only an inject-label build
         # The first run holds what ships: the variable changes no label. The
         # second holds the evaluation build `scripts/compose_predictions.py`

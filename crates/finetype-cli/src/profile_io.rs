@@ -147,32 +147,121 @@ struct CsvSniff {
 /// rather than as an empty field.
 const EMPTY_SENTINEL: &str = "(empty)";
 
+/// Options controlling a single `sniff_csv` invocation.
+#[derive(Debug, Clone, Copy)]
+struct SniffOpts {
+    null_padding: bool,
+    pin_first_row: bool,
+    strict_mode: bool,
+    /// Optional `new_line` override (e.g. `\r\n` on the relaxed retry when a
+    /// file contains plaintext CRLF lines alongside LF lines).
+    new_line: Option<&'static str>,
+}
+
+impl SniffOpts {
+    const fn strict(null_padding: bool) -> Self {
+        Self {
+            null_padding,
+            pin_first_row: false,
+            strict_mode: true,
+            new_line: None,
+        }
+    }
+
+    const fn relaxed(null_padding: bool, new_line: Option<&'static str>) -> Self {
+        Self {
+            null_padding,
+            pin_first_row: false,
+            strict_mode: false,
+            new_line,
+        }
+    }
+
+    const fn pin_first_row(mut self) -> Self {
+        self.pin_first_row = true;
+        self
+    }
+}
+
+/// True when the leading bytes of `file` look like uncompressed text and
+/// contain a CRLF (`\r\n`) line ending.
+///
+/// Used only on the `strict_mode=false` retry: if row 0 ends in LF while later
+/// rows end in CRLF, DuckDB's relaxed sniffer chooses `new_line='\n'` and then
+/// splits every `\r\n` into two newlines, emitting a phantom NULL row per line
+/// on a one-column CSV. Pinning `new_line='\r\n'` keeps both CRLF and bare LF
+/// as single line terminators without affecting files that use only LF or bare
+/// CR line endings.
+fn contains_plaintext_crlf(file: &std::path::Path) -> bool {
+    use std::io::Read as _;
+    const MAX_SCAN: usize = 256 * 1024;
+    let Ok(mut handle) = std::fs::File::open(file) else {
+        return false;
+    };
+    let mut buf = [0u8; 8192];
+    let mut scanned = 0usize;
+    let mut first_chunk = true;
+    let mut prev_cr = false;
+    while scanned < MAX_SCAN {
+        let limit = buf.len().min(MAX_SCAN - scanned);
+        let n = match handle.read(&mut buf[..limit]) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(_) => return false,
+        };
+        let chunk = &buf[..n];
+        if first_chunk {
+            first_chunk = false;
+            if chunk.starts_with(&[0x1f, 0x8b])
+                || chunk.starts_with(&[0x28, 0xb5, 0x2f, 0xfd])
+                || chunk.starts_with(b"BZh")
+            {
+                return false;
+            }
+        }
+        if chunk.contains(&0) {
+            return false;
+        }
+        if prev_cr && chunk[0] == b'\n' {
+            return true;
+        }
+        if chunk.windows(2).any(|w| w == b"\r\n") {
+            return true;
+        }
+        prev_cr = chunk[n - 1] == b'\r';
+        scanned += n;
+    }
+    false
+}
+
 /// Run `sniff_csv` once and parse its verdict, or `None` if duckdb refused the
 /// file or emitted something we cannot read. A refusal is not an error here:
 /// the caller ranks whatever verdicts it got and falls back when it has none.
 ///
-/// `pin_first_row` passes `skip=0` to `sniff_csv` itself, so duckdb's own
+/// `opts.pin_first_row` passes `skip=0` to `sniff_csv` itself, so duckdb's own
 /// sniffer is not free to trade a wider column count for a `SkipRows` that
 /// makes some later row look more consistent — it reports the dialect and
 /// column count the file's actual first row supports.
-fn sniff_csv(
-    file: &std::path::Path,
-    delimiter: Option<char>,
-    null_padding: bool,
-    pin_first_row: bool,
-) -> Option<CsvSniff> {
+fn sniff_csv(file: &std::path::Path, delimiter: Option<char>, opts: SniffOpts) -> Option<CsvSniff> {
     let raw_path = file.to_string_lossy();
     let input_literal = crate::sql::sql_quote(&raw_path);
-    let mut opts = String::from("all_varchar=true");
-    if null_padding {
-        opts.push_str(", null_padding=true");
+    let mut query_opts = String::from("all_varchar=true");
+    if opts.null_padding {
+        query_opts.push_str(", null_padding=true");
     }
-    if pin_first_row {
-        opts.push_str(", skip=0");
+    if opts.pin_first_row {
+        query_opts.push_str(", skip=0");
+    }
+    if !opts.strict_mode {
+        query_opts.push_str(", strict_mode=false");
+    }
+    if let Some(nl) = opts.new_line {
+        query_opts.push_str(", new_line=");
+        query_opts.push_str(&crate::sql::sql_quote(nl));
     }
     if let Some(delim) = delimiter {
-        opts.push_str(", sep=");
-        opts.push_str(&crate::sql::sql_quote(&delim.to_string()));
+        query_opts.push_str(", sep=");
+        query_opts.push_str(&crate::sql::sql_quote(&delim.to_string()));
     }
     // `SkipRows` is a UBIGINT, and from duckdb 2.0.1 the `-json` output mode
     // renders UBIGINT as a quoted string ("100") where 2.0.0 rendered a
@@ -183,7 +272,7 @@ fn sniff_csv(
     let query = format!(
         "SELECT Delimiter AS delim, Quote AS quote, SkipRows::BIGINT AS skip, \
          len(Columns)::BIGINT AS ncols, Columns AS columns, Prompt AS prompt \
-         FROM sniff_csv({input_literal}, {opts});"
+         FROM sniff_csv({input_literal}, {query_opts});"
     );
     let out = std::process::Command::new("duckdb")
         .arg("-json")
@@ -338,6 +427,7 @@ fn choose_sniff(
     delimiter: Option<char>,
     strict: Option<&CsvSniff>,
     padded: Option<&CsvSniff>,
+    fallback_opts: SniffOpts,
 ) -> Option<CsvSniff> {
     let mut ranked: Vec<&CsvSniff> = strict.into_iter().chain(padded).collect();
     ranked.sort_by_key(|c| std::cmp::Reverse(c.ncols));
@@ -346,7 +436,7 @@ fn choose_sniff(
         .copied()
         .find(|c| header_field_count(file, c) == Some(c.ncols))
         .cloned()
-        .or_else(|| sniff_csv(file, delimiter, false, true))
+        .or_else(|| sniff_csv(file, delimiter, fallback_opts))
         .or_else(|| strict.or(padded).cloned())
 }
 
@@ -426,9 +516,37 @@ pub(crate) fn read_csv_input(
             None,
         )
     } else {
-        let strict = sniff_csv(file, delimiter, false, false);
-        let padded = sniff_csv(file, delimiter, true, false);
-        let call = match choose_sniff(file, delimiter, strict.as_ref(), padded.as_ref()) {
+        let strict = sniff_csv(file, delimiter, SniffOpts::strict(false));
+        let padded = sniff_csv(file, delimiter, SniffOpts::strict(true));
+        let chosen = if strict.is_some() || padded.is_some() {
+            choose_sniff(
+                file,
+                delimiter,
+                strict.as_ref(),
+                padded.as_ref(),
+                SniffOpts::strict(false).pin_first_row(),
+            )
+        } else {
+            // Both strict sniffs refused the file (for instance mixed LF/CRLF
+            // line endings). Retry with strict_mode=false while keeping the
+            // same unpadded-vs-padded header arbitration, so a relaxed sniff
+            // cannot widen a prose column on an incidental delimiter.
+            let nl = if contains_plaintext_crlf(file) {
+                Some(r"\r\n")
+            } else {
+                None
+            };
+            let relaxed = sniff_csv(file, delimiter, SniffOpts::relaxed(false, nl));
+            let relaxed_padded = sniff_csv(file, delimiter, SniffOpts::relaxed(true, nl));
+            choose_sniff(
+                file,
+                delimiter,
+                relaxed.as_ref(),
+                relaxed_padded.as_ref(),
+                SniffOpts::relaxed(false, nl).pin_first_row(),
+            )
+        };
+        let call = match chosen {
             Some(chosen) => {
                 // The padded sniff's own prompt already carries the option; the
                 // strict sniff's does not, and the read needs it either way.
@@ -728,11 +846,143 @@ mod tests {
         let path = dir.path().join("o'brien.csv");
         std::fs::write(&path, "\"it's\",b\n1,2\n3,4\n").unwrap();
         for null_padding in [false, true] {
-            let sniff = sniff_csv(&path, None, null_padding, false)
+            let sniff = sniff_csv(&path, None, SniffOpts::strict(null_padding))
                 .expect("duckdb's sniff of a quoted header and path is usable");
             assert_eq!(sniff.ncols, 2);
             assert!(sniff.call.contains("o''brien.csv"));
             assert!(sniff.call.contains("'it''s': 'VARCHAR'"));
         }
+    }
+
+    #[test]
+    fn contains_plaintext_crlf_classifies_line_endings_and_binary() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, bytes: &[u8]| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+
+        assert!(!contains_plaintext_crlf(&write("lf.csv", b"a,b\n1,2\n")));
+        assert!(contains_plaintext_crlf(&write(
+            "crlf.csv",
+            b"a,b\r\n1,2\r\n"
+        )));
+        assert!(contains_plaintext_crlf(&write(
+            "mixed.csv",
+            b"\"description\"\nfoo\r\nbar\r\n"
+        )));
+        assert!(!contains_plaintext_crlf(&write(
+            "bare_cr.csv",
+            b"a\r1\r2\n"
+        )));
+        assert!(!contains_plaintext_crlf(&write(
+            "nul.bin",
+            b"a\0b\r\n1,2\r\n"
+        )));
+        assert!(!contains_plaintext_crlf(&write(
+            "gzip.csv.gz",
+            b"\x1f\x8b\x08\x00fake\r\n"
+        )));
+
+        // CRLF split across the 8192-byte chunk boundary.
+        let mut boundary = vec![b'x'; 8191];
+        boundary.extend_from_slice(b"\r\ny\r\n");
+        assert!(contains_plaintext_crlf(&write("boundary.csv", &boundary)));
+    }
+
+    #[test]
+    fn escape_doubles_quotes_in_relaxed_call() {
+        let call = "read_csv('o'brien.csv', auto_detect=false, delim=',', quote='\"', \
+                    escape='', skip=0, comment='', header=true, \
+                    columns={'it's description': 'VARCHAR'}, all_varchar=true, \
+                    new_line='\\r\\n', strict_mode=false)";
+        let fixed =
+            escape_rendered_call(call, "o'brien.csv", &cols(&["it's description"])).unwrap();
+        assert!(fixed.starts_with("read_csv('o''brien.csv', "));
+        assert!(fixed.contains("columns={'it''s description': 'VARCHAR'}"));
+        assert!(fixed.ends_with("new_line='\\r\\n', strict_mode=false)"));
+    }
+
+    #[test]
+    #[ignore = "needs the duckdb CLI; run in CI's smoke job"]
+    fn relaxed_sniff_recovers_mixed_eol_prose_without_widening() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+
+        // Replace the header of prose_semicolons.csv (which uses CRLF) with an
+        // LF-terminated quoted header so both strict sniffs refuse the file.
+        let prose_raw = std::fs::read(repo_root.join("tests/fixtures/prose_semicolons.csv"))
+            .expect("prose fixture exists");
+        let body = prose_raw
+            .split(|&b| b == b'\n')
+            .skip(1)
+            .collect::<Vec<_>>()
+            .join(&b'\n');
+        let mixed_prose = dir.path().join("prose_mixed.csv");
+        let mut content = b"\"description\"\n".to_vec();
+        content.extend_from_slice(&body);
+        std::fs::write(&mixed_prose, &content).unwrap();
+
+        assert!(
+            sniff_csv(&mixed_prose, None, SniffOpts::strict(false)).is_none(),
+            "strict sniff refuses mixed LF/CRLF"
+        );
+        assert!(
+            sniff_csv(&mixed_prose, None, SniffOpts::strict(true)).is_none(),
+            "padded strict sniff refuses mixed LF/CRLF"
+        );
+        assert!(contains_plaintext_crlf(&mixed_prose));
+
+        let nl = Some(r"\r\n");
+        let relaxed = sniff_csv(&mixed_prose, None, SniffOpts::relaxed(false, nl))
+            .expect("relaxed sniff accepts the file");
+        let relaxed_padded = sniff_csv(&mixed_prose, None, SniffOpts::relaxed(true, nl))
+            .expect("relaxed padded sniff accepts the file");
+        assert_eq!(relaxed.ncols, 1);
+        assert!(
+            relaxed_padded.ncols > 1,
+            "relaxed padded sniff widens on semicolons, which header arbitration must reject"
+        );
+        let chosen = choose_sniff(
+            &mixed_prose,
+            None,
+            Some(&relaxed),
+            Some(&relaxed_padded),
+            SniffOpts::relaxed(false, nl).pin_first_row(),
+        )
+        .expect("choose_sniff picks the header-confirmed relaxed candidate");
+        assert_eq!(chosen.ncols, 1);
+
+        // Window 2 of naics_description with mixed LF/CRLF: neither relaxed
+        // candidate confirms against the header row, so choose_sniff must carry
+        // strict_mode=false into its skip=0 fallback.
+        let w2_raw = std::fs::read(repo_root.join("tests/fixtures/naics_description_window2.csv"))
+            .expect("window2 fixture exists");
+        let w2_lines: Vec<&[u8]> = w2_raw.split(|&b| b == b'\n').collect();
+        let mut w2_mixed = b"\"description\"\n".to_vec();
+        for (i, line) in w2_lines[1..].iter().enumerate() {
+            if i > 0 {
+                w2_mixed.extend_from_slice(b"\r\n");
+            }
+            w2_mixed.extend_from_slice(line);
+        }
+        let mixed_w2 = dir.path().join("w2_mixed.csv");
+        std::fs::write(&mixed_w2, &w2_mixed).unwrap();
+
+        assert!(sniff_csv(&mixed_w2, None, SniffOpts::strict(false)).is_none());
+        assert!(sniff_csv(&mixed_w2, None, SniffOpts::strict(true)).is_none());
+        let w2_relaxed = sniff_csv(&mixed_w2, None, SniffOpts::relaxed(false, nl));
+        let w2_padded = sniff_csv(&mixed_w2, None, SniffOpts::relaxed(true, nl));
+        let w2_chosen = choose_sniff(
+            &mixed_w2,
+            None,
+            w2_relaxed.as_ref(),
+            w2_padded.as_ref(),
+            SniffOpts::relaxed(false, nl).pin_first_row(),
+        )
+        .expect("relaxed skip=0 fallback rescues mixed-EOL window2");
+        assert_eq!(w2_chosen.ncols, 1);
+        assert_eq!(w2_chosen.skip, 0);
     }
 }
