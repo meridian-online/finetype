@@ -1406,7 +1406,7 @@ datetime.date.julian:
   display:
     time: "%y-%j"
   format_string: null
-  transform: "strptime(concat('20', {col}), '%Y-%j')::DATE"
+  transform: "strptime({col}, '%y-%j')::DATE"
   transform_ext: null
   decompose: null
   validation:
@@ -1421,11 +1421,15 @@ datetime.date.julian:
     - "23-365"
   icon: calendar
   references:
-    - title: "Julian Day Number"
-      link: "https://en.wikipedia.org/wiki/Julian_day"
+    - title: "Ordinal date"
+      link: "https://en.wikipedia.org/wiki/Ordinal_date"
   notes: >
-    No direct strptime support for 2-digit year + day-of-year.
-    Transform prepends '20' to get 4-digit year, then parses with %Y-%j.
+    Not a Julian Day Number: "Julian date" here is the ordinal-date usage, a
+    year plus the day of the year, which the U.S. military calls the "Julian
+    date format" (11 December 1999 written as 1999345 or 99345). The
+    transform parses the two-digit year with DuckDB's %y, which reads 00 to
+    68 as 2000 to 2068 and 69 to 99 as 1969 to 1999, so 99-345 is
+    1999-12-11, as the ordinal-date source gives it, not 2099-12-11.
 
 datetime.date.iso_week:
   title: ISO Week Date
