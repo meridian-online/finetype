@@ -19,7 +19,9 @@ use serde_json::{Map, Value};
 /// Nested objects are recursively unpacked. Arrays have each element annotated.
 /// Non-JSON input returns None.
 pub fn unpack_json_column(input: &str, classifier: &ColumnClassifier) -> Option<String> {
-    let parsed: Value = serde_json::from_str(input.trim()).ok()?;
+    // serde_json already skips RFC 8259 whitespace (space, tab, CR, LF) around a
+    // value and, like DuckDB's JSON cast, refuses NBSP or U+2028 padding.
+    let parsed: Value = serde_json::from_str(input).ok()?;
     let annotated = annotate_value_column(&parsed, classifier);
     serde_json::to_string(&annotated).ok()
 }

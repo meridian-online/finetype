@@ -1089,13 +1089,16 @@ jobs:
         # every CLI golden (the profile of each eval dataset and fixture, the
         # taxonomy's type and per-domain counts, infer and json-schema
         # output), `validate -o json` reporting a noted value apart from the
-        # rejects, and validate keeping a one-column table's NULL or blank
-        # rows, in line with the table it materialises. The goldens ran here
-        # two at a time before, and the rest drifted unseen.
+        # rejects, validate keeping a one-column table's NULL or blank
+        # rows, in line with the table it materialises, and validate checking
+        # an NBSP-padded or NBSP-only value rather than trimming or skipping
+        # it. The goldens ran here two at a time before, and the rest drifted
+        # unseen.
         run: |
           cargo test -p finetype-cli --test cli_golden -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_json_reports_noted_values_apart_from_rejects -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_one_column_ -- --ignored
+          cargo test -p finetype-cli --test validate_cli test_validate_keeps_nbsp_padding -- --ignored
       - name: A single quote in a CSV header or path
         # duckdb's sniffer writes both into its read_csv(...) call unescaped.
         # These check that profile reads such a file, and that the sniff stays
@@ -1106,6 +1109,10 @@ jobs:
         # line endings), profile retries with strict_mode=false while keeping
         # header arbitration and exact row counts.
         run: cargo test -p finetype-cli --bin finetype relaxed_sniff -- --ignored
+      - name: CSV ingestion keeps NBSP and other Unicode padding
+        # Only space, tab, CR and LF are trimmed from a value read through
+        # duckdb, so a strict type can refuse NBSP- or U+2028-padded values.
+        run: cargo test -p finetype-cli --bin finetype test_ingest_keeps_unicode_padding -- --ignored
       - name: FINETYPE_INJECT_LABEL reaches only an inject-label build
         # The first run holds what ships: the variable changes no label. The
         # second holds the evaluation build `scripts/compose_predictions.py`
