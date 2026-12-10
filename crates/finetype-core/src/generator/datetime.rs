@@ -464,7 +464,7 @@ impl Generator {
                 Ok(format!("{} {:02} {}", dt.format("%B"), dt.day(), dt.year()))
             }
             ("date", "dmy_dash_abbrev") => {
-                // 15-Jan-2024 (Oracle NLS_DATE_FORMAT default)
+                // 15-Jan-2024 (Oracle DD-MON-YYYY mask; the default is DD-MON-RR)
                 Ok(self.random_datetime().format("%d-%b-%Y").to_string())
             }
             ("date", "dmy_dash_abbrev_short") => {
