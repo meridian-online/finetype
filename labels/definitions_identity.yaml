@@ -612,7 +612,12 @@ identity.person.password:
 
     Authentication credential. Broad categorization due to high variance in
     format and strength requirements. Should never be stored in plaintext.
-    Hash or encrypt passwords immediately.
+    NIST SP 800-63B says stored passwords shall be salted and hashed using a
+    suitable password hashing scheme, and the OWASP Password Storage Cheat
+    Sheet says to hash them with a modern, adaptive algorithm. Encryption is
+    not a substitute: OWASP warns that because encryption is a two-way
+    function, attackers can retrieve the original plaintext from encrypted
+    data.
   designation: broad_characters
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -634,10 +639,15 @@ identity.person.password:
     - "MySecureP@ss123"
     - "correct-horse-battery-staple"
   icon: lock
-  references: null
+  references:
+    - title: "NIST SP 800-63B-4 Digital Identity Guidelines: Authentication and Authenticator Management"
+      link: "https://pages.nist.gov/800-63-4/sp800-63b.html"
+    - title: "OWASP Password Storage Cheat Sheet"
+      link: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
   notes: >
     v1 migration: Was person.password marked broad_characters. NEVER store
-    plaintext passwords. Always hash (bcrypt, Argon2) or encrypt.
+    plaintext passwords. Hash them with a salted, adaptive scheme (such as
+    Argon2id or bcrypt) rather than encrypting them.
     Detection is for audit purposes only.
     Generated on request only: a catch-all leaf whose synthetic values have
     no shape, kept for the training set's label coverage.
