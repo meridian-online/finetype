@@ -1576,7 +1576,7 @@ identity.government.pan_india:
   aliases: [pan, pan_number]
   samples:
     - "ABCPD1234E"
-    - "AAACB0000C"
+    - "AAACB5678C"
     - "FNKPS1234H"
     - "AABCR1234F"
   icon: building-community
@@ -1585,6 +1585,8 @@ identity.government.pan_india:
     4th character indicates entity type: P (person), C (company),
     H (HUF), A (AOP), B (BOI), G (government), J (AJP), L (local authority),
     F (firm), T (trust). 5th character is first letter of surname/name.
+    The next four characters are a sequential number from 0001 to 9999,
+    so 0000 never appears.
   pii: true
 
 identity.government.abn:
