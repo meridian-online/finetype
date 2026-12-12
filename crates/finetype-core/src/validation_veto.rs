@@ -1094,4 +1094,49 @@ identity.person.gender_code:
         assert_eq!(veto.pass_rate, Some(0.0));
         assert!(veto.vetoed, "non-dates must still be hard-vetoed");
     }
+
+    #[test]
+    fn day_of_week_and_month_name_locale_columns_pass_veto() {
+        let safe = audited_safe_labels();
+        let mut tax = real_taxonomy();
+        tax.compile_locale_validators();
+
+        // day_of_week is audited-safe: non-English weekdays pass via locale enums,
+        // while non-weekday strings are still hard-vetoed.
+        for col in [
+            &["lundi", "mardi", "mercredi", "jeudi"][..],
+            &["Montag", "Dienstag", "Mittwoch", "Donnerstag"][..],
+            &["понедельник", "вторник", "среда"][..],
+        ] {
+            let veto =
+                evaluate_validation_veto("datetime.component.day_of_week", &opts(col), &tax, &safe);
+            assert_eq!(veto.pass_rate, Some(1.0), "{col:?} should pass at 100%");
+            assert!(!veto.vetoed, "{col:?} must not be vetoed");
+            assert!(!veto.advisory_low, "{col:?} must not be advisory_low");
+        }
+        let junk_days = opts(&["alpha", "beta", "gamma"]);
+        let veto =
+            evaluate_validation_veto("datetime.component.day_of_week", &junk_days, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "non-weekdays must still be hard-vetoed");
+
+        // month_name is not audited-safe: non-English months pass at 100% (no
+        // advisory_low), while non-month strings remain advisory_low.
+        for col in [
+            &["janvier", "février", "août", "décembre"][..],
+            &["Januar", "März", "Oktober", "Dezember"][..],
+        ] {
+            let veto =
+                evaluate_validation_veto("datetime.component.month_name", &opts(col), &tax, &safe);
+            assert_eq!(veto.pass_rate, Some(1.0), "{col:?} should pass at 100%");
+            assert!(!veto.vetoed);
+            assert!(!veto.advisory_low, "{col:?} must not be advisory_low");
+        }
+        let junk_months = opts(&["alpha", "beta", "gamma"]);
+        let veto =
+            evaluate_validation_veto("datetime.component.month_name", &junk_months, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(!veto.vetoed);
+        assert!(veto.advisory_low, "non-months must remain advisory_low");
+    }
 }
