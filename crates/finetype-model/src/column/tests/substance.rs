@@ -751,7 +751,7 @@ geography.transportation.unlocode:
   membership: unlocode
   validation:
     type: string
-    pattern: "^[A-Z]{2}[A-Z2-9]{3}$"
+    pattern: "^[A-Z]{2}[A-Z0-9]{3}$"
   samples: ["USLAX"]
 "#;
 
@@ -968,7 +968,17 @@ fn hs_code_header_recovery_declines_year_column() {
 fn unlocode_membership_recovery_promotes_members() {
     let l = recovered_label(
         "port",
-        &["USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM"],
+        &["USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", "DE9B0"],
+        "representation.text.word",
+    );
+    assert_eq!(l, "geography.transportation.unlocode");
+}
+
+#[test]
+fn unlocode_membership_recovery_promotes_zero_digit_codes() {
+    let l = recovered_label(
+        "port",
+        &["DE9B0", "DEB90", "IT940"],
         "representation.text.word",
     );
     assert_eq!(l, "geography.transportation.unlocode");
@@ -1505,7 +1515,7 @@ geography.transportation.unlocode:
   samples: ["USNYC"]
   validation:
     type: string
-    pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+    pattern: '^[A-Z]{2}[A-Z0-9]{3}$'
 "#;
     let mut tax = Taxonomy::from_yaml(yaml).unwrap();
     tax.compile_validators();
@@ -1536,17 +1546,19 @@ geography.transportation.unlocode:
   samples: ["USNYC"]
   validation:
     type: string
-    pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+    pattern: '^[A-Z]{2}[A-Z0-9]{3}$'
 "#;
     let mut tax = Taxonomy::from_yaml(yaml).unwrap();
     tax.compile_validators();
     let mut cc =
         ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
     cc.set_taxonomy(tax);
-    let codes: Vec<String> = vec!["USNYC", "DEHAM", "NLRTM", "GBLON"]
-        .into_iter()
-        .map(String::from)
-        .collect();
+    let codes: Vec<String> = vec![
+        "USNYC", "DEHAM", "NLRTM", "GBLON", "DE9B0", "DEB90", "IT940",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
     let r = cc
         .compose_from_sense("loc", &codes, "geography.transportation.unlocode", 0.97)
         .unwrap();
@@ -1709,7 +1721,7 @@ geography.transportation.icao_code:
 #[test]
 fn membership_guard_demotes_tickers_off_unlocode() {
     // dataset-descriptor audit (EDGAR `ticker`): stock tickers clear the
-    // UN/LOCODE shape `^[A-Z]{2}[A-Z2-9]{3}$` (and the model calls the column
+    // UN/LOCODE shape `^[A-Z]{2}[A-Z0-9]{3}$` (and the model calls the column
     // unlocode at 0.90), but they are not in the published UNECE list. The
     // 5-char shape is why the shape-only validator fix never touched it;
     // membership is the substance that demotes the overcall.
@@ -1721,7 +1733,7 @@ geography.transportation.unlocode:
   samples: ["USLAX"]
   validation:
     type: string
-    pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+    pattern: '^[A-Z]{2}[A-Z0-9]{3}$'
   membership: unlocode
 "#;
     let mut tax = Taxonomy::from_yaml(yaml).unwrap();
@@ -1765,7 +1777,7 @@ geography.transportation.unlocode:
   samples: ["USLAX"]
   validation:
     type: string
-    pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+    pattern: '^[A-Z]{2}[A-Z0-9]{3}$'
   membership: unlocode
 "#;
     let mut tax = Taxonomy::from_yaml(yaml).unwrap();
@@ -1773,10 +1785,12 @@ geography.transportation.unlocode:
     let mut cc =
         ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
     cc.set_taxonomy(tax);
-    let codes: Vec<String> = vec!["USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", "USNYC"]
-        .into_iter()
-        .map(String::from)
-        .collect();
+    let codes: Vec<String> = vec![
+        "USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", "USNYC", "DE9B0", "DEB90", "IT940",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
     let r = cc
         .compose_from_sense("port", &codes, "geography.transportation.unlocode", 0.93)
         .unwrap();

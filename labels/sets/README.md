@@ -40,14 +40,18 @@ licence, snapshot date, and extraction rule in its header.
   `https://data.iana.org/TLD/tlds-alpha-by-domain.txt`, drop the leading
   `# Version` comment, lower-case, sort. Refresh opportunistically; new gTLD
   delegations land a few times a year.
-- `unlocode_codes.txt` — from UNECE Recommendation 16 (public data), via the
-  `datasets/un-locode` mirror
-  (`https://raw.githubusercontent.com/datasets/un-locode/main/data/code-list.csv`):
-  `duckdb -csv -noheader -c "SELECT DISTINCT upper(Country)||upper(Location) AS code FROM read_csv('code-list.csv', header=true, all_varchar=true) WHERE Country ~ '^[A-Za-z]{2}$' AND Location ~ '^[A-Za-z2-9]{3}$' ORDER BY code"`
-  (5-char = 2-letter country + 3-char location, the type's own shape). All
-  statuses are kept deliberately — the guard is demote-only, so an inclusive
-  set never demotes a genuine locode column over a recently-retired code.
-  ~116k codes; refresh opportunistically (UNECE publishes twice a year).
+- `unlocode_codes.txt` - from UNECE Recommendation 16 (CC BY 4.0, © United
+  Nations Economic Commission for Europe), using the official release ZIP from
+  `https://unlocode.unece.org/publications` (for release `2025-1`:
+  `https://opensource.unicc.org/un/unece/uncefact/vocab-locode/-/jobs/artifacts/2025-1/download?job=package-release`).
+  Unzip `release/csv/UNLOCODE CodeListPart*.csv`, then run:
+  `duckdb -csv -noheader -c "SELECT DISTINCT upper(country)||upper(location) AS code FROM read_csv('release/csv/UNLOCODE CodeListPart*.csv', columns={'change':'VARCHAR','country':'VARCHAR','location':'VARCHAR','name':'VARCHAR','name_wo':'VARCHAR','subdivision':'VARCHAR','fn':'VARCHAR','status':'VARCHAR','date':'VARCHAR','iata':'VARCHAR','coordinates':'VARCHAR','remarks':'VARCHAR'}, header=false, delim=',', quote='\"', escape='\"', strict_mode=true) WHERE country ~ '^[A-Za-z]{2}$' AND location ~ '^[A-Za-z0-9]{3}$' ORDER BY code"`
+  (5-char = 2-letter country + 3-char location, the type's own shape; digits
+  0 to 9 are admitted because UNECE publishes codes such as `DE9B0`, `DEB90`
+  and `IT940`). All statuses are kept deliberately: the guard is demote-only,
+  so an inclusive set never demotes a genuine locode column over a
+  recently-retired code. ~116k codes; refresh opportunistically (UNECE
+  publishes twice a year).
 - `iso_3166_2_codes.txt` — ISO 3166-2 subdivision codes (`CC-SSS`), from the
   `pycountry` package (bundles the Debian iso-codes data, derived from the ISO
   3166 standard; the code list is factual/public):

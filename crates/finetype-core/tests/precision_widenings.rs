@@ -50,6 +50,12 @@
 //!      for inference so bare 2-digit numbers and 4-digit years conform without
 //!      counting toward the label.
 //!
+//!   7. `geography.transportation.unlocode`: widens the 3-character location
+//!      part from `[A-Z2-9]{3}` to `[A-Z0-9]{3}` so UNECE's published codes
+//!      containing `0` (such as `DE9B0`, `DEB90` and `IT940` in release 2025-1)
+//!      validate alongside Recommendation 16's 2-9 codes. The 2-letter country
+//!      prefix and 5-character uppercase ASCII length are unchanged.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -3520,5 +3526,61 @@ fn mixed_level_hs_code_column_fits_canonical_pattern_as_is() {
         fit_pattern_to_observed(pattern, &hts_and_sched_b_display),
         PatternFit::AsIs(pattern.to_string()),
         "dotted HTS and Schedule B codes across all levels should fit AsIs without widening"
+    );
+}
+
+/// Widening 7: `geography.transportation.unlocode` accepts digits `0` and `1`
+/// in the 3-character location part (`^[A-Z]{2}[A-Z0-9]{3}$`).
+///
+/// UNECE Recommendation 16 reserves digits 2 to 9 for location codes, but
+/// UNECE's own 2025-1 release assigns three codes with `0`: `DE9B0` (Bollberg),
+/// `DEB90` (Brandscheid/Eifel) and `IT940` (Villanova). Both the shape pattern
+/// and the closed membership set accept all three, while the 2-letter country
+/// prefix, 5-character length and uppercase ASCII alphabet stay fixed.
+#[test]
+fn pvc_widening_unlocode_accepts_zero_and_one_in_location() {
+    let published = [
+        // Pre-widening contract: letters and digits 2-9.
+        "USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", "DE22B",
+        // Published UNECE 2025-1 codes containing `0`.
+        "DE9B0", "DEB90", "IT940",
+    ];
+
+    let is_member = finetype_core::membership::resolve("unlocode")
+        .expect("the `unlocode` membership set resolves");
+    for value in &published {
+        assert!(
+            is_member(value),
+            "published UN/LOCODE {value:?} must belong to the unlocode membership set"
+        );
+    }
+
+    // Shape pattern also admits `1` in the location part, even though 2025-1
+    // currently assigns no code with `1`; membership distinguishes published
+    // codes from arbitrary 5-character tokens.
+    let mut accept = published.to_vec();
+    accept.push("US1A0");
+    assert!(
+        !is_member("US1A0"),
+        "US1A0 is shape-only and not a published UNECE 2025-1 code"
+    );
+
+    assert_pattern_boundary(
+        "geography.transportation.unlocode",
+        &accept,
+        // REJECT
+        &[
+            "",       // empty
+            "DE9B",   // 4 characters
+            "DE9B0X", // 6 characters
+            "de9b0",  // lowercase
+            "DE9b0",  // lowercase in location part
+            "1SLAX",  // digit in first country letter
+            "D0HAM",  // digit in second country letter
+            "009B0",  // all-digit prefix
+            "DE 9B0", // space-separated display form
+            "DE-9B0", // hyphenated
+            "DE9B!",  // punctuation in location part
+        ],
     );
 }

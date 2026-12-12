@@ -1259,7 +1259,7 @@ impl ColumnClassifier {
     }
 
     /// `unlocode_format_veto` (default ON). UN/LOCODE is a closed 5-char shape
-    /// (`^[A-Z]{2}[A-Z2-9]{3}$` — no space, no digit after the leading 2 letters).
+    /// (`^[A-Z]{2}[A-Z0-9]{3}$`, 2 letters + 3 uppercase letters/digits, no space).
     /// The model over-emits it at high confidence on value-identical short codes —
     /// notably alphanumeric postcodes (`CM13 3GF`, a UK postcode) that carry a
     /// space/digit unlocode forbids. unlocode is rare, so an assertion whose OWN
