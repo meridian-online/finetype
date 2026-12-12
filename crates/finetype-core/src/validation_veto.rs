@@ -55,11 +55,13 @@ pub struct ValidationVeto {
     /// evidence either way — never vetoed).
     ///
     /// This is the veto's evidence, surfaced as the profile JSON's
-    /// `validation_pass_rate`. For a type with a discrimination detector
-    /// (see `discrimination::detector_for`) it counts a value only when it passes the published
-    /// rule and that detector, which is stricter
-    /// than the published rule, so it can differ from what `finetype validate`
-    /// reports for the same column.
+    /// `validation_pass_rate`. It can differ from what `finetype validate`
+    /// reports for the same column in two cases: for a type with a
+    /// discrimination detector (see `discrimination::detector_for`), a value
+    /// counts only when it passes both the published rule and that stricter
+    /// detector; for a locale-specific type without a detector that defines
+    /// `validation_by_locale`, a value rejected by the universal rule still
+    /// counts when any locale rule accepts it.
     pub pass_rate: Option<f64>,
     /// HARD veto: pass-rate is below threshold AND the label is on the
     /// audited-safe allowlist, or the label has a parse format and no value

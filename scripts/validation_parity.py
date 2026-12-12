@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """ac-04 — Runtime/eval validation parity test.
 
-The Rust runtime validator (`CompiledValidator`, reached here via the
+The Rust runtime universal validator (`CompiledValidator`, reached here via the
 hidden `finetype validate-value` subcommand) and the Python eval gate
 (`apply_ydf_validation_gate.load_validations()[label].passes(value)`)
-are two independent implementations of the same JSON-Schema validation.
-They MUST agree per value, or the corpus false-veto sweep (ac-05) and
-the profile veto (ac-06) measure something the runtime won't reproduce.
+are two independent implementations of the same universal JSON-Schema
+validation. They MUST agree per value on the universal rule. (The profile
+veto additionally applies discrimination detectors where defined and accepts
+`validation_by_locale` matches on locale-specific labels without a detector,
+so this script checks universal-rule parity only.)
 
 Historically they disagreed on exactly the ac-01 rescued values: the
 eval gate skips length checks while the Rust validator enforces them, so

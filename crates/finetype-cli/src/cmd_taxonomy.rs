@@ -779,13 +779,15 @@ pub(crate) fn load_schema_or_exit(schema_path: &PathBuf) -> serde_json::Value {
 // HELPERS
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Validate a single value against a label's live `CompiledValidator`.
+/// Validate a single value against a label's live universal `CompiledValidator`.
 ///
 /// Hidden subcommand backing the runtime/eval parity test (ac-04). It
-/// exercises the SAME validator the profile veto (ac-06) uses —
-/// `validate_value_for_label`, which carries the ac-02 scoped enum
-/// case-fold and the ac-01 widened patterns/bounds. Prints `PASS`/`FAIL`
-/// so a shell-out test can cross-check it against the Python eval gate.
+/// exercises `validate_value_for_label`, the universal rule check (including
+/// the ac-02 scoped enum case-fold and the ac-01 widened patterns/bounds).
+/// Unlike the profile veto (`evaluate_validation_veto`), it does not apply
+/// discrimination detectors or fall back to `validation_by_locale` rules.
+/// Prints `PASS`/`FAIL` so a shell-out test can cross-check it against the
+/// Python eval gate.
 pub(crate) fn cmd_validate_value(
     label: String,
     value: String,
