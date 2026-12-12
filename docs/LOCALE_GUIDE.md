@@ -13,7 +13,7 @@ This guide explains what you can do with FineType's locale capabilities and how 
 
 ## Current Locale Coverage (v0.6)
 
-FineType ships per-locale validation patterns for 6 types. The widest is
+FineType ships per-locale validation patterns for 7 types. The widest is
 `postal_code`, at 65 locales.
 
 ### Types with per-locale validation
@@ -30,6 +30,7 @@ remainder always add up to the total.
 | **calling_code** | 47 locales | +1 (US/CA), +44 (GB), +49 (DE), +33 (FR), +39 (IT), +31 (NL), +34 (ES), +358 (FI), +46 (SE), +47 (NO), [+37 more] |
 | **month_name** | 27 locales | January (EN), janvier (FR), Januar (DE), enero (ES), gennaio (IT), janeiro (PT), январь (RU), январь (UK), Январь (BG), [+18 more] |
 | **day_of_week** | 27 locales | Monday (EN), lundi (FR), Montag (DE), lunes (ES), lunedì (IT), segunda-feira (PT), понедельник (RU), пн (UK), понеделник (BG), [+18 more] |
+| **long_full_month** | 13 locales | EN (January 15, 2024), FR (15 janvier 2024), DE (15. Januar 2024), ES (15 de enero de 2024), PT (15 de março de 2024), [+8 more] |
 | **state_code** | 3 locales | EN_US (CA), EN_CA (ON), EN_AU (NSW) |
 
 ### Locale-specific for generation only
@@ -38,8 +39,8 @@ remainder always add up to the total.
 numbers. `locales:` is the list the synthetic-data generator varies over;
 `validation_by_locale:` is what a value is checked against.
 
-28 types are `designation: locale_specific`; the 6 above also carry
-`validation_by_locale` patterns. The other 22 declare a `locales:` list for
+28 types are `designation: locale_specific`; the 7 above also carry
+`validation_by_locale` patterns. The other 21 declare a `locales:` list for
 generation but validate against a single pattern:
 
 - **address** (`full_address`, `street_name`) — 16 declared locales each, no per-locale validation patterns

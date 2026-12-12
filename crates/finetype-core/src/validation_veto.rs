@@ -24,7 +24,9 @@ use std::collections::HashSet;
 use crate::discrimination::detector_for;
 use crate::discrimination::passes_detector_or_rule;
 use crate::taxonomy::Taxonomy;
-use crate::validator::{resolve_label_validator, validate_column_for_label, InvalidStrategy};
+use crate::validator::{
+    resolve_label_validator, validate_column_for_label, CompiledValidator, InvalidStrategy,
+};
 
 /// The canonical pass-rate veto threshold — matches `ydf_prediction_gated`
 /// (a prediction is vetoed when fewer than half its sample values pass the
@@ -115,10 +117,38 @@ pub fn evaluate_validation_veto(
                 .count();
             (valid, result.stats.valid_count + result.stats.invalid_count)
         }
-        None => (
-            result.stats.valid_count,
-            result.stats.valid_count + result.stats.invalid_count,
-        ),
+        None => {
+            let mut valid = result.stats.valid_count;
+            let checked = result.stats.valid_count + result.stats.invalid_count;
+            // For locale-specific types carrying `validation_by_locale`, a value
+            // rejected by the universal pattern still counts if a locale rule
+            // accepts it (e.g. accented French/German month names).
+            if !result.quarantined.is_empty() {
+                if let Some(locale_validators) = taxonomy.get_locale_validators(label) {
+                    valid += result
+                        .quarantined
+                        .iter()
+                        .filter(|q| locale_validators.values().any(|c| c.is_valid(&q.value)))
+                        .count();
+                } else if let Some(locale_map) = taxonomy
+                    .get(label)
+                    .and_then(|d| d.validation_by_locale.as_ref())
+                {
+                    let compiled: Vec<CompiledValidator> = locale_map
+                        .values()
+                        .filter_map(|v| CompiledValidator::new_for_label(v, label).ok())
+                        .collect();
+                    if !compiled.is_empty() {
+                        valid += result
+                            .quarantined
+                            .iter()
+                            .filter(|q| compiled.iter().any(|c| c.is_valid(&q.value)))
+                            .count();
+                    }
+                }
+            }
+            (valid, checked)
+        }
     };
     if checked == 0 {
         return ValidationVeto::inert();
@@ -1000,5 +1030,68 @@ identity.person.gender_code:
                 "expected id column to fall through: {id_col:?}"
             );
         }
+    }
+
+    #[test]
+    fn long_full_month_accented_columns_pass_veto_via_locale_validators() {
+        let safe = audited_safe_labels();
+        let mut tax_cached = real_taxonomy();
+        tax_cached.compile_locale_validators();
+        // Also test without compile_locale_validators() to exercise the on-demand fallback.
+        let tax_uncached = real_taxonomy();
+
+        let passing_columns: &[(&str, &[&str])] = &[
+            (
+                "French accented months",
+                &["1 février 2024", "15 août 2024", "25 décembre 2024"],
+            ),
+            (
+                "French mixed accented and plain months",
+                &["15 janvier 2024", "1 février 2024", "15 août 2024"],
+            ),
+            (
+                "German umlaut months",
+                &["3. März 2024", "15. Januar 2024", "20. Dezember 2024"],
+            ),
+            (
+                "Spanish and Portuguese preposition forms",
+                &[
+                    "15 de enero de 2024",
+                    "3 de março de 2024",
+                    "5 de setiembre de 2024",
+                ],
+            ),
+            (
+                "Polish, Czech and Russian forms",
+                &["15 września 2024", "3. března 2024", "15 января 2024 г."],
+            ),
+        ];
+
+        for (desc, col) in passing_columns {
+            for (mode, tax) in [("cached", &tax_cached), ("uncached", &tax_uncached)] {
+                let veto = evaluate_validation_veto(
+                    "datetime.date.long_full_month",
+                    &opts(col),
+                    tax,
+                    &safe,
+                );
+                assert_eq!(
+                    veto.pass_rate,
+                    Some(1.0),
+                    "{desc} ({mode}) should pass at 100%"
+                );
+                assert!(!veto.vetoed, "{desc} ({mode}) must not be vetoed");
+                assert!(
+                    !veto.advisory_low,
+                    "{desc} ({mode}) must not be advisory_low"
+                );
+            }
+        }
+
+        let junk = opts(&["not a date", "foo bar", "baz qux"]);
+        let veto =
+            evaluate_validation_veto("datetime.date.long_full_month", &junk, &tax_cached, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "non-dates must still be hard-vetoed");
     }
 }
