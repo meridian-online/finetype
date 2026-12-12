@@ -1277,6 +1277,53 @@ datetime.date.long_full_month:
   validation:
     type: string
     pattern: "^(?:[A-Za-z]+ \\d{1,2},? \\d{4}|\\d{1,2}\\.? [A-Za-z]+ \\d{4})$"
+  validation_by_locale:
+    # Source: Unicode CLDR (cldr-dates-full, long date patterns and wide month names)
+    # License: Unicode License (permissive, attribution)
+    # Each locale pairs its CLDR long date layout with its exact month names.
+    # Slavic locales (PL, CS, RU) include both CLDR format-wide (genitive) and
+    # stand-alone (nominative) month names; RU admits the optional trailing `г.`
+    # with regular or narrow no-break space (single-backslash \u202f decoded by
+    # YAML into the literal character so RE2 and JSON Schema both accept it).
+    EN:
+      type: string
+      pattern: "^(?:(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:0?[1-9]|[12]\\d|3[01]),? \\d{4}|(?:0?[1-9]|[12]\\d|3[01]) (?:January|February|March|April|May|June|July|August|September|October|November|December) \\d{4})$"
+    FR:
+      type: string
+      pattern: "^(?:1er|0?[1-9]|[12]\\d|3[01]) (?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \\d{4}$"
+    DE:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \\d{4}$"
+    ES:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre) de \\d{4}$"
+    IT:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) \\d{4}$"
+    PT:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de \\d{4}$"
+    NL:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december) \\d{4}$"
+    SV:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december) \\d{4}$"
+    DA:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december) \\d{4}$"
+    "NO":
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember) \\d{4}$"
+    PL:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:stycznia|styczeń|lutego|luty|marca|marzec|kwietnia|kwiecień|maja|maj|czerwca|czerwiec|lipca|lipiec|sierpnia|sierpień|września|wrzesień|października|październik|listopada|listopad|grudnia|grudzień) \\d{4}$"
+    CS:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:ledna|leden|února|únor|března|březen|dubna|duben|května|květen|června|červen|července|červenec|srpna|srpen|září|října|říjen|listopadu|listopad|prosince|prosinec) \\d{4}$"
+    RU:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:января|январь|февраля|февраль|марта|март|апреля|апрель|мая|май|июня|июнь|июля|июль|августа|август|сентября|сентябрь|октября|октябрь|ноября|ноябрь|декабря|декабрь) \\d{4}(?:[ \u202f]г\\.?)?$"
   tier: [DATE, date]
   aliases: [long_full_month_name]
   samples:

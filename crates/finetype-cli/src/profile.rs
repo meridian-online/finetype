@@ -579,6 +579,7 @@ pub(crate) fn cmd_profile(
     if veto_enabled {
         if let Some(ref mut tax) = enrichment_taxonomy {
             tax.compile_validators();
+            tax.compile_locale_validators();
         }
     }
 

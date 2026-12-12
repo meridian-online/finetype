@@ -3584,3 +3584,198 @@ fn pvc_widening_unlocode_accepts_zero_and_one_in_location() {
         ],
     );
 }
+
+#[test]
+fn long_full_month_locale_validators_accept_accented_and_cldr_forms() {
+    use finetype_core::generator::Generator;
+    use std::collections::BTreeSet;
+
+    const LABEL: &str = "datetime.date.long_full_month";
+
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+
+    let def = tax.get(LABEL).expect("long_full_month definition");
+    let locales = tax
+        .get_locale_validators(LABEL)
+        .expect("long_full_month locale validators compiled");
+
+    let declared: BTreeSet<&str> = def.locales.iter().map(String::as_str).collect();
+    let validated: BTreeSet<&str> = locales.keys().map(String::as_str).collect();
+    assert_eq!(
+        validated, declared,
+        "validation_by_locale keys must match declared locales for {LABEL}"
+    );
+
+    let accept_by_locale: &[(&str, &[&str])] = &[
+        (
+            "EN",
+            &[
+                "January 15, 2024",
+                "June 1, 2000",
+                "December 31, 2019",
+                "January 15 2024",
+                "15 January 2024",
+                "05 February 2024",
+            ],
+        ),
+        (
+            "FR",
+            &[
+                "15 janvier 2024",
+                "1 février 2024",
+                "15 août 2024",
+                "25 décembre 2024",
+                "1er janvier 2024",
+                "1er février 2024",
+            ],
+        ),
+        (
+            "DE",
+            &[
+                "15. Januar 2024",
+                "3. März 2024",
+                "01. Jänner 2024",
+                "31. Dezember 2024",
+            ],
+        ),
+        (
+            "ES",
+            &[
+                "15 de enero de 2024",
+                "5 de septiembre de 2024",
+                "5 de setiembre de 2024",
+            ],
+        ),
+        ("IT", &["15 gennaio 2024", "3 febbraio 2024"]),
+        ("PT", &["15 de janeiro de 2024", "3 de março de 2024"]),
+        ("NL", &["15 januari 2024", "3 maart 2024"]),
+        ("SV", &["15 januari 2024", "3 augusti 2024"]),
+        ("DA", &["15. januar 2024", "3. marts 2024"]),
+        ("NO", &["15. januar 2024", "3. desember 2024"]),
+        (
+            "PL",
+            &[
+                "15 stycznia 2024",
+                "15 września 2024",
+                "15 października 2024",
+                "15 wrzesień 2024",
+            ],
+        ),
+        (
+            "CS",
+            &[
+                "15. ledna 2024",
+                "3. března 2024",
+                "15. září 2024",
+                "15. října 2024",
+                "3. březen 2024",
+            ],
+        ),
+        (
+            "RU",
+            &[
+                "15 января 2024",
+                "15 января 2024 г.",
+                "15 января 2024\u{202f}г.",
+                "15 январь 2024",
+            ],
+        ),
+    ];
+
+    for (locale, values) in accept_by_locale {
+        let validator = locales
+            .get(*locale)
+            .unwrap_or_else(|| panic!("missing locale validator for {locale}"));
+        for value in *values {
+            assert!(
+                validator.is_valid(value),
+                "{LABEL}[{locale}] must accept {value:?}"
+            );
+        }
+    }
+
+    // Cross-locale and invalid-date rejections.
+    let reject_by_locale: &[(&str, &[&str])] = &[
+        (
+            "EN",
+            &[
+                "January 0, 2024",
+                "January 32, 2024",
+                "1 février 2024",
+                "3. März 2024",
+                "Room 12, 2023",
+            ],
+        ),
+        (
+            "FR",
+            &[
+                "2er janvier 2024",
+                "32 janvier 2024",
+                "3. März 2024",
+                "January 15, 2024",
+                "15. janvier 2024",
+            ],
+        ),
+        (
+            "DE",
+            &[
+                "15 Januar 2024", // missing full stop after day
+                "32. März 2024",
+                "1 février 2024",
+                "15. januar 2024", // lowercase month belongs to DA/NO, not DE
+            ],
+        ),
+        ("DA", &["15. Januar 2024", "3. März 2024"]),
+        ("NO", &["15. Januar 2024", "3. März 2024"]),
+        ("NL", &["15 November 2024"]),
+        ("SV", &["15 November 2024"]),
+    ];
+
+    for (locale, values) in reject_by_locale {
+        let validator = locales
+            .get(*locale)
+            .unwrap_or_else(|| panic!("missing locale validator for {locale}"));
+        for value in *values {
+            assert!(
+                !validator.is_valid(value),
+                "{LABEL}[{locale}] must reject {value:?}"
+            );
+        }
+    }
+
+    // Non-month tokens must fail every locale validator.
+    for junk in ["Room 12, 2023", "Foo 15, 2024", "15 Foo 2024", "not a date"] {
+        for (locale, validator) in locales {
+            assert!(
+                !validator.is_valid(junk),
+                "{LABEL}[{locale}] must reject non-date {junk:?}"
+            );
+        }
+    }
+
+    // Every sample the synthetic generator emits for each declared locale must
+    // pass that locale's validator.
+    let mut gen = Generator::with_seed(load_taxonomy(), 42);
+    let prefix = format!("{LABEL}.");
+    let mut checked_locales: BTreeSet<String> = BTreeSet::new();
+    for sample in gen.generate_all_localized(false, 25) {
+        if let Some(locale) = sample.label.strip_prefix(&prefix) {
+            let validator = locales
+                .get(locale)
+                .unwrap_or_else(|| panic!("missing validator for generated locale {locale}"));
+            assert!(
+                validator.is_valid(&sample.text),
+                "generated {LABEL}[{locale}] sample {:?} failed its own locale validator",
+                sample.text
+            );
+            checked_locales.insert(locale.to_string());
+        }
+    }
+    assert_eq!(
+        checked_locales.len(),
+        declared.len(),
+        "generator round-trip must cover all {} declared locales",
+        declared.len()
+    );
+}
