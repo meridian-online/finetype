@@ -25,8 +25,9 @@ Alongside the manifest it writes strata.csv, splitting iso_8601_offset across
 four of the forms its validation pattern accepts (colon offset, compact
 colonless offset, hour-only short offset, and lowercase t separator) and
 rfc_3339 across four whole-second forms its pattern accepts (colon offset,
-compact colonless offset, space before offset, and lowercase z). One-digit-hour
-offsets (+5:30) and fractional-second rfc_3339 values are not included.
+compact colonless offset, space before offset, and lowercase z). Other forms
+accepted by those patterns, such as one-digit-hour offsets (+5:30), a space
+before Z or z, and fractional-second rfc_3339 values, are not included.
 
 The generator is seeded, so re-running it rewrites identical files.
 

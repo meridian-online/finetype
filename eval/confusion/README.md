@@ -99,7 +99,7 @@ When citing them, say what the fixture is: synthetic single-column files headed 
 ### What it does not tell us
 
 - Fractional-second `T`-separated timestamps (`iso_8601_milliseconds`, `iso_8601_microseconds`, `iso_8601_millis_offset`, `iso_8601_micros_offset`), which are separate taxonomy types.
-- Two additional forms accepted by the offset validation rules but not read by the datetime format reader and not stratified here: one-digit-hour offsets on `iso_8601_offset` (`+5:30`) and fractional-second `rfc_3339` timestamps (`2024-01-15 10:30:00.123+05:30`).
+- Other forms accepted by the offset validation rules and not stratified here, such as one-digit-hour offsets on `iso_8601_offset` (`+5:30`), a space before `Z` or `z` on `rfc_3339` (`2024-01-15 10:30:00 Z`), and fractional-second `rfc_3339` values (where a non-six-digit fraction, a trailing `Z`/`z`, or a space before the offset is not read by the format reader, while 6 fractional digits with a tight four-digit numeric offset such as `2024-01-15 10:30:00.123456+05:30` route to `datetime.timestamp.sql_microseconds_offset`).
 - Columns that mix several timestamp formats in one column (where the format reader's 95% threshold is not met).
 - Performance on real tables with column headers and sibling context.
 - Changes that landed after v0.6.69 (such as post-date-veto fallback changes that may move where unread forms like `lowercase_z` land), which are not reflected until re-measured on a later release tag.
