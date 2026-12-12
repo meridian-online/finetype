@@ -21,10 +21,12 @@ Every column is headed `value`, so the measurement shows what the values alone
 separate. Instants fall between 2001-09-09 and 2033-05-18; each column covers a
 window drawn from a minute up to ten years, and half are sorted like a log.
 
-Alongside the manifest it writes strata.csv, splitting iso_8601_offset and
-rfc_3339 across the offset and case variants their taxonomy validation patterns
-accept (colon offset, compact colonless offset, hour-only short offset,
-lowercase t separator, space before offset, and lowercase z).
+Alongside the manifest it writes strata.csv, splitting iso_8601_offset across
+four of the forms its validation pattern accepts (colon offset, compact
+colonless offset, hour-only short offset, and lowercase t separator) and
+rfc_3339 across four whole-second forms its pattern accepts (colon offset,
+compact colonless offset, space before offset, and lowercase z). One-digit-hour
+offsets (+5:30) and fractional-second rfc_3339 values are not included.
 
 The generator is seeded, so re-running it rewrites identical files.
 

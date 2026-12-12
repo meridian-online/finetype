@@ -72,7 +72,7 @@ When citing them, say what the fixture is: synthetic columns, one per file, head
 
 The figures in `iso_rfc/confusion.csv`, `iso_rfc/summary.csv` and `iso_rfc/by_stratum.csv` are fit to publish and to cite at the release tag that carries them. They were measured on the finetype 0.6.69 release binary (`finetype-v0.6.69-aarch64-apple-darwin.tar.gz` from the v0.6.69 GitHub release, archive sha256 `290520d522dcd0ce8a744aff4ec3dbfa646c0e34cd19292abe65e28e928a0242`, binary sha256 in `iso_rfc/provenance.txt`), using its own 244-class model and 253-type taxonomy, with the SQL scoring described above, over 30 columns per member. Two runs gave identical results.
 
-When citing them, say what the fixture is: synthetic single-column files headed `value`, at whole-second precision, with the offset types stratified across the offset and case forms accepted by their validation rules.
+When citing them, say what the fixture is: synthetic single-column files headed `value`, at whole-second precision, with `iso_8601_offset` split across colon, compact, hour-only and lower-case-`t` strata, and `rfc_3339` split across colon, compact, spaced and lower-case-`z` strata.
 
 ### What it shows (finetype 0.6.69)
 
@@ -98,9 +98,11 @@ When citing them, say what the fixture is: synthetic single-column files headed 
 
 ### What it does not tell us
 
-- Fractional-second timestamps (`iso_8601_milliseconds`, `iso_8601_microseconds`, `iso_8601_millis_offset`, `iso_8601_micros_offset`), which are separate taxonomy types.
+- Fractional-second `T`-separated timestamps (`iso_8601_milliseconds`, `iso_8601_microseconds`, `iso_8601_millis_offset`, `iso_8601_micros_offset`), which are separate taxonomy types.
+- Two additional forms accepted by the offset validation rules but not read by the datetime format reader and not stratified here: one-digit-hour offsets on `iso_8601_offset` (`+5:30`) and fractional-second `rfc_3339` timestamps (`2024-01-15 10:30:00.123+05:30`).
 - Columns that mix several timestamp formats in one column (where the format reader's 95% threshold is not met).
 - Performance on real tables with column headers and sibling context.
+- Changes that landed after v0.6.69 (such as post-date-veto fallback changes that may move where unread forms like `lowercase_z` land), which are not reflected until re-measured on a later release tag.
 
 ## Day-first vs month-first dates
 
@@ -135,6 +137,7 @@ Do not publish the unstratified `summary.csv` recall alone: 10 of each member's 
 - Unpadded single-digit day or month fields (`1/5/2024`), two-digit years (`01/15/24`) or dot separators (`15.01.2024`).
 - Columns that mix day-first and month-first rows in the same column.
 - How headers or sibling columns affect ambiguous columns in real tables.
+- Changes that landed after v0.6.69, which are not reflected until re-measured on a later release tag.
 
 ## Decimal comma vs decimal point
 
