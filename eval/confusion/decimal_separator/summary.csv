@@ -1,0 +1,4 @@
+true_type,columns,correct,recall,recall_ci95_low,recall_ci95_high
+representation.numeric.decimal_number,30,19,0.6333,0.4551,0.7813
+representation.numeric.decimal_number_comma,30,25,0.8333,0.6644,0.9266
+representation.numeric.integer_number,30,30,1.0,0.8865,1.0

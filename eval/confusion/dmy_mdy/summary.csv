@@ -1,0 +1,5 @@
+true_type,columns,correct,recall,recall_ci95_low,recall_ci95_high
+datetime.date.dmy_dash,30,30,1.0,0.8865,1.0
+datetime.date.dmy_slash,30,30,1.0,0.8865,1.0
+datetime.date.mdy_dash,30,20,0.6667,0.4878,0.8077
+datetime.date.mdy_slash,30,20,0.6667,0.4878,0.8077

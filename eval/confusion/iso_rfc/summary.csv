@@ -1,0 +1,7 @@
+true_type,columns,correct,recall,recall_ci95_low,recall_ci95_high
+datetime.timestamp.iso_8601,30,30,1.0,0.8865,1.0
+datetime.timestamp.iso_8601_offset,30,26,0.8667,0.7032,0.9469
+datetime.timestamp.iso_seconds,30,30,1.0,0.8865,1.0
+datetime.timestamp.iso_space_zulu,30,30,1.0,0.8865,1.0
+datetime.timestamp.rfc_3339,30,26,0.8667,0.7032,0.9469
+datetime.timestamp.sql_standard,30,30,1.0,0.8865,1.0
