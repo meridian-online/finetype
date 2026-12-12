@@ -26,7 +26,18 @@ use crate::discrimination::passes_detector_or_rule;
 use crate::taxonomy::Taxonomy;
 use crate::validator::{
     resolve_label_validator, validate_column_for_label, CompiledValidator, InvalidStrategy,
+    QuarantinedValue,
 };
+
+/// Natural-language datetime labels whose universal rule is ASCII/English-only
+/// while `validation_by_locale` holds the non-English Unicode CLDR forms.
+/// Scoped explicitly so numeric-bounded universal vetoes (notably
+/// `geography.address.postal_code`'s `maximum: 99999`) are never relaxed.
+const LOCALE_VETO_RESCUE_LABELS: &[&str] = &[
+    "datetime.date.long_full_month",
+    "datetime.component.month_name",
+    "datetime.component.day_of_week",
+];
 
 /// The canonical pass-rate veto threshold — matches `ydf_prediction_gated`
 /// (a prediction is vetoed when fewer than half its sample values pass the
@@ -59,9 +70,10 @@ pub struct ValidationVeto {
     /// reports for the same column in two cases: for a type with a
     /// discrimination detector (see `discrimination::detector_for`), a value
     /// counts only when it passes both the published rule and that stricter
-    /// detector; for a locale-specific type without a detector that defines
-    /// `validation_by_locale`, a value rejected by the universal rule still
-    /// counts when any locale rule accepts it.
+    /// detector; for the natural-language datetime labels listed in
+    /// `LOCALE_VETO_RESCUE_LABELS`, a value rejected by the ASCII/English
+    /// universal rule still counts when any `validation_by_locale` rule
+    /// accepts it.
     pub pass_rate: Option<f64>,
     /// HARD veto: pass-rate is below threshold AND the label is on the
     /// audited-safe allowlist, or the label has a parse format and no value
@@ -122,32 +134,8 @@ pub fn evaluate_validation_veto(
         None => {
             let mut valid = result.stats.valid_count;
             let checked = result.stats.valid_count + result.stats.invalid_count;
-            // For locale-specific types carrying `validation_by_locale`, a value
-            // rejected by the universal pattern still counts if a locale rule
-            // accepts it (e.g. accented French/German month names).
-            if !result.quarantined.is_empty() {
-                if let Some(locale_validators) = taxonomy.get_locale_validators(label) {
-                    valid += result
-                        .quarantined
-                        .iter()
-                        .filter(|q| locale_validators.values().any(|c| c.is_valid(&q.value)))
-                        .count();
-                } else if let Some(locale_map) = taxonomy
-                    .get(label)
-                    .and_then(|d| d.validation_by_locale.as_ref())
-                {
-                    let compiled: Vec<CompiledValidator> = locale_map
-                        .values()
-                        .filter_map(|v| CompiledValidator::new_for_label(v, label).ok())
-                        .collect();
-                    if !compiled.is_empty() {
-                        valid += result
-                            .quarantined
-                            .iter()
-                            .filter(|q| compiled.iter().any(|c| c.is_valid(&q.value)))
-                            .count();
-                    }
-                }
+            if !result.quarantined.is_empty() && LOCALE_VETO_RESCUE_LABELS.contains(&label) {
+                valid += count_locale_rescued(&result.quarantined, label, taxonomy);
             }
             (valid, checked)
         }
@@ -174,6 +162,40 @@ pub fn evaluate_validation_veto(
         vetoed: below && hard,
         advisory_low: below && !hard,
     }
+}
+
+/// Count quarantined values accepted by at least one `validation_by_locale`
+/// validator for `label`. Uses the taxonomy's compiled locale cache when
+/// populated and compiles on demand only as a cold fallback.
+fn count_locale_rescued(
+    quarantined: &[QuarantinedValue],
+    label: &str,
+    taxonomy: &Taxonomy,
+) -> usize {
+    let owned: Vec<CompiledValidator>;
+    let validators: Vec<&CompiledValidator> =
+        if let Some(cached) = taxonomy.get_locale_validators(label) {
+            cached.values().collect()
+        } else if let Some(locale_map) = taxonomy
+            .get(label)
+            .and_then(|d| d.validation_by_locale.as_ref())
+        {
+            owned = locale_map
+                .values()
+                .filter_map(|v| CompiledValidator::new_for_label(v, label).ok())
+                .collect();
+            owned.iter().collect()
+        } else {
+            return 0;
+        };
+
+    if validators.is_empty() {
+        return 0;
+    }
+    quarantined
+        .iter()
+        .filter(|q| validators.iter().any(|c| c.is_valid(&q.value)))
+        .count()
 }
 
 /// Whether a column vetoed off a date or time label still reads as a date or
@@ -1140,5 +1162,25 @@ identity.person.gender_code:
         assert_eq!(veto.pass_rate, Some(0.0));
         assert!(!veto.vetoed);
         assert!(veto.advisory_low, "non-months must remain advisory_low");
+    }
+
+    #[test]
+    fn postal_code_six_digit_numbers_still_hard_veto() {
+        // postal_code's universal rule carries `maximum: 99999` to veto 6-digit
+        // numeric columns (salaries, IDs). The locale veto rescue must stay
+        // scoped to natural-language datetime labels so postal_code's audited
+        // hard veto is unchanged even with locale validators compiled.
+        let safe = audited_safe_labels();
+        let mut tax = real_taxonomy();
+        tax.compile_locale_validators();
+
+        let six_digit = opts(&["123456", "654321", "112000", "245000"]);
+        let veto =
+            evaluate_validation_veto("geography.address.postal_code", &six_digit, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(
+            veto.vetoed,
+            "6-digit numeric column predicted as postal_code must still hard-veto"
+        );
     }
 }

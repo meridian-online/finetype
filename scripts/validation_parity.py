@@ -7,8 +7,8 @@ hidden `finetype validate-value` subcommand) and the Python eval gate
 are two independent implementations of the same universal JSON-Schema
 validation. They MUST agree per value on the universal rule. (The profile
 veto additionally applies discrimination detectors where defined and accepts
-`validation_by_locale` matches on locale-specific labels without a detector,
-so this script checks universal-rule parity only.)
+`validation_by_locale` matches on locale-rescued datetime labels, so this
+script checks universal-rule parity only.)
 
 Historically they disagreed on exactly the ac-01 rescued values: the
 eval gate skips length checks while the Rust validator enforces them, so
