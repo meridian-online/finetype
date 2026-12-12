@@ -125,7 +125,7 @@ pub fn tld_codes(value: &str) -> bool {
 
 /// `true` when the value (trimmed, case-folded to uppercase) is a published
 /// UN/LOCODE (2-letter ISO-3166-1 country + 3-char location). The shape
-/// `^[A-Z]{2}[A-Z2-9]{3}$` confirms every 5-char uppercase token — a stock
+/// `^[A-Z]{2}[A-Z0-9]{3}$` confirms every 5-char uppercase token — a stock
 /// ticker or arbitrary code that clears the shape is not a location; the
 /// published list is what distinguishes them (company-reference audit ticker
 /// finding).
@@ -314,10 +314,12 @@ mod tests {
 
     #[test]
     fn unlocode_set_matches_real_locodes_and_rejects_tickers() {
-        for code in ["USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", " uslax "] {
+        for code in [
+            "USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", " uslax ", "DE9B0", "DEB90", "IT940",
+        ] {
             assert!(unlocode(code), "{code} should be a known UN/LOCODE");
         }
-        // 5-char uppercase tokens that clear the shape `^[A-Z]{2}[A-Z2-9]{3}$`
+        // 5-char uppercase tokens that clear the shape `^[A-Z]{2}[A-Z0-9]{3}$`
         // but are stock tickers, not locations — the collision this set breaks
         // (dataset-descriptor audit: EDGAR `ticker` → unlocode). Shorter tickers
         // (AAPL/TXG) never match the 5-char shape; these 5-char ones do.

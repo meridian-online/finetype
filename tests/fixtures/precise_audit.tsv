@@ -160,7 +160,7 @@ geography.transportation.hs_code	false	^(?:0[1-9]|[1-9]\d)(?:\d{2}(?:\.?\d{2}){0
 geography.transportation.iata_code	false	^[A-Z]{3}$	false
 geography.transportation.icao_code	false	^[A-Z]{4}$	false
 geography.transportation.iso6346	false	^[A-Z]{3}[UJZ]\d{7}$	false
-geography.transportation.unlocode	false	^[A-Z]{2}[A-Z2-9]{3}$	false
+geography.transportation.unlocode	false	^[A-Z]{2}[A-Z0-9]{3}$	false
 identity.academic.orcid	false	^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$	true
 identity.commerce.ean	false	^[0-9]{8}$|^[0-9]{13}$	false
 identity.commerce.isbn	false	^(?:97[89]-)?[0-9]{1,5}-[0-9]+-[0-9]+-[0-9X]$|^(?:97[89] )?[0-9]{1,5} [0-9]+ [0-9]+ [0-9X]$|^[0-9]{9}[0-9X]$|^[0-9]{13}$	false

@@ -2035,7 +2035,8 @@ geography.transportation.unlocode:
 
     United Nations Code for Trade and Transport Locations. 5-character code:
     2-letter ISO 3166-1 country code followed by 3-character location code
-    (uppercase letters or digits 2-9).
+    (uppercase letters or digits 0-9; Recommendation 16 reserves digits 2-9,
+    though published UNECE releases include codes with 0 such as DE9B0).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -2049,7 +2050,7 @@ geography.transportation.unlocode:
     location: "SUBSTRING({col}, 3, 3)"
   validation:
     type: string
-    pattern: "^[A-Z]{2}[A-Z2-9]{3}$"
+    pattern: "^[A-Z]{2}[A-Z0-9]{3}$"
   # Closed-set substance: the shape confirms every 5-char uppercase token
   # (stock tickers, arbitrary codes), so `membership_substance_guard` re-checks
   # values against the published UNECE list — a column mostly outside it (e.g.
@@ -2064,11 +2065,15 @@ geography.transportation.unlocode:
     - "DEHAM"
     - "SGSIN"
     - "NLRTM"
+    - "DE9B0"
   icon: ship
   references: null
   notes: >
     UNECE Recommendation 16. Over 100,000 locations worldwide. Used in
-    shipping, trade documentation, and customs declarations.
+    shipping, trade documentation, and customs declarations. Recommendation 16
+    assigns location digits from 2 to 9, but UNECE's published releases carry
+    exceptions containing 0 (DE9B0, DEB90 and IT940 in 2025-1), so the
+    validation pattern admits all digits 0 to 9.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: contact
