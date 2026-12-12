@@ -72,7 +72,7 @@ When citing them, say what the fixture is: synthetic columns, one per file, head
 
 The figures in `iso_rfc/confusion.csv`, `iso_rfc/summary.csv` and `iso_rfc/by_stratum.csv` are fit to publish and to cite at the release tag that carries them. They were measured on the finetype 0.6.69 release binary (`finetype-v0.6.69-aarch64-apple-darwin.tar.gz` from the v0.6.69 GitHub release, archive sha256 `290520d522dcd0ce8a744aff4ec3dbfa646c0e34cd19292abe65e28e928a0242`, binary sha256 in `iso_rfc/provenance.txt`), using its own 244-class model and 253-type taxonomy, with the SQL scoring described above, over 30 columns per member. Two runs gave identical results.
 
-When citing them, say what the fixture is: synthetic single-column files headed `value`, at whole-second precision, with the offset types stratified across canonical and non-canonical syntax accepted by their validation rules.
+When citing them, say what the fixture is: synthetic single-column files headed `value`, at whole-second precision, with the offset types stratified across the offset and case forms accepted by their validation rules.
 
 ### What it shows (finetype 0.6.69)
 
@@ -85,12 +85,12 @@ When citing them, say what the fixture is: synthetic single-column files headed 
 | rfc_3339 | 30 | 26 | 0.87 (0.70 to 0.95) | 3 alphanumeric_id, 1 unknown |
 | sql_standard | 30 | 30 | 1.00 (0.89 to 1.00) | none |
 
-- **No confusion between T and space, or between Z, numeric offsets and zoneless forms on canonical values.** Every column across the four fixed-shape members (`iso_8601`, `iso_seconds`, `iso_space_zulu`, `sql_standard`: 120 of 120) and every canonical, colonless or spaced numeric-offset column (`iso_8601_offset` `colon_offset` and `compact_offset`: 20 of 20; `rfc_3339` `colon_offset`, `compact_offset` and `spaced_offset`: 25 of 25) was labelled exactly right.
-- **Every miss falls in the three non-canonical strata outside the datetime format reader.** In `iso_rfc/by_stratum.csv`, all 8 misses occur on forms the validation rules accept but the deterministic format reader does not cover, so classification falls back to the model: `iso_8601_offset` with lower-case `t` (`lowercase_t`: 3 right, 2 `iso_8601_millis_offset`), `iso_8601_offset` with a two-digit hour-only offset (`short_offset`: 3 right, 2 `iso_seconds`), and `rfc_3339` with lower-case `z` (`lowercase_z`: 1 right, 3 `representation.identifier.alphanumeric_id`, 1 `unknown`).
+- **No confusion between T and space, or between Z, numeric offsets and zoneless forms across the formats the deterministic reader covers.** Every column across the four fixed-shape members (`iso_8601`, `iso_seconds`, `iso_space_zulu`, `sql_standard`: 120 of 120) and every four-digit numeric-offset column (`iso_8601_offset` `colon_offset` and `compact_offset`: 20 of 20; `rfc_3339` `colon_offset`, `compact_offset` and `spaced_offset`: 25 of 25) was labelled exactly right.
+- **Every miss falls in the three strata accepted by the validation rules but not read by the datetime format reader.** In `iso_rfc/by_stratum.csv`, all 8 misses occur where the format reader returns nothing and classification falls back to the model: `iso_8601_offset` with lower-case `t` (`lowercase_t`: 3 right, 2 `iso_8601_millis_offset`), `iso_8601_offset` with a two-digit hour-only offset (`short_offset`: 3 right, 2 `iso_seconds`), and `rfc_3339` with lower-case `z` (`lowercase_z`: 1 right, 3 `representation.identifier.alphanumeric_id`, 1 `unknown`). Notably, the taxonomy's own grading treats all three of those forms (`t`, `+05` and `z`) as conforming, whereas the colonless (`+0530`) and spaced (` +05:30`) offsets that scored 100% are the forms it notes as non-standard.
 
 ### The fixture
 
-`scripts/build_confusion_iso_rfc.py` writes it, seeded, so re-running the script rewrites identical files. Each of the six members of the separator (`T` vs space) by timezone (`Z`, numeric offset, none) grid has 30 columns of 100 whole-second values between 2001-09-09 and 2033-05-18, one column per CSV under `iso_rfc/data/`, headed `value`. Half the columns are sorted like a log.
+`scripts/build_confusion_iso_rfc.py` writes it, seeded, so re-running the script rewrites identical files. Each of the six members of the separator (`T` vs space) by timezone (`Z`, numeric offset, none) grid has 30 columns of 100 whole-second values between 2001-09-09 and 2033-05-18, one column per CSV under `iso_rfc/data/`, headed `value`. Each column is sorted like a log with probability 1/2; this seed gave 81 of 180.
 
 - **`iso_8601`, `iso_seconds`, `iso_space_zulu`, `sql_standard`** hold 30 canonical columns each (`canonical`).
 - **`iso_8601_offset`** is split across `colon_offset` (15, `+05:30`), `compact_offset` (5, `+0530`), `short_offset` (5, `+05`) and `lowercase_t` (5, `2024-01-15t10:30:00+05:30`).
@@ -128,7 +128,7 @@ Do not publish the unstratified `summary.csv` recall alone: 10 of each member's 
 
 - **`unambiguous_dense` (15 columns per member):** calendar dates drawn across 90 days to 10 years, with at least 20 rows having day above 12.
 - **`unambiguous_sparse` (5 columns per member):** 97 to 99 rows with day 1 to 12, and 1 to 3 rows with day 13 to 28/30/31.
-- **`ambiguous_day_le_12` (10 columns per member):** every row has day 1 to 12 and month 1 to 12 (half drawn uniformly, half pinned to 1 to 3 fixed days of the month such as billing dates).
+- **`ambiguous_day_le_12` (10 columns per member):** every row has day 1 to 12 and month 1 to 12 (each column either drawn uniformly or pinned to 1 to 3 fixed days of the month such as billing dates with probability 1/2; this seed gave 20 pinned and 20 uniform across the 40 columns).
 
 ### What it does not tell us
 
@@ -161,7 +161,7 @@ When citing them, note both that every column is synthetic and headed `value`, a
 
 `scripts/build_confusion_decimal_separator.py` writes it, seeded, so re-running the script rewrites identical files. Each of the three members has 30 single-column CSVs of 100 values under `decimal_separator/data/`, headed `value`, stratified in `decimal_separator/strata.csv`:
 
-- **`decimal_number` and `decimal_number_comma` (mirror strata, 30 columns each):** `plain_unambiguous` (10, ungrouped with 1, 2 or 4 fractional digits), `grouped_with_fraction` (10, thousands-grouped with a decimal fraction, half all-grouped and half mixed below and above 1,000), `grouped_whole_numbers` (5, thousands-grouped integers mixing single-group and multi-group values of at least 1,000,000) and `ambiguous_three_digit_fraction` (5, values from 1 to 999 with exactly three fractional digits).
+- **`decimal_number` and `decimal_number_comma` (mirror strata, 30 columns each):** `plain_unambiguous` (10, ungrouped with 1, 2 or 4 fractional digits), `grouped_with_fraction` (10, thousands-grouped with a decimal fraction, each column all-grouped with probability 1/2; this seed gave 4 point and 6 comma columns all-grouped, the rest mixed below and above 1,000), `grouped_whole_numbers` (5, thousands-grouped integers mixing single-group and multi-group values of at least 1,000,000) and `ambiguous_three_digit_fraction` (5, values from 1 to 999 with exactly three fractional digits).
 - **`integer_number` (30 columns):** `small_counts` (10, 0 to 500), `signed_integers` (10, negative and positive up to 50,000) and `large_integers` (10, 6 to 8 digits without grouping).
 
 ### What it does not tell us

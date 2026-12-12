@@ -23,7 +23,8 @@ single separator before three digits is genuinely ambiguous:
   digits (or >= 4 integer digits) so values pass only their own rule
   (e.g. 3.14 / 1234.56 vs 3,14 / 1234,56).
 - grouped_with_fraction (10 columns): thousands-grouped whole part plus decimal
-  fraction (e.g. 1,234.56 vs 1.234,56), passing only their own rule.
+  fraction (e.g. 1,234.56 vs 1.234,56), with every column containing grouped
+  fractional values that pass only their own rule.
 - grouped_whole_numbers (5 columns): thousands-grouped whole numbers with no
   fractional part, mixing single-group (1,234 / 1.234) and multi-group
   (1,234,567 / 1.234.567) values; the multi-group rows make the column
