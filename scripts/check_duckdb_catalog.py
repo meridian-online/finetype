@@ -41,21 +41,15 @@ WHAT IS ASSERTED
     6. Fail-closed: any `name(` call shape in a scanned doc whose name looks like
        part of this surface must be a function the catalog has — or be listed in
        NOT_FUNCTIONS with the reason it is not one.
-    7. The deprecated `ft_` aliases. The documented surface is the `finetype_`
-       names; each `ft_` name is registered beside its `finetype_` twin for one
-       release (until ALIASES_REMOVED_IN). Every `ft_` name in the catalog must
-       have a `finetype_` twin of the same kind, return type and overloads (or
-       macro parameters), and the catalog's `ft_` names must be exactly ALIASES.
-       Assertions 1 to 5 read the `finetype_` names only, so an alias is never
-       a registry row and never counted.
-    8. What `duckdb_functions()` says about each function. Every registration,
-       alias or not, must have named parameters (none called `colN`, the name
-       DuckDB gives a parameter the extension did not name), and a description,
-       exactly one example and exactly one category equal to its entry in the
-       DOCS table of the `finetype-duckdb` module. An alias is described as
-       "Deprecated alias of <twin>, removed in <release>." and nothing more,
-       and carries its twin's example with the `ft_` names and its category.
-       The table and the catalog must list the same registrations.
+    7. No `ft_` aliases. The deprecated `ft_` names from 0.6.23 to 0.6.69 were
+       removed in 0.6.70 (`ALIASES` is empty), so any `ft_` function in the
+       catalog fails the gate.
+    8. What `duckdb_functions()` says about each function. Every registration
+       must have named parameters (none called `colN`, the name DuckDB gives a
+       parameter the extension did not name), and a description, exactly one
+       example and exactly one category equal to its entry in the DOCS table of
+       the `finetype-duckdb` module. The table and the catalog must list the
+       same registrations.
 
 WHAT IS *NOT* ASSERTED
     Behaviour. This says a function exists and returns what the docs claim; it
@@ -96,19 +90,11 @@ DEFAULT_EXTENSION = "target/release/finetype.duckdb_extension"
 # Every function name this surface uses starts with one of these.
 SURFACE_PREFIXES = ("ft_", "finetype")
 
-# The deprecated `ft_` aliases, each registered beside its `finetype_` twin.
+# The deprecated `ft_` aliases were removed in 0.6.70. Leaving ALIASES empty
+# keeps the gate rejecting any `ft_` registration that sneaks back into the catalog.
 ALIAS_PREFIX, SURFACE_PREFIX = "ft_", "finetype_"
 ALIASES_REMOVED_IN = "0.6.70"
-ALIASES = {
-    "ft_cast",
-    "ft_detail",
-    "ft_infer",
-    "ft_profile",
-    "ft_unpack",
-    "ft_validate",
-    "ft_validate_text",
-    "ft_version",
-}
+ALIASES: set[str] = set()
 
 
 class Fatal(Exception):
@@ -313,10 +299,23 @@ def split_aliases(catalog: dict) -> dict:
 
 
 def alias_failures(catalog: dict) -> list[str]:
-    """Each `ft_` alias must be its `finetype_` twin under another name."""
+    """No `ft_` alias may be registered unless listed in ALIASES."""
     failures: list[str] = []
     aliases = catalog.get("aliases", {})
+    for name in sorted(set(aliases) - ALIASES):
+        if not ALIASES:
+            failures.append(
+                f"`{name}` is registered, but `ft_` aliases were removed in "
+                f"{ALIASES_REMOVED_IN} — functions take a `finetype_` name only"
+            )
+        else:
+            failures.append(
+                f"`{name}` is registered but is not one of the deprecated aliases in "
+                f"ALIASES — a new function takes a `finetype_` name only"
+            )
     for name in sorted(aliases):
+        if name not in ALIASES:
+            continue
         twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
         for bucket, entry in sorted(aliases[name].items()):
             kind = bucket.rstrip("s").replace("_", " ")
@@ -336,11 +335,6 @@ def alias_failures(catalog: dict) -> list[str]:
                 failures.append(
                     f"`{twin}` is registered as a {kind}, and its alias `{name}` is not"
                 )
-    for name in sorted(set(aliases) - ALIASES):
-        failures.append(
-            f"`{name}` is registered but is not one of the deprecated aliases in "
-            f"ALIASES — a new function takes a `finetype_` name only"
-        )
     for name in sorted(ALIASES - set(aliases)):
         failures.append(
             f"the deprecated alias `{name}` is not registered; it stays until "
@@ -362,13 +356,11 @@ DOCS_ENTRY_RE = re.compile(
     r"FunctionDocs \{\s*"
     r'name: "(?P<name>[a-z_]+)",\s*'
     r'kind: "(?P<kind>[a-z_]+)",\s*'
-    r'alias: (?:Some\("(?P<alias>[a-z_]+)"\)|None),\s*'
     r"description: " + RUST_STRING.format("description") + r",\s*"
     r"example: " + RUST_STRING.format("example") + r",\s*"
     r'category: "(?P<category>[a-z_]+)",\s*\}',
     re.DOTALL,
 )
-REMOVED_IN_RE = re.compile(r'const ALIASES_REMOVED_IN: &str = "(?P<version>[^"]+)";')
 # The name DuckDB gives a parameter the extension did not name.
 UNNAMED_PARAMETER_RE = re.compile(r"^col\d+$")
 
@@ -389,8 +381,7 @@ def _rust_string(match: re.Match, field: str) -> str:
 def read_docs_table(root: Path) -> dict[str, dict]:
     """The DOCS table, as what the catalog should say for every registration.
 
-    Keyed like `catalog["described"]`. An alias gets an entry of its own, built
-    by the rule the extension builds it with.
+    Keyed like `catalog["described"]`.
     """
     path = root / DOCS_FILE
     if not path.is_file():
@@ -404,15 +395,7 @@ def read_docs_table(root: Path) -> dict[str, dict]:
         raise Fatal(
             f"{DOCS_FILE}: DOCS declares {table.group('count')} entries and this gate "
             f"could read {len(entries)} — an entry is not plain literals in the "
-            f"order name, kind, alias, description, example, category"
-        )
-    removed_in = REMOVED_IN_RE.search(text)
-    if not removed_in:
-        raise Fatal(f"{DOCS_FILE}: no `const ALIASES_REMOVED_IN`")
-    if removed_in.group("version") != ALIASES_REMOVED_IN:
-        raise Fatal(
-            f"{DOCS_FILE} removes the aliases in {removed_in.group('version')}, "
-            f"this gate says {ALIASES_REMOVED_IN}"
+            f"order name, kind, description, example, category"
         )
 
     expected: dict[str, dict] = {}
@@ -420,24 +403,14 @@ def read_docs_table(root: Path) -> dict[str, dict]:
         name, kind = entry.group("name"), entry.group("kind")
         description = _rust_string(entry, "description")
         example = _rust_string(entry, "example")
-        registered = [(name, description, example)]
-        if entry.group("alias"):
-            registered.append(
-                (
-                    entry.group("alias"),
-                    f"Deprecated alias of {name}, removed in {ALIASES_REMOVED_IN}.",
-                    example.replace(SURFACE_PREFIX, ALIAS_PREFIX),
-                )
-            )
-        for registered_name, registered_description, registered_example in registered:
-            key = docs_key(registered_name, kind)
-            if key in expected:
-                raise Fatal(f"{DOCS_FILE}: DOCS has two entries for {key}")
-            expected[key] = {
-                "description": registered_description,
-                "examples": [registered_example],
-                "categories": [entry.group("category")],
-            }
+        key = docs_key(name, kind)
+        if key in expected:
+            raise Fatal(f"{DOCS_FILE}: DOCS has two entries for {key}")
+        expected[key] = {
+            "description": description,
+            "examples": [example],
+            "categories": [entry.group("category")],
+        }
     return expected
 
 
@@ -497,8 +470,8 @@ def all_names(catalog: dict) -> set[str]:
 def registrations(catalog: dict) -> set[tuple[str, str, str]]:
     """Every (name, kind, return type) the loaded extension registers.
 
-    A name can appear twice: `ft_profile` is an aggregate over a column *and* a
-    table macro, and the docs have to be able to say both.
+    A name can appear twice: `finetype_profile` is an aggregate over a column
+    *and* a table macro, and the docs have to be able to say both.
     """
     out = {
         (name, SCALAR, entry["return_type"])
@@ -519,8 +492,8 @@ def registrations(catalog: dict) -> set[tuple[str, str, str]]:
 
 # The registry table. Each row names a function, its kind and its return type;
 # the (name, kind, returns) triples must be exactly the catalog's. Three columns
-# rather than two because `ft_profile` is registered TWICE — as an aggregate over
-# a column and as a table macro — and a one-row-per-name table cannot say that.
+# rather than two because `finetype_profile` is registered TWICE — as an aggregate
+# over a column and as a table macro — and a one-row-per-name table cannot say that.
 SURFACE_FILE = "docs/ARCHITECTURE.md"
 SURFACE_HEADER_RE = re.compile(
     r"^\|\s*Function\s*\|\s*Kind\s*\|\s*Returns\s*\|", re.IGNORECASE
@@ -931,49 +904,36 @@ def self_test(root: Path, catalog: dict) -> int:
             "`finetype_unpack (scalar)` is registered with no entry in DOCS",
         ),
         (
-            "an alias is taught as a registry row",
+            "a removed ft_ alias is taught as a registry row",
             _sub(
                 "docs/ARCHITECTURE.md",
                 "| `finetype_cast(value)`",
                 "| `ft_cast(value)` | scalar | VARCHAR |\n| `finetype_cast(value)`",
             ),
-            "a row for `ft_cast`, a deprecated alias of `finetype_cast`",
+            "which the loaded extension does not register",
+        ),
+        (
+            "the docs call a removed ft_ alias",
+            _append("docs/ARCHITECTURE.md", "\nUse `ft_infer(col)` for this.\n"),
+            "`ft_infer(` is called here",
         ),
     ]
 
     # Catalog mutations: what the build registers, not what the docs say.
     catalog_cases: list[tuple[str, Callable[[dict], None], str]] = [
         (
-            "an ft_ name is registered with no finetype_ twin",
-            lambda c: c["scalars"].pop("finetype_cast"),
-            "`ft_cast` is registered as a scalar with no `finetype_cast` twin",
-        ),
-        (
-            "an alias returns something its twin does not",
-            lambda c: c["aliases"]["ft_cast"]["scalars"].update(return_type="INTEGER"),
-            "`ft_cast` and its twin `finetype_cast` differ as a scalar",
-        ),
-        (
-            "an alias loses an overload its twin has",
-            lambda c: c["aliases"]["ft_detail"]["aggregates"]["overloads"].pop(),
-            "`ft_detail` and its twin `finetype_detail` differ as a aggregate",
-        ),
-        (
-            "the table-macro alias of a two-kind name is dropped",
-            lambda c: c["aliases"]["ft_profile"].pop("table_macros"),
-            "`finetype_profile` is registered as a table macro, and its alias `ft_profile` is not",
-        ),
-        (
-            "a deprecated alias stops being registered",
-            lambda c: c["aliases"].pop("ft_unpack"),
-            "the deprecated alias `ft_unpack` is not registered",
+            "a removed ft_ alias is registered again",
+            lambda c: c["aliases"].setdefault("ft_cast", {}).update(
+                scalars={"return_type": "VARCHAR", "overloads": [("VARCHAR",)], "struct_fields": None}
+            ),
+            f"`ft_cast` is registered, but `ft_` aliases were removed in {ALIASES_REMOVED_IN}",
         ),
         (
             "a new function arrives under an ft_ name",
             lambda c: c["aliases"].setdefault("ft_classify", {}).update(
                 scalars={"return_type": "VARCHAR", "overloads": [], "struct_fields": None}
             ),
-            "`ft_classify` is registered but is not one of the deprecated aliases",
+            f"`ft_classify` is registered, but `ft_` aliases were removed in {ALIASES_REMOVED_IN}",
         ),
         (
             "a function is registered without a description",
@@ -998,13 +958,6 @@ def self_test(root: Path, catalog: dict) -> int:
                 parameters=["col0", "col1"]
             ),
             "`finetype_detail (aggregate)` has a parameter the extension did not name: col0, col1",
-        ),
-        (
-            "an alias's description drifts from its twin's",
-            lambda c: c["described"]["ft_cast (scalar)"].update(
-                description=c["described"]["finetype_cast (scalar)"]["description"]
-            ),
-            "`ft_cast (scalar)` is described as",
         ),
         (
             "a function is registered that DOCS does not have",

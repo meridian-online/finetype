@@ -63,7 +63,7 @@ use crate::capi::{
     Update,
 };
 use crate::column_fn::{format_column_result_json, PROFILE_SAMPLE_CAP};
-use crate::{for_each_name, get_column_classifier, type_mapping};
+use crate::{docs_for, get_column_classifier, type_mapping};
 
 use finetype_duckdb_sys::{
     duckdb_v2_aggregate_function_combine_info_handle,
@@ -523,8 +523,7 @@ fn callbacks(
 }
 
 /// Register `finetype_profile` and `finetype_detail`, each as
-/// `(col VARCHAR, header VARCHAR)` with `header` optional, and each again
-/// under its deprecated `ft_` name.
+/// `(col VARCHAR, header VARCHAR)` with `header` optional.
 pub fn register(registrar: &Registrar) -> Result<(), String> {
     let aggregates = [
         (
@@ -539,21 +538,19 @@ pub fn register(registrar: &Registrar) -> Result<(), String> {
         ),
     ];
     for (name, returns, callbacks) in aggregates {
-        for_each_name(name, "aggregate", |name, docs| {
-            AggregateFunction {
-                name,
-                parameters: &PARAMETERS,
-                returns,
-                docs,
-                // Deliver NULLs to `update` instead of filtering the row out.
-                // Without this DuckDB drops any row where ANY argument is
-                // NULL, so `finetype_profile(v)`, whose header defaults to
-                // NULL, would see no rows at all.
-                receives_nulls: true,
-                callbacks,
-            }
-            .register(registrar)
-        })?;
+        AggregateFunction {
+            name,
+            parameters: &PARAMETERS,
+            returns,
+            docs: docs_for(name, "aggregate")?,
+            // Deliver NULLs to `update` instead of filtering the row out.
+            // Without this DuckDB drops any row where ANY argument is
+            // NULL, so `finetype_profile(v)`, whose header defaults to
+            // NULL, would see no rows at all.
+            receives_nulls: true,
+            callbacks,
+        }
+        .register(registrar)?;
     }
     Ok(())
 }
