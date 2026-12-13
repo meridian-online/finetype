@@ -100,8 +100,8 @@ VPY="eval/gittables/.venv/bin/python"
 GOLD="eval/gold/gold_corpus.tsv"   # re-adjudicated canonical fixture (spec 2026-06-16-mixed-teacher-gold-readjudication); v1 historical
 COLS="eval/gittables/corpus_pass/columns.parquet"
 SAMPLE_FILES="output/corpus-honest-gate/stratified_sample.files.txt"
-DRIFT_BASELINE="output/destination-drift-precheck/sense_dist_v19fx_s42.json"
-DRIFT_FILELIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
+DRIFT_BASELINE="output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json"
+DRIFT_FILELIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 
 mkdir -p "$OUT"
 LOG="$OUT/eval.log"; exec > >(tee -a "$LOG") 2>&1
@@ -170,9 +170,9 @@ echo "  [legacy — misleads until ac-03 retires the categorical Sharpen rules]:
     --gold "$GOLD" --predictions "$GOLD_PRED" \
     --model-name "${LABEL}${SEED_TAG}" --out-dir "$OUT" || echo "  score failed"
 
-# ── 2. Sense-distribution drift vs v19 (model mode only; mandatory check) ────
+# ── 2. Sense-distribution drift vs shipped default (model mode only; mandatory check) ────
 if [[ "$MODE" == "model" ]]; then
-    echo ""; echo "── Sense distribution drift vs v19 ──"
+    echo ""; echo "── Sense distribution drift vs shipped default (m2v8m-s43) ──"
     SNAP_LABEL="${LABEL}-full"
     FINETYPE_MODEL="$MODEL" "$VPY" scripts/snapshot_sense_distribution.py \
         --label "$SNAP_LABEL" \
