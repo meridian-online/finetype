@@ -5,10 +5,11 @@
 //! in both directions — a function this list omits, and a name this list invents,
 //! each fail CI.
 //!
-//! `finetype_` is the surface. The deprecated `ft_` aliases (the surface from
-//! 0.6.23 to 0.6.68, kept as aliases in 0.6.69) were removed in 0.6.70;
-//! `scripts/check_duckdb_catalog.py` fails if any `ft_` function is registered.
-//! The mapping is in `CHANGELOG.md`.
+//! `finetype_` is the preferred surface. Each function also answers to its `ft_`
+//! name, the surface from 0.6.23 to 0.6.68, as a deprecated alias registered
+//! with the same implementation; `scripts/check_duckdb_catalog.py` fails when
+//! an `ft_` name has no `finetype_` twin of the same kind, return type and
+//! parameters. The mapping is in `CHANGELOG.md`.
 //!
 //! - `finetype_infer(value)` — Single-value probe → VARCHAR label. Weaker than a column.
 //! - `finetype_profile(col)` / `finetype_profile(col, header)` — aggregate: column-level
@@ -754,6 +755,8 @@ pub(crate) struct FunctionDocs {
     /// `table_macro`. Part of the key, because `finetype_profile` is both an
     /// aggregate and a table macro.
     pub kind: &'static str,
+    /// The deprecated `ft_` name the function also answers to.
+    pub alias: Option<&'static str>,
     pub description: &'static str,
     pub example: &'static str,
     pub category: &'static str,
@@ -772,6 +775,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_version",
         kind: "scalar",
+        alias: Some("ft_version"),
         description: "Returns the extension's name and version, and the model identity (weights SHA-256, label count and source or pinned revision), such as 'finetype 0.6.69 (model sha256:9cedbbce763f, 240 labels, rev 9ae2112f37e4)'.",
         example: "finetype_version()",
         category: "finetype",
@@ -779,6 +783,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_infer",
         kind: "scalar",
+        alias: Some("ft_infer"),
         description: "Returns the semantic type label of one value classified on its own, such as datetime.date.iso; finetype_profile over a column is more accurate, because it pools the column's values.",
         example: "finetype_infer('2024-01-15')",
         category: "finetype",
@@ -786,6 +791,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_validate_text",
         kind: "scalar",
+        alias: Some("ft_validate_text"),
         description: "Checks one value against a JSON Schema fragment and returns whether it is valid, which constraint failed, the message, and a grade of conforms, noted or fails.",
         example: r#"finetype_validate_text('abc', '{"type": "string", "pattern": "^[0-9]+$"}')"#,
         category: "finetype",
@@ -793,6 +799,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_cast",
         kind: "scalar",
+        alias: Some("ft_cast"),
         description: "Returns value rewritten in the form TRY_CAST accepts for its detected type (a date as ISO, a boolean as true or false, a percentage as a fraction), or NULL when it does not validate as that type.",
         example: "finetype_cast('01/15/2024')",
         category: "finetype",
@@ -800,6 +807,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_unpack",
         kind: "scalar",
+        alias: Some("ft_unpack"),
         description: "Returns json with every scalar inside it replaced by an object giving its value, semantic type, confidence and recommended DuckDB type, or NULL when json is not valid JSON.",
         example: r#"finetype_unpack('{"joined": "2024-01-15"}')"#,
         category: "finetype",
@@ -807,6 +815,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_profile",
         kind: "aggregate",
+        alias: Some("ft_profile"),
         description: "Classifies a column from a sample of its values and returns its semantic type, the confidence and the recommended DuckDB type; the optional header is the column's name, used as a hint.",
         example: "finetype_profile(email)",
         category: "finetype",
@@ -814,6 +823,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_detail",
         kind: "aggregate",
+        alias: Some("ft_detail"),
         description: "Explains the verdict finetype_profile gives over the same rows, as a JSON string with the type, confidence, DuckDB type, sample count, votes, and the disambiguation rule when one fired.",
         example: "finetype_detail(email)",
         category: "finetype",
@@ -821,6 +831,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_profile",
         kind: "table_macro",
+        alias: Some("ft_profile"),
         description: "Returns one row for each column of the table named by tbl, with its semantic type, confidence and recommended DuckDB type, classified from a sample of 100 rows.",
         example: "SELECT * FROM finetype_profile('people')",
         category: "finetype",
@@ -828,6 +839,7 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_validate",
         kind: "table_macro",
+        alias: Some("ft_validate"),
         description: "Validates each column of the table named by tbl against the JSON Schema in schema, given inline or as a file path, and returns one row per column with its row count, reject count and a sample message.",
         example: r#"SELECT * FROM finetype_validate('people', '{"properties": {"email": {"type": "string", "minLength": 3}}}')"#,
         category: "finetype",
@@ -835,23 +847,55 @@ pub(crate) const DOCS: [FunctionDocs; 10] = [
     FunctionDocs {
         name: "finetype_package_labels",
         kind: "table_macro",
+        alias: None,
         description: "Returns one row for each field of the Frictionless datapackage.json at path, with its x-finetype-label and whether the label was nominated.",
         example: "SELECT * FROM finetype_package_labels('datapackage.json')",
         category: "finetype",
     },
 ];
 
-/// Looks up the catalog metadata for `(name, kind)` in [`DOCS`].
-pub(crate) fn docs_for(name: &str, kind: &str) -> Result<Docs<'static>, String> {
+/// The description an alias carries: that it is a deprecated alias of its twin.
+/// The twin's entry says what the function does.
+fn alias_description(entry: &FunctionDocs) -> String {
+    format!("Deprecated alias of {}.", entry.name)
+}
+
+/// The example an alias carries: its twin's, written with the `ft_` names.
+fn alias_example(entry: &FunctionDocs) -> String {
+    entry.example.replace("finetype_", "ft_")
+}
+
+/// Calls `register` once for each name the `(name, kind)` entry of [`DOCS`] is
+/// registered under: the `finetype_` name with the entry's docs, then the
+/// deprecated `ft_` alias, if it has one, with the alias's.
+pub(crate) fn for_each_name(
+    name: &str,
+    kind: &str,
+    mut register: impl FnMut(&str, Docs) -> Result<(), String>,
+) -> Result<(), String> {
     let entry = DOCS
         .iter()
         .find(|entry| entry.name == name && entry.kind == kind)
         .ok_or_else(|| format!("the {kind} {name} has no entry in DOCS"))?;
-    Ok(Docs {
-        description: entry.description,
-        example: entry.example,
-        category: entry.category,
-    })
+    register(
+        entry.name,
+        Docs {
+            description: entry.description,
+            example: entry.example,
+            category: entry.category,
+        },
+    )?;
+    if let Some(alias) = entry.alias {
+        register(
+            alias,
+            Docs {
+                description: &alias_description(entry),
+                example: &alias_example(entry),
+                category: entry.category,
+            },
+        )?;
+    }
+    Ok(())
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -891,7 +935,8 @@ const VALUE: Parameter = Parameter::required("value", "VARCHAR");
 const JSON: Parameter = Parameter::required("json", "VARCHAR");
 const SCHEMA: Parameter = Parameter::required("schema", "VARCHAR");
 
-/// Registers the whole surface under its `finetype_` names.
+/// Registers the whole surface: each function under its `finetype_` name and
+/// under its deprecated `ft_` alias.
 fn register_all(registrar: &Registrar) -> Result<(), String> {
     let scalars: [(&str, &[Parameter], &str, capi::Exec); 5] = [
         ("finetype_version", &[], "VARCHAR", version),
@@ -906,14 +951,16 @@ fn register_all(registrar: &Registrar) -> Result<(), String> {
         ("finetype_unpack", &[JSON], "VARCHAR", unpack),
     ];
     for (name, parameters, returns, exec) in scalars {
-        ScalarFunction {
-            name,
-            parameters,
-            returns,
-            docs: docs_for(name, "scalar")?,
-            exec,
-        }
-        .register(registrar)?;
+        for_each_name(name, "scalar", |name, docs| {
+            ScalarFunction {
+                name,
+                parameters,
+                returns,
+                docs,
+                exec,
+            }
+            .register(registrar)
+        })?;
     }
 
     // finetype_profile and finetype_detail. An aggregate cannot take a name a
@@ -921,19 +968,25 @@ fn register_all(registrar: &Registrar) -> Result<(), String> {
     // LIST; a table macro of the same name is fine.
     profile_agg::register(registrar)?;
 
+    // The table macros. The ft_ alias of each is the same body under the other
+    // name, so it calls the finetype_ scalar and aggregate inside.
+    // finetype_package_labels is new after the ft_ surface, so its DOCS entry
+    // has no alias.
     let macros: [(&str, &[&str], &str); 3] = [
         ("finetype_validate", &["tbl", "schema"], VALIDATE_BODY),
         ("finetype_profile", &["tbl"], PROFILE_BODY),
         ("finetype_package_labels", &["path"], PACKAGE_LABELS_BODY),
     ];
     for (name, parameters, body) in macros {
-        TableMacro {
-            name,
-            parameters,
-            body: body.trim_end(),
-            docs: docs_for(name, "table_macro")?,
-        }
-        .register(registrar)?;
+        for_each_name(name, "table_macro", |name, docs| {
+            TableMacro {
+                name,
+                parameters,
+                body: body.trim_end(),
+                docs,
+            }
+            .register(registrar)
+        })?;
     }
     Ok(())
 }

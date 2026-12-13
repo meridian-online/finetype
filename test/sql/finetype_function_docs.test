@@ -14,13 +14,14 @@
 
 require finetype
 
-# Ten registrations under finetype_ names (finetype_profile is an aggregate
-# and a table macro) and zero ft_ registrations.
+# Nineteen registrations: ten under finetype_ names (finetype_profile is an
+# aggregate and a table macro), and the nine of them that also answer to a
+# deprecated ft_ name.
 query I
 SELECT count(*) FROM duckdb_functions()
 WHERE function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\';
 ----
-10
+19
 
 # No function is missing its description.
 query II
@@ -74,12 +75,13 @@ SELECT categories::VARCHAR, count(*) FROM duckdb_functions()
 WHERE function_name LIKE 'finetype\_%' ESCAPE '\' OR function_name LIKE 'ft\_%' ESCAPE '\'
 GROUP BY ALL ORDER BY ALL;
 ----
-[finetype]	10
+[finetype]	19
 
-# No deprecated ft_ aliases remain.
+# A deprecated alias says so, names the function to use, and says no more.
 query I
 SELECT count(*) FROM duckdb_functions()
-WHERE function_name LIKE 'ft\_%' ESCAPE '\';
+WHERE function_name LIKE 'ft\_%' ESCAPE '\'
+  AND description <> 'Deprecated alias of finetype_' || substr(function_name, 4) || '.';
 ----
 0
 
