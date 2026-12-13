@@ -56,16 +56,16 @@ fi
 
 # 2: read-write open.
 set +e
-rw_out="$(duck -unsigned "$db" -c "LOAD '$ext'; $macros SELECT count(*) FROM duckdb_functions() WHERE function_name LIKE 'ft\_%' ESCAPE '\';" 2>&1)"
+rw_out="$(duck -unsigned "$db" -c "LOAD '$ext'; $macros" 2>&1)"
 rw_status=$?
 set -e
-if [[ $rw_status -ne 0 || "$rw_out" != $'3\n0' ]]; then
+if [[ $rw_status -ne 0 || "$rw_out" != "3" ]]; then
   echo "FAIL: read-write open exited $rw_status and printed:" >&2
   echo "$rw_out" >&2
-  echo "expected all three table macros registered (3) and no ft_ functions (0)" >&2
+  echo "expected all three table macros registered (3)" >&2
   fail=1
 else
-  echo "ok: read-write open has finetype_validate, finetype_profile and finetype_package_labels, and no ft_ functions"
+  echo "ok: read-write open has finetype_validate, finetype_profile and finetype_package_labels"
 fi
 
 # 3: nothing was stored. Without the extension loaded, the file lists no

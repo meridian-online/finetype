@@ -315,7 +315,13 @@ parameter names, description, example and category each function carries there. 
 appears twice because it is registered twice: an aggregate over a column, and a
 table macro DuckDB routes to when the call sits in `FROM`.
 
-This table is the whole surface. The deprecated `ft_` aliases (the surface from 0.6.23 to 0.6.68, kept as aliases for one release in 0.6.69) were removed in 0.6.70; the gate fails if any `ft_` function is registered. `finetype_validate` and `finetype_detail` reuse the names of scalars removed in 0.6.57, with other shapes; `CHANGELOG.md` carries the mapping.
+This table is the whole preferred surface. Each function also answers to its
+`ft_` name, the surface from 0.6.23 to 0.6.68, as a deprecated alias with the
+same implementation; the gate checks that every `ft_` name has a
+`finetype_` twin of the same kind, return type and parameters, and the aliases
+are not rows here. `finetype_validate` and `finetype_detail` reuse the names of
+scalars removed in 0.6.57, with other shapes; `CHANGELOG.md` carries the
+mapping.
 
 | Function | Kind | Returns | Purpose |
 |---|---|---|---|
