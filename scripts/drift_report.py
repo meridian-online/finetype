@@ -44,6 +44,13 @@ Margins to the band (why these thresholds, not tighter):
   - Direction: the control's container.array.comma_separated collapses -2.93pp
     and v23/v24 shrink many labels; all excluded structurally, not by threshold.
 
+Re-calibrated on 2026-12-13 against the on-disk fixed 1,000-file list
+(output/destination-drift-precheck/drift_precheck_1000.files.txt, 998 files /
+26,579 columns, 12 seed-noise controls and 5 paid-for drift explosions): the
+same defaults (--abs-floor 0.0040, --rel-mult 3.0, --direction up) hold with
+zero false alarms and 5/5 NO-GO detection. See
+output/destination-drift-precheck/calibration.md.
+
 Rates, not raw counts: the two snapshots may profile a different total_cols
 (different file sample, different model), so every comparison is a rate
 (count / total_cols). The relative multiple is computed on Laplace-smoothed

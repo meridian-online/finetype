@@ -27,13 +27,13 @@ The nine labels the model newly predicts are the difference between the two labe
 
 Not run, because the campaign stopped: seeds 43 and 44, the representative band, the external-data band, the corpus-honest relocation review and the paired-disagreement gate.
 
-## The pre-check's file list is mostly gone from disk
+## The pre-check's file list
 
-The pre-check compares two models over one fixed list of 1,000 corpus files. Of the list recorded for `m2v8m-s43`, 127 files are on disk now. Run as scripted, the pre-check compared 2,880 columns where the band was calibrated on 13,478, and tripped on `representation.discrete.ordinal` (7 to 27 columns, 10 of them from one table). That reading is not used here.
+The pre-check compares two models over one fixed list of 1,000 corpus files. Of the June 2026 uniform list recorded for `m2v8m-s43`, only 127 files remain on disk. Run as originally scripted, the pre-check compared 2,880 columns where the band was calibrated on 13,478, and tripped on `representation.discrete.ordinal` (7 to 27 columns, 10 of them from one table). That reading is not used here.
 
-The readings above come from a substitute list: 1,000 files drawn at seed 42 from the 32,956 files of the corpus-honest stratified sample that are on disk. That sample is weighted towards rare labels, so the band is applied outside its calibration. The per-column evidence, not the band alone, is what supports the NO-GO.
+The readings above come from 1,000 on-disk files drawn from the corpus-honest stratified sample (998 files profiled, 26,579 columns), now committed as corpus-relative paths at `output/destination-drift-precheck/drift_precheck_1000.files.txt` with the shipped baseline at `output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json`. On 13 December 2026 the calibrated band (0.40pp, 3.0x, up) was re-verified on that fixed list across 12 pure model-seed noise controls (all GO) and 5 paid-for drift explosions (all NO-GO); see `output/destination-drift-precheck/calibration.md`.
 
-`scripts/snapshot_sense_distribution.py` now stops when more than a tenth of a fixed list's files are missing (`--allow-missing` overrides), so a thin reading cannot pass as a full one.
+`scripts/snapshot_sense_distribution.py` resolves relative file-list paths against `--corpus-root` (`$GITTABLES_DIR`, defaulting to `~/datasets/gittables`) and stops when more than a tenth of a fixed list's files are missing (`--allow-missing` overrides), so a thin reading cannot pass as a full one.
 
 ## Recipe
 
@@ -41,9 +41,11 @@ The readings above come from a substitute list: 1,000 files drawn at seed 42 fro
 OVERRIDE_SEEDS=42 ./scripts/research_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
 ./scripts/proxy_pretrain.sh --name m2v8m253-proxy \
   --ftmb output/multibranch-training/m2v8m253-253.ftmb \
-  --baseline <shipped model's snapshot on the same file list> \
-  --config models/m2v8m-253-config.json --file-list <fixed file list>
-python3 scripts/drift_report.py <shipped snapshot> <candidate snapshot> --json <out>
+  --baseline output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json \
+  --config models/m2v8m-253-config.json \
+  --file-list output/destination-drift-precheck/drift_precheck_1000.files.txt
+python3 scripts/drift_report.py \
+  output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json <candidate snapshot> --json <out>
 ```
 
 `minishlab/potion-base-8M` must be in the local Hugging Face cache, because the training script forces offline mode.
@@ -82,6 +84,6 @@ Training-file columns for the nine newly predicted labels: `filename` 333, `time
 
 - Whether seeds 43 and 44 would over-emit `country` the same way. One seed and its 10-epoch proxy agree; 69 of the full seed's 212 moved columns were also moved by the proxy.
 - Why the over-emission appears. The shipped model was trained before the corpus repair (augmentation reaching rows, the distilled cap binding, validation split by table) and at 244 labels. This run changed both at once, so it cannot say which one moved the text and geography boundary.
-- The drift figures on a uniform file sample. Both lists available today are drawn from the stratified sample.
+- The drift figures on a uniform file sample. The committed fixed list (`drift_precheck_1000.files.txt`) is drawn from the stratified sample rather than uniformly across the full corpus.
 - Whether the retrained model's predictions of the nine new labels are correct.
 - How a retrained model compares with the shipped one on the columns where they disagree. The paired-disagreement gate has still not been run on a real candidate.

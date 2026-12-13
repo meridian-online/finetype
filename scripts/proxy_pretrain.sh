@@ -23,13 +23,13 @@
 # bolts the snapshot+drift gate onto the end.
 #
 # Usage:
-#   scripts/proxy_pretrain.sh --name v24-proxy \
-#       --ftmb output/multibranch-training/v24-numeric-blend.ftmb \
-#       --baseline output/destination-drift-precheck/sense_dist_v19fx_s42.json
+#   scripts/proxy_pretrain.sh --name m2v8m253-proxy \
+#       --ftmb output/multibranch-training/m2v8m253-253.ftmb \
+#       --baseline output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json
 #
 #   # knobs: --epochs N (default 10), --seed S (default 42),
 #   #        --config PATH (default models/sherlock-v13-config.json),
-#   #        --file-list PATH (default the s42 fixed list),
+#   #        --file-list PATH (default drift_precheck_1000.files.txt),
 #   #        --out-dir DIR (default output/destination-drift-precheck)
 #
 # Exit: 0 = GO (no untargeted boundary tripped), 1 = NO-GO (drift detected),
@@ -49,7 +49,7 @@ EPOCHS=10
 SEED=42
 CONFIG="models/sherlock-v13-config.json"
 OUT_DIR="output/destination-drift-precheck"
-FILE_LIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
+FILE_LIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 BATCH_SIZE=32
 PATIENCE=99   # do not early-stop before the proxy epoch budget is spent
 

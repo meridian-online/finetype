@@ -18,8 +18,8 @@ PY="eval/gittables/.venv/bin/python"
 TAG="${TAG:-attneg}"
 CONFIG="models/m2v8m-247-config.json"
 BLEND="output/distillation-attneg/sherlock_distilled_attneg.csv.gz"
-BASE_SNAP="output/destination-drift-precheck/sense_dist_m2v8mfx_s43.json"
-FIXED_LIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
+BASE_SNAP="output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json"
+FIXED_LIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 PROXY_EPOCHS="${PROXY_EPOCHS:-20}"   # round-1 evidence: 20-epoch readouts separated real drift from noise
 
 echo "================ ATTNEG PIPELINE — $(date) ================"
