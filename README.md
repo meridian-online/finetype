@@ -115,7 +115,7 @@ LOAD finetype;
 > **Version note:** the community channel builds per DuckDB version, so what you get depends on
 > which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-09 on `osx_arm64`:
 >
-> | DuckDB | `SELECT ft_version()` |
+> | DuckDB | Community build |
 > |---|---|
 > | 2.0.1 | `finetype 0.6.69` |
 > | 2.0.0 | `finetype 0.6.68` |
@@ -125,19 +125,16 @@ LOAD finetype;
 > | 1.5.3 | `finetype 0.6.23` |
 > | 1.5.2 | no build published — `INSTALL` fails with HTTP 404 |
 > | 1.5.1 | `INSTALL` fails — the file served is the 1.5.0 build, which 1.5.1 refuses to load |
-> | 1.5.0 | `ft_version()` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
+> | 1.5.0 | `ft_version` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
 > | 1.4.5 | no build published — `INSTALL` fails with HTTP 404 |
-> | 1.4.4 | `ft_version()` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
+> | 1.4.4 | `ft_version` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
 > | 1.4.3 | no build published — `INSTALL` fails with HTTP 404 |
 > | 1.4.2 | no build published — `INSTALL` fails with HTTP 404 |
 > | 1.4.1 | no build published — `INSTALL` fails with HTTP 404 |
 > | 1.4.0 | no build published — `INSTALL` fails with HTTP 404 |
 >
-> Always check what you actually got with `SELECT finetype_version();` (on 0.6.69 onwards and
-> 0.2.0) or `SELECT ft_version();` (on 0.6.23 to 0.6.68, and as a deprecated alias on 0.6.69)
-> rather than assuming. The table header names `ft_version()` because it still answers across
-> 1.5.3 to 2.0.1; 0.6.70 removes the `ft_` aliases.
-> To run the latest, build from source with `make build-extension` and load it unsigned — see
+> Always check what you actually got with `SELECT finetype_version();` (on 0.6.69 onwards and 0.2.0) or `ft_version` (on 0.6.23 to 0.6.68, and as a deprecated alias on 0.6.69; removed in 0.6.70) rather than assuming.
+> To run the latest, build from source with `make build-extension` and load it unsigned - see
 > [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-build).
 >
 > **From 0.6.69 a build is for one DuckDB release: 2.0.1.** That is the release whose C API lets
@@ -225,11 +222,7 @@ ORDER BY function_name, function_type;
 > Full surface, including the table macros and the `profile → schema → validate`
 > flow, in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#duckdb-extension-sql-surface-finetype_-functions).
 
-> **Renamed: the functions are `finetype_*`, and each `ft_*` name is a deprecated alias.**
-> `ft_infer`, `ft_detail`, `ft_cast`, `ft_unpack`, `ft_validate_text`, `ft_version` and the
-> table macros `ft_validate` and `ft_profile` keep working, with the same implementation,
-> until **0.6.70**, which stops registering them. Each is a rename: put `finetype_` where
-> `ft_` was. The pairs are in [CHANGELOG.md](CHANGELOG.md).
+> **Removed in 0.6.70: the `ft_` aliases.** `ft_infer`, `ft_detail`, `ft_cast`, `ft_unpack`, `ft_validate_text`, `ft_version`, and the table macros `ft_validate` and `ft_profile` (kept as deprecated aliases for one release in 0.6.69) are no longer registered, so calling one raises `Catalog Error`. Put `finetype_` where `ft_` was; the full mapping is in [CHANGELOG.md](CHANGELOG.md).
 >
 > Two of the names were used once before, by scalars removed in 0.6.57, with other shapes.
 > `finetype_validate` is now the table macro `ft_validate` was, not the old scalar that

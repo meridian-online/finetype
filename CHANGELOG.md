@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- **The deprecated `ft_` DuckDB aliases are no longer registered.** `ft_infer`, `ft_profile` (aggregate and table macro), `ft_detail`, `ft_validate`, `ft_validate_text`, `ft_cast`, `ft_unpack` and `ft_version` were kept as deprecated aliases for one release in 0.6.69 and are now gone, so calling any of them raises `Catalog Error`. Use the `finetype_` names introduced in 0.6.69 (see the mapping under `0.6.69` below). Since 0.6.69, table macros are registered as built-in system catalog entries and `LOAD finetype` never writes to the database file, so a database written by 0.6.69 contains no stored `ft_` macros and lists no `ft_` function in `duckdb_functions()` when opened by 0.6.70. A database file that a build up to 0.6.68 loaded read-write may still hold stored `ft_validate` and `ft_profile` macros; 0.6.70 leaves them untouched rather than running DDL at `LOAD`, so calling them fails once the underlying `ft_` functions are gone (`Catalog Error` for `ft_validate`, `Binder Error` for `ft_profile`) until removed with `DROP MACRO TABLE IF EXISTS ft_validate; DROP MACRO TABLE IF EXISTS ft_profile;`.
+
 ### Changed
 
 - **A training run is a research run.** The training scripts are renamed from `scripts/overnight_*.sh` to `scripts/research_*.sh` (`research_potion.sh` is the default model's recipe, with `research_m2v_244.sh` and `research_attractor.sh` beside it), and their logs follow (`output/embed-frontier/research_<tag>.log`, `results/research-m2v-244.log`). A run finishes in working hours now, so the instructions, the train skill and the script comments no longer speak of running overnight. The 26 older `overnight_*.sh` scripts, which built models that are no longer the default, are removed; git keeps them. `scripts/eval_pack.sh` still picks up an older `overnight-*.log`.
