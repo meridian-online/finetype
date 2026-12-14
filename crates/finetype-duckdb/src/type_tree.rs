@@ -170,7 +170,9 @@ pub enum TypeNodeKind {
     Variant,
     Truncated {
         label: &'static str,
-        /// Stored as integer confidence * 10 (0 or 10) so `TypeNodeKind` stays `Eq`.
+        /// `true` emits confidence `1.0` (depth-truncated container); `false`
+        /// emits `0.0` (slot-capped or unrecognised leaf). Stored as `bool`
+        /// rather than `f64` so `TypeNodeKind` derives `Eq`.
         confident: bool,
         uses_value_api: bool,
     },

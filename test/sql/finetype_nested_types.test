@@ -1,0 +1,436 @@
+# name: test/sql/finetype_nested_types.test
+# description: native ANY typing, direct-mapped DuckDB scalars, recursive nested containers, XML #text, and whole-table parity
+# group: [finetype]
+
+require finetype
+
+# ── 1. Direct-mapped native scalar types (confidence 1.0, exact duckdb_type) ──
+
+statement ok
+CREATE TABLE native_scalars AS SELECT * FROM (VALUES
+    (DATE '2024-01-15',
+     TIME '12:30:45',
+     TIME_NS '12:30:45.123456789',
+     TIMETZ '12:30:45+00',
+     TIMESTAMP '2024-01-15 12:30:45',
+     TIMESTAMP_S '2024-01-15 12:30:45',
+     TIMESTAMP_MS '2024-01-15 12:30:45.123',
+     TIMESTAMP_NS '2024-01-15 12:30:45.123456789',
+     TIMESTAMPTZ '2024-01-15 12:30:45+00',
+     INTERVAL '1 day',
+     UUID '550e8400-e29b-41d4-a716-446655440000',
+     true,
+     'POINT (151.2093 -33.8688)'::GEOMETRY,
+     'POINT (151.2093 -33.8688)'::GEOMETRY('OGC:CRS84'),
+     '\xff\xfe'::BLOB,
+     '0101'::BIT,
+     NULL),
+    (DATE '2024-01-16',
+     TIME '08:15:00',
+     TIME_NS '08:15:00.000000001',
+     TIMETZ '08:15:00+00',
+     TIMESTAMP '2024-01-16 08:15:00',
+     TIMESTAMP_S '2024-01-16 08:15:00',
+     TIMESTAMP_MS '2024-01-16 08:15:00.500',
+     TIMESTAMP_NS '2024-01-16 08:15:00.000000001',
+     TIMESTAMPTZ '2024-01-16 08:15:00+00',
+     INTERVAL '2 hours',
+     UUID '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
+     false,
+     NULL::GEOMETRY,
+     'LINESTRING (0 0, 1 1)'::GEOMETRY('OGC:CRS84'),
+     '\x00\x01'::BLOB,
+     '1010'::BIT,
+     NULL)
+) AS t(d, tm, tm_ns, tm_tz, ts, ts_s, ts_ms, ts_ns, tstz, iv, u, b, g, g_crs, bl, bt, sqlnull);
+
+query TTT
+SELECT finetype_profile(d).type, finetype_profile(d).confidence::VARCHAR, finetype_profile(d).duckdb_type FROM native_scalars;
+----
+datetime.date.iso	1.0	DATE
+
+query TTT
+SELECT finetype_profile(tm).type, finetype_profile(tm).confidence::VARCHAR, finetype_profile(tm).duckdb_type FROM native_scalars;
+----
+datetime.time.hms_24h	1.0	TIME
+
+query TTT
+SELECT finetype_profile(tm_ns).type, finetype_profile(tm_ns).confidence::VARCHAR, finetype_profile(tm_ns).duckdb_type FROM native_scalars;
+----
+datetime.time.iso	1.0	TIME_NS
+
+query TTT
+SELECT finetype_profile(tm_tz).type, finetype_profile(tm_tz).confidence::VARCHAR, finetype_profile(tm_tz).duckdb_type FROM native_scalars;
+----
+datetime.time.hms_24h	1.0	TIME WITH TIME ZONE
+
+query TTT
+SELECT finetype_profile(ts).type, finetype_profile(ts).confidence::VARCHAR, finetype_profile(ts).duckdb_type FROM native_scalars;
+----
+datetime.timestamp.sql_standard	1.0	TIMESTAMP
+
+query TTT
+SELECT finetype_profile(ts_s).type, finetype_profile(ts_s).confidence::VARCHAR, finetype_profile(ts_s).duckdb_type FROM native_scalars;
+----
+datetime.timestamp.sql_standard	1.0	TIMESTAMP_S
+
+query TTT
+SELECT finetype_profile(ts_ms).type, finetype_profile(ts_ms).confidence::VARCHAR, finetype_profile(ts_ms).duckdb_type FROM native_scalars;
+----
+datetime.timestamp.sql_milliseconds	1.0	TIMESTAMP_MS
+
+query TTT
+SELECT finetype_profile(ts_ns).type, finetype_profile(ts_ns).confidence::VARCHAR, finetype_profile(ts_ns).duckdb_type FROM native_scalars;
+----
+datetime.timestamp.sql_microseconds	1.0	TIMESTAMP_NS
+
+query TTT
+SELECT finetype_profile(tstz).type, finetype_profile(tstz).confidence::VARCHAR, finetype_profile(tstz).duckdb_type FROM native_scalars;
+----
+datetime.timestamp.pg_short_offset	1.0	TIMESTAMP WITH TIME ZONE
+
+query TTT
+SELECT finetype_profile(iv).type, finetype_profile(iv).confidence::VARCHAR, finetype_profile(iv).duckdb_type FROM native_scalars;
+----
+datetime.duration.iso_8601	1.0	INTERVAL
+
+query TTT
+SELECT finetype_profile(u).type, finetype_profile(u).confidence::VARCHAR, finetype_profile(u).duckdb_type FROM native_scalars;
+----
+representation.identifier.uuid	1.0	UUID
+
+query TTT
+SELECT finetype_profile(b).type, finetype_profile(b).confidence::VARCHAR, finetype_profile(b).duckdb_type FROM native_scalars;
+----
+representation.boolean.terms	1.0	BOOLEAN
+
+query TTT
+SELECT finetype_profile(g).type, finetype_profile(g).confidence::VARCHAR, finetype_profile(g).duckdb_type FROM native_scalars;
+----
+geography.format.geometry	1.0	GEOMETRY
+
+query I
+SELECT json_extract(finetype_detail(g), '$.samples') FROM native_scalars;
+----
+1
+
+query TTT
+SELECT finetype_profile(g_crs).type, finetype_profile(g_crs).confidence::VARCHAR, finetype_profile(g_crs).duckdb_type FROM native_scalars;
+----
+geography.format.geometry	1.0	GEOMETRY('OGC:CRS84')
+
+query TTT
+SELECT finetype_profile(bl).type, finetype_profile(bl).confidence::VARCHAR, finetype_profile(bl).duckdb_type FROM native_scalars;
+----
+unknown	0.0	BLOB
+
+query TTT
+SELECT finetype_profile(bt).type, finetype_profile(bt).confidence::VARCHAR, finetype_profile(bt).duckdb_type FROM native_scalars;
+----
+unknown	0.0	BIT
+
+query TTT
+SELECT finetype_profile(sqlnull).type, finetype_profile(sqlnull).confidence::VARCHAR, finetype_profile(sqlnull).duckdb_type FROM native_scalars;
+----
+unknown	0.0	VARCHAR
+
+# ── 2. Model-classified native scalars (DECIMAL tiers, ENUM, JSON, BIGNUM, non-finite floats) ──
+
+statement ok
+CREATE TYPE status_enum AS ENUM ('true', 'false');
+
+statement ok
+CREATE TABLE model_scalars AS SELECT * FROM (VALUES
+    (5.00::DECIMAL(4, 2), 12345.67::DECIMAL(9, 2), 123456789012.34::DECIMAL(18, 2), 1234567890123456789012.34::DECIMAL(38, 2),
+     100.0::DOUBLE, 'true'::status_enum, '{"user": "alice", "age": 30}'::JSON, NULL::JSON, 123456789012345678901234567890::BIGNUM),
+    (12.50::DECIMAL(4, 2), 98765.43::DECIMAL(9, 2), 987654321098.76::DECIMAL(18, 2), -9876543210987654321098.76::DECIMAL(38, 2),
+     200.0::DOUBLE, 'false'::status_enum, '{"user": "bob", "age": 25}'::JSON, NULL::JSON, -987654321098765432109876543210::BIGNUM),
+    (7.25::DECIMAL(4, 2), 54321.10::DECIMAL(9, 2), 543210987654.32::DECIMAL(18, 2), 5432109876543210987654.32::DECIMAL(38, 2),
+     300.0::DOUBLE, 'true'::status_enum, '{"user": "carol", "age": 40}'::JSON, NULL::JSON, 999999999999999999999999999999::BIGNUM)
+) AS t(d4, d9, d18, d38, dbl, en, js, js_null, bn);
+
+query I
+SELECT finetype_profile(d4).type = finetype_profile(d4::VARCHAR).type
+   AND finetype_profile(d9).type = finetype_profile(d9::VARCHAR).type
+   AND finetype_profile(d18).type = finetype_profile(d18::VARCHAR).type
+   AND finetype_profile(d38).type = finetype_profile(d38::VARCHAR).type
+   AND finetype_profile(dbl, 'dbl').type = finetype_profile(dbl::VARCHAR, 'dbl').type
+FROM model_scalars;
+----
+true
+
+query I
+SELECT finetype_profile(en).type FROM model_scalars;
+----
+representation.boolean.terms
+
+query II
+SELECT finetype_profile(js, 'json_col').type = 'container.object.json',
+       finetype_profile(js) = finetype_profile(js::VARCHAR)
+FROM model_scalars;
+----
+true	true
+
+# All-null JSON column keeps container.object.json at confidence 1.0 with samples 0.
+query TTI
+SELECT finetype_profile(js_null).type,
+       finetype_profile(js_null).duckdb_type,
+       json_extract(finetype_detail(js_null), '$.samples')::BIGINT
+FROM model_scalars;
+----
+container.object.json	JSON	0
+
+query I
+SELECT finetype_profile(bn).type IS NOT NULL FROM model_scalars;
+----
+true
+
+# Non-finite floats (NaN, +/-Infinity) are skipped cleanly on the native path.
+query I
+SELECT json_extract(finetype_detail(v), '$.samples')::BIGINT
+FROM (VALUES ('NaN'::DOUBLE), ('Infinity'::DOUBLE), ('-Infinity'::DOUBLE), (1.5::DOUBLE), (2.5::DOUBLE)) t(v);
+----
+2
+
+query TT
+SELECT finetype_profile(v).type, finetype_profile(v).duckdb_type
+FROM (VALUES ('NaN'::DOUBLE), ('Infinity'::DOUBLE)) t(v);
+----
+unknown	DOUBLE
+
+# ── 3. Nested containers: STRUCT, TUPLE, XML #text, LIST, ARRAY, MAP, UNION, VARIANT ──
+
+statement ok
+CREATE TABLE nested_tbl AS SELECT * FROM (VALUES
+    (1,
+     {'id': 1, 'email': 'alice@example.com', 'joined': DATE '2024-01-15'},
+     (1, '192.168.1.1'),
+     {'#text': '192.168.1.1', '@kind': 'primary'},
+     [{'ip': '192.168.1.1', 'seen': DATE '2024-01-15'}],
+     [DATE '2024-01-15', DATE '2024-01-16']::DATE[2],
+     MAP {'env': '192.168.1.1', 'backup': '10.0.0.1'},
+     union_value(ip := '192.168.1.1')::UNION(ip VARCHAR, ts TIMESTAMP),
+     42::VARIANT,
+     {'g': 'POINT (0 0)'::GEOMETRY, 'v': 'x'::VARIANT},
+     {'a"b': '192.168.1.1', 'c\d': DATE '2024-01-15'}),
+    (2,
+     {'id': 2, 'email': 'bob@example.com', 'joined': DATE '2024-01-16'},
+     (2, '10.0.0.1'),
+     {'#text': '10.0.0.1', '@kind': 'secondary'},
+     [],
+     [DATE '2024-01-17', DATE '2024-01-18']::DATE[2],
+     MAP {'env': '172.16.0.1'},
+     union_value(ts := TIMESTAMP '2024-01-16 09:00:00')::UNION(ip VARCHAR, ts TIMESTAMP),
+     'hello'::VARIANT,
+     {'g': NULL::GEOMETRY, 'v': NULL::VARIANT},
+     {'a"b': '10.0.0.1', 'c\d': DATE '2024-01-16'}),
+    (3,
+     NULL,
+     NULL,
+     NULL,
+     NULL,
+     NULL,
+     NULL,
+     NULL,
+     NULL::VARIANT,
+     NULL,
+     NULL)
+) AS t(k, s, tup, xml_c, ls, arr, mp, un, vr, gv, special_s);
+
+# finetype_profile returns the 3-field container summary.
+query TTT
+SELECT finetype_profile(s).type, finetype_profile(s).confidence::VARCHAR, finetype_profile(s).duckdb_type FROM nested_tbl;
+----
+container.object.struct	1.0	STRUCT(id INTEGER, email VARCHAR, joined DATE)
+
+query TTTT
+SELECT json_extract_string(d, '$.type'),
+       json_extract_string(d, '$.container'),
+       json_extract_string(d, '$.fields.joined.type'),
+       json_extract(d, '$.samples')::VARCHAR
+FROM (SELECT finetype_detail(s) AS d FROM nested_tbl);
+----
+container.object.struct	struct	datetime.date.iso	2
+
+# Unnamed TUPLE uses positional keys "0", "1" and container "tuple".
+query TTT
+SELECT json_extract_string(d, '$.container'),
+       json_extract_string(d, '$.fields."1".type'),
+       json_extract(d, '$.samples')::VARCHAR
+FROM (SELECT finetype_detail(tup) AS d FROM nested_tbl);
+----
+tuple	technology.internet.ip_v4	2
+
+# XML #text struct surfaces xml_text, primary_field, and primary_type.
+query TTTT
+SELECT json_extract(d, '$.xml_text')::VARCHAR,
+       json_extract_string(d, '$.primary_field'),
+       json_extract_string(d, '$.primary_type'),
+       json_extract_string(d, '$.fields."#text".type')
+FROM (SELECT finetype_detail(xml_c, 'host') AS d FROM nested_tbl);
+----
+true	#text	technology.internet.ip_v4	technology.internet.ip_v4
+
+# LIST<STRUCT>: row 1 has 1 element, row 2 has [] (empty), row 3 is NULL.
+query TTTTT
+SELECT json_extract_string(d, '$.container'),
+       json_extract(d, '$.samples')::VARCHAR,
+       json_extract(d, '$.element.samples')::VARCHAR,
+       json_extract_string(d, '$.element.fields.ip.type'),
+       json_extract_string(d, '$.element.fields.seen.type')
+FROM (SELECT finetype_detail(ls) AS d FROM nested_tbl);
+----
+list	2	1	technology.internet.ip_v4	datetime.date.iso
+
+# Fixed-size ARRAY preserves array_size and types strided elements.
+query TTTT
+SELECT json_extract_string(d, '$.container'),
+       json_extract(d, '$.array_size')::VARCHAR,
+       json_extract_string(d, '$.element.type'),
+       json_extract(d, '$.element.samples')::VARCHAR
+FROM (SELECT finetype_detail(arr) AS d FROM nested_tbl);
+----
+array	2	datetime.date.iso	4
+
+# MAP types keys and values separately.
+query TTTT
+SELECT json_extract_string(d, '$.type'),
+       json_extract_string(d, '$.container'),
+       json_extract_string(d, '$.values.type'),
+       json_extract(d, '$.values.samples')::VARCHAR
+FROM (SELECT finetype_detail(mp) AS d FROM nested_tbl);
+----
+container.key_value.map	map	technology.internet.ip_v4	3
+
+# UNION samples only active members per row.
+query TTTT
+SELECT json_extract_string(d, '$.type'),
+       json_extract_string(d, '$.container'),
+       json_extract_string(d, '$.members.ip.type'),
+       json_extract_string(d, '$.members.ts.type')
+FROM (SELECT finetype_detail(un) AS d FROM nested_tbl);
+----
+container.object.union	union	technology.internet.ip_v4	datetime.timestamp.sql_standard
+
+# VARIANT reports container.object.variant cleanly without casting to text.
+query TTI
+SELECT json_extract_string(d, '$.type'),
+       json_extract_string(d, '$.container'),
+       json_extract(d, '$.samples')::BIGINT
+FROM (SELECT finetype_detail(vr) AS d FROM nested_tbl);
+----
+container.object.variant	variant	2
+
+# Nested GEOMETRY and VARIANT inside STRUCT use value API safely.
+query TTTT
+SELECT json_extract_string(d, '$.fields.g.type'),
+       json_extract(d, '$.fields.g.samples')::VARCHAR,
+       json_extract_string(d, '$.fields.v.type'),
+       json_extract(d, '$.fields.v.samples')::VARCHAR
+FROM (SELECT finetype_detail(gv) AS d FROM nested_tbl);
+----
+geography.format.geometry	1	container.object.variant	1
+
+# Special characters (quotes and backslashes) in STRUCT field names produce valid JSON.
+query III
+SELECT json_valid(d),
+       json_extract_string(d, '$.fields."a\"b".type') = 'technology.internet.ip_v4',
+       json_extract_string(d, '$.fields."c\\d".type') = 'datetime.date.iso'
+FROM (SELECT finetype_detail(special_s) AS d FROM nested_tbl);
+----
+true	true	true
+
+# Constant literal vectors (CONSTANT vector representation) work cleanly.
+query II
+SELECT finetype_profile({'ip': '192.168.1.1'}).type = 'container.object.struct',
+       finetype_profile('POINT (0 0)'::GEOMETRY).type = 'geography.format.geometry';
+----
+true	true
+
+# ── 4. Sparse struct fields, GROUP BY, FILTER, ORDER BY, and parallel combine (>10,000 rows) ──
+
+statement ok
+CREATE TABLE sparse_big AS
+SELECT i % 3 AS grp,
+       {'dense': '2024-01-15',
+        'sparse_ip': CASE WHEN i < 60 THEN '10.0.0.' || (i % 250 + 1) ELSE NULL END,
+        'd': DATE '2024-01-15'} AS rec
+FROM range(12000) t(i);
+
+query II
+SELECT count(*),
+       count(*) FILTER (WHERE json_extract_string(d, '$.fields.sparse_ip.type') = 'technology.internet.ip_v4'
+                          AND json_extract(d, '$.fields.sparse_ip.samples')::BIGINT = 20
+                          AND json_extract(d, '$.fields.d.samples')::BIGINT = 4000)
+FROM (SELECT grp, finetype_detail(rec) AS d FROM sparse_big GROUP BY grp);
+----
+3	3
+
+query I
+SELECT json_extract(finetype_detail(rec ORDER BY grp) FILTER (WHERE grp = 0), '$.samples')::BIGINT
+FROM sparse_big;
+----
+4000
+
+# Deprecated ft_ aliases stay in lockstep on nested columns.
+query I
+SELECT ft_profile(s) = finetype_profile(s)
+   AND ft_detail(s) = finetype_detail(s)
+FROM nested_tbl;
+----
+true
+
+# ── 5. Whole-table macro FROM finetype_profile('tbl') and numeric parity ──
+
+statement ok
+CREATE TABLE whole_tbl AS SELECT * FROM (VALUES
+    ('192.168.1.1', 100.0::DOUBLE, 5.00::DECIMAL(10, 2), NULL::JSON, NULL::INTEGER, NULL::DATE,
+     {'a': 1}, (1, 'x'), [1, 2], [{'a': 1}], [1, 2]::INT[2], MAP {'k': 'v'},
+     union_value(a := 1)::UNION(a INTEGER, b VARCHAR), 42::VARIANT,
+     'POINT (0 0)'::GEOMETRY('OGC:CRS84'), '\xff\xfe'::BLOB, '0101'::BIT, NULL),
+    ('10.0.0.1', 200.0::DOUBLE, 12.50::DECIMAL(10, 2), NULL::JSON, NULL::INTEGER, NULL::DATE,
+     {'a': 2}, (2, 'y'), [3], [{'a': 2}], [3, 4]::INT[2], MAP {'k': 'w'},
+     union_value(b := 'hi')::UNION(a INTEGER, b VARCHAR), 'v'::VARIANT,
+     'POINT (1 1)'::GEOMETRY('OGC:CRS84'), '\x00\x01'::BLOB, '1010'::BIT, NULL)
+) AS t(ip, dbl, dec, null_json, null_int, null_date, st, tup, lst, lst_st, arr, mp, un, vr, gm, bl, bt, sqlnull);
+
+query TTTT
+SELECT column_name, type, confidence::VARCHAR, duckdb_type
+FROM finetype_profile('whole_tbl')
+WHERE column_name NOT IN ('ip', 'dbl', 'dec')
+ORDER BY column_name;
+----
+arr	container.array.list	1.0	INTEGER[2]
+bl	unknown	0.0	BLOB
+bt	unknown	0.0	BIT
+gm	geography.format.geometry	1.0	GEOMETRY('OGC:CRS84')
+lst	container.array.list	1.0	INTEGER[]
+lst_st	container.array.list	1.0	STRUCT(a INTEGER)[]
+mp	container.key_value.map	1.0	MAP(VARCHAR, VARCHAR)
+null_date	datetime.date.iso	1.0	DATE
+null_int	unknown	0.0	INTEGER
+null_json	container.object.json	1.0	JSON
+sqlnull	unknown	0.0	VARCHAR
+st	container.object.struct	1.0	STRUCT(a INTEGER)
+tup	container.object.struct	1.0	TUPLE(INTEGER, VARCHAR)
+un	container.object.union	1.0	UNION(a INTEGER, b VARCHAR)
+vr	container.object.variant	1.0	VARIANT
+
+# Parity between finetype_profile(col, '<col>'), finetype_profile(col::VARCHAR, '<col>'), and FROM finetype_profile('whole_tbl') on finite DOUBLE and DECIMAL.
+query I
+SELECT (SELECT type FROM finetype_profile('whole_tbl') WHERE column_name = 'dbl') = finetype_profile(dbl, 'dbl').type
+   AND finetype_profile(dbl, 'dbl').type = finetype_profile(dbl::VARCHAR, 'dbl').type
+   AND (SELECT type FROM finetype_profile('whole_tbl') WHERE column_name = 'dec') = finetype_profile(dec, 'dec').type
+   AND finetype_profile(dec, 'dec').type = finetype_profile(dec::VARCHAR, 'dec').type
+FROM whole_tbl;
+----
+true
+
+# A 0-row table still returns 0 rows from FROM finetype_profile('empty_tbl').
+statement ok
+CREATE TABLE empty_tbl (id INTEGER, d DATE, s STRUCT(a INTEGER));
+
+query I
+SELECT count(*) FROM finetype_profile('empty_tbl');
+----
+0

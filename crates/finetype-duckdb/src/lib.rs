@@ -621,10 +621,10 @@ const PROFILE_BODY: &str = r#"WITH
               'INTERVAL', 'UUID', 'BOOLEAN', 'BLOB', 'BIT', '"NULL"'
             )) AS short_circuit,
            CASE
+             WHEN ty LIKE '%]' THEN 'container.array.list'
              WHEN ty LIKE 'STRUCT%' OR ty LIKE 'TUPLE%' THEN 'container.object.struct'
              WHEN ty LIKE 'MAP%' THEN 'container.key_value.map'
              WHEN ty LIKE 'UNION%' THEN 'container.object.union'
-             WHEN ty LIKE '%]' THEN 'container.array.list'
              WHEN ty = 'VARIANT' THEN 'container.object.variant'
              WHEN ty LIKE 'GEOMETRY%' THEN 'geography.format.geometry'
              WHEN ty = 'DATE' THEN 'datetime.date.iso'

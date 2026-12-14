@@ -1,14 +1,20 @@
 {
   "acknowledged_gaps": {
+    "container.array.list": "representation.text.plain_text",
     "container.array.semicolon_separated": "representation.text.word",
     "container.array.whitespace_separated": "representation.text.plain_text",
+    "container.key_value.map": "representation.text.word",
     "container.object.csv": "representation.text.word",
+    "container.object.struct": "representation.text.word",
+    "container.object.union": "geography.coordinate.latitude",
+    "container.object.variant": "representation.text.plain_text",
     "datetime.date.compact_dmy": "representation.numeric.integer_number",
     "datetime.date.compact_mdy": "representation.identifier.numeric_code",
     "datetime.date.ordinal": "unknown",
     "datetime.date.weekday_full_month": "unknown",
     "datetime.timestamp.rfc_2822_ordinal": "unknown",
     "geography.contact.calling_code": "representation.text.plain_text",
+    "geography.format.geometry": "representation.text.word",
     "identity.person.username": "representation.text.word",
     "representation.discrete.ordinal": "representation.text.word",
     "representation.file.excel_format": "representation.text.plain_text",
@@ -265,5 +271,5 @@
     "technology.internet.urn",
     "technology.internet.user_agent"
   ],
-  "round_trip": "242/259"
+  "round_trip": "242/265"
 }
