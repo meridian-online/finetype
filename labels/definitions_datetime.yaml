@@ -2777,10 +2777,10 @@ datetime.timestamp.syslog_bsd:
   notes: >
     New in format coverage expansion. No year in format: transform prepends
     current year. RFC 3164 requires a single-digit day to be space-padded
-    (two spaces after the month, as in "Aug  7" or "Jun  1"), while some
-    implementations such as syslog-ng and rsyslog's date-rfc3164-buggyday
-    option write a leading zero instead. DuckDB's strptime has no
-    space-padded day directive (%e is rejected), so format_string and
+    (two spaces after the month, as in "Aug  7" or "Jun  1"), while rsyslog's
+    date-rfc3164-buggyday option writes a leading zero instead (rsyslog's
+    documentation says syslog-ng seems to use this form). DuckDB's strptime
+    has no space-padded day directive (%e is rejected), so format_string and
     transform use %-d, which reads both space-padded days (skipping the
     extra space) and zero-padded days. broad_type is VARCHAR because year
     inference makes DATE unreliable.
