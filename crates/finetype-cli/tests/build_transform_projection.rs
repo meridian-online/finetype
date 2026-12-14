@@ -1249,8 +1249,20 @@ fn every_transform_matches_its_declared_type() {
     // Deliberate exceptions: (label, declared duckdb_type, actual base typeof).
     // `syslog_bsd` omits the year in its source values and guesses CURRENT_DATE's
     // year in its transform, so its broad_type stays VARCHAR on purpose.
-    const EXCEPTIONS: &[(&str, &str, &str)] =
-        &[("datetime.timestamp.syslog_bsd", "VARCHAR", "TIMESTAMP")];
+    // The six DuckDB-native leaves (`container.array.list`, `container.key_value.map`,
+    // `container.object.{struct,union,variant}`, `geography.format.geometry`) are
+    // recognised from DuckDB's logical type rather than parsed from text, so their
+    // transform is `{col}` (pass-through); feeding a quoted VARCHAR sample into
+    // `typeof({col})` therefore evaluates to `VARCHAR`.
+    const EXCEPTIONS: &[(&str, &str, &str)] = &[
+        ("datetime.timestamp.syslog_bsd", "VARCHAR", "TIMESTAMP"),
+        ("container.array.list", "LIST", "VARCHAR"),
+        ("container.key_value.map", "MAP", "VARCHAR"),
+        ("container.object.struct", "STRUCT", "VARCHAR"),
+        ("container.object.union", "UNION", "VARCHAR"),
+        ("container.object.variant", "VARIANT", "VARCHAR"),
+        ("geography.format.geometry", "GEOMETRY", "VARCHAR"),
+    ];
 
     fn base_type(t: &str) -> &str {
         t.split('(').next().unwrap_or(t).trim()

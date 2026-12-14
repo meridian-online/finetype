@@ -167,7 +167,7 @@ Four things were measured on DuckDB 2.0.1 before the extension moved, and the de
 
 What follows from them:
 
-- **`finetype_profile` and `finetype_detail` have one signature each**, `(col VARCHAR, header VARCHAR)`, with `header` optional. Both are registered to receive NULLs, because DuckDB otherwise drops any row where an argument is NULL, and a call without a header has a NULL header on every row.
+- **`finetype_profile` and `finetype_detail` have one signature each**, `(col ANY, header VARCHAR := NULL)`, with `header` optional. A v2 `bind` callback compiles argument 0's concrete DuckDB type so nested and native columns are typed in place (see [Nested and native columns](#nested-and-native-columns)). Both are registered to receive NULLs, because DuckDB otherwise drops any row where an argument is NULL, and a call without a header has a NULL header on every row.
 - **The table macros are built in.** Builds up to 0.6.68 created them with `CREATE OR REPLACE MACRO` on the database being opened: a read-only open had none, and a read-write open stored a copy in the file.
 - **A database file an older build was loaded into keeps its stored macros**, named `ft_validate` and `ft_profile`, and DuckDB finds a stored macro before the built-in one. They call the deprecated `ft_` aliases, so they keep working; `DROP MACRO TABLE ft_validate; DROP MACRO TABLE ft_profile;` removes the stored copies, after which the built-in ones answer.
 - **The scalars keep DuckDB's default NULL handling**, as they had before: a NULL constant argument gives NULL without the function being called. A NULL row in a column reaches `finetype_cast`, `finetype_unpack` and `finetype_infer`, which return NULL for it.
