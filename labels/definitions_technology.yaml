@@ -832,8 +832,22 @@ technology.identifier.snowflake_id:
     A snowflake ID, a 17- to 20-digit number of the kind Twitter and Discord
     use, such as 175928847299117063. You'll meet it as a message or user key.
 
-    Twitter/Discord-style snowflake identifier. A 17-20 digit integer
-    encoding a millisecond timestamp, worker ID, and sequence number.
+    Twitter/Discord-style 64-bit snowflake identifier written as a 17- to
+    20-digit integer encoding a millisecond timestamp, worker or process
+    bits, and a 12-bit sequence number. Twitter's format uses a leading zero
+    bit (signed 64-bit), a 41-bit timestamp counted in milliseconds since
+    Twitter's epoch (1288834974657, 2010-11-04T01:42:54.657Z), a 10-bit
+    machine ID (5-bit datacenter ID and 5-bit worker ID), and a 12-bit
+    sequence number. Discord's snowflakes carry a 42-bit timestamp counted in
+    milliseconds since the Discord Epoch, the first second of 2015
+    (1420070400000, 2015-01-01T00:00:00Z), followed by a 5-bit internal
+    worker ID, a 5-bit internal process ID, and a 12-bit increment (unsigned
+    64-bit). Because a bare snowflake integer does not identify its emitter,
+    this type's transform and timestamp_ms decomposition default to Twitter's
+    epoch (1288834974657); decoding Discord snowflakes requires substituting
+    1420070400000 (for example, 175928847299117063 decodes to
+    2016-04-30T11:18:25.796Z under Discord's epoch, rather than
+    2012-03-03T13:01:20.453Z under Twitter's).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -858,10 +872,23 @@ technology.identifier.snowflake_id:
     - "1234567890123456789"
     - "80351110224678912"
   icon: id
-  references: null
+  references:
+    - title: "Discord API Reference - Snowflakes"
+      link: "https://docs.discord.com/developers/reference"
+    - title: "Twitter Snowflake (archived repository, snowflake-2010)"
+      link: "https://github.com/twitter-archive/snowflake/tree/snowflake-2010"
+    - title: "Twitter Snowflake IdWorker.scala (twepoch)"
+      link: "https://raw.githubusercontent.com/twitter-archive/snowflake/snowflake-2010/src/main/scala/com/twitter/service/snowflake/IdWorker.scala"
   notes: >
-    Twitter epoch: 1288834974657 (2010-11-04).
-    Bits: 41 timestamp + 10 worker + 12 sequence. Range ~10^17 to ~10^19.
+    Twitter epoch: 1288834974657 (2010-11-04T01:42:54.657Z), 1 sign bit (0) +
+    41 timestamp + 10 machine (5 datacenter + 5 worker) + 12 sequence.
+    Discord epoch: 1420070400000 (2015-01-01T00:00:00Z, the first second of
+    2015), 42 timestamp + 5 internal worker + 5 internal process + 12
+    increment (uint64). The transform and decompose.timestamp_ms use
+    Twitter's epoch and signed BIGINT because the value alone does not
+    identify its emitter; for Discord columns, replace 1288834974657 with
+    1420070400000 (and cast to UBIGINT for timestamps past 2084 where the
+    42nd bit is set). Range ~10^17 to ~10^19 (up to 20 digits for uint64).
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: cloud
