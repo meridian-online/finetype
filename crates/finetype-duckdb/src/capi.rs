@@ -1,3 +1,5 @@
+#![allow(dead_code)] // Removed once Task 3/4 wire the bind and nested vector APIs.
+
 //! A small safe layer over DuckDB 2.0's v2 C API: just what this extension
 //! needs to register its scalars, aggregates and table macros with their docs,
 //! read VARCHAR arguments, and write its results.
@@ -224,28 +226,176 @@ impl Registrar {
     }
 }
 
-/// A logical type we created, destroyed on drop.
-struct OwnedType(duckdb_v2_logical_type_handle);
+/// A logical type we created or received ownership of, destroyed on drop.
+pub struct OwnedType(duckdb_v2_logical_type_handle);
+
+impl OwnedType {
+    /// The logical type's kind (`DUCKDB_V2_LOGICAL_TYPE_ID_*`).
+    pub fn id(&self) -> Result<DUCKDB_V2_LOGICAL_TYPE_ID, String> {
+        let mut id: DUCKDB_V2_LOGICAL_TYPE_ID =
+            DUCKDB_V2_LOGICAL_TYPE_ID_DUCKDB_V2_LOGICAL_TYPE_ID_INVALID;
+        // SAFETY: `self.0` is a live logical type we own.
+        unsafe { v2!(duckdb_v2_logical_type_get_id(self.0, &mut id)) }?;
+        Ok(id)
+    }
+
+    /// The alias when set (e.g. `"JSON"`), otherwise the canonical name of the
+    /// type id.
+    pub fn name(&self) -> Result<String, String> {
+        let mut ident = duckdb_v2_identifier_t {
+            ptr: ptr::null(),
+            len: 0,
+        };
+        // SAFETY: `self.0` is live; the borrowed view lives until `self` drops.
+        unsafe { v2!(duckdb_v2_logical_type_get_name(self.0, &mut ident)) }?;
+        Ok(unsafe { str_view_to_string(&ident) })
+    }
+
+    /// DuckDB's formatted SQL text for this type (e.g. `STRUCT(a INTEGER)`,
+    /// `DECIMAL(10,2)`, `GEOMETRY('OGC:CRS84')`).
+    pub fn to_text(&self) -> Result<String, String> {
+        let mut len: idx_t = 0;
+        // SAFETY: `self.0` is live; `out_text = NULL` queries the exact length.
+        unsafe {
+            v2!(duckdb_v2_logical_type_to_text(
+                self.0,
+                ptr::null_mut(),
+                0,
+                &mut len
+            ))
+        }?;
+        let byte_len = len as usize;
+        let mut buf = vec![0u8; byte_len + 1];
+        let mut written: idx_t = 0;
+        // SAFETY: `buf` has capacity `byte_len + 1` bytes, including the NUL.
+        unsafe {
+            v2!(duckdb_v2_logical_type_to_text(
+                self.0,
+                buf.as_mut_ptr().cast(),
+                buf.len() as idx_t,
+                &mut written
+            ))
+        }?;
+        let n = (written as usize).min(byte_len);
+        Ok(String::from_utf8_lossy(&buf[..n]).into_owned())
+    }
+
+    /// Number of value parameters on this logical type (fields on STRUCT/TUPLE,
+    /// members on UNION, width+scale on DECIMAL, element+size on ARRAY,
+    /// entries on ENUM, etc.).
+    pub fn param_count(&self) -> Result<usize, String> {
+        let mut count: idx_t = 0;
+        // SAFETY: `self.0` is live.
+        unsafe { v2!(duckdb_v2_logical_type_get_param_count(self.0, &mut count)) }?;
+        Ok(count as usize)
+    }
+
+    /// Parameter `index` as `(optional_name, owned_value)`.
+    pub fn param(&self, index: usize) -> Result<(Option<String>, OwnedValue), String> {
+        let mut name = duckdb_v2_identifier_t {
+            ptr: ptr::null(),
+            len: 0,
+        };
+        let mut value: duckdb_v2_value_handle = ptr::null_mut();
+        // SAFETY: `self.0` is live; `name` is borrowed from `self.0` and copied
+        // immediately, while `value` is caller-owned and wrapped in `OwnedValue`.
+        unsafe {
+            v2!(duckdb_v2_logical_type_get_param(
+                self.0,
+                index as idx_t,
+                &mut name,
+                &mut value
+            ))
+        }?;
+        let opt_name = if name.ptr.is_null() || name.len == 0 {
+            None
+        } else {
+            // SAFETY: `name` is a valid borrowed view while `self` is alive.
+            Some(unsafe { str_view_to_string(&name) })
+        };
+        Ok((opt_name, OwnedValue(value)))
+    }
+}
 
 impl Drop for OwnedType {
     fn drop(&mut self) {
         if let Some(destroy) = api().duckdb_v2_logical_type_destroy {
-            // SAFETY: the type came from the factory and is ours.
+            // SAFETY: the type is caller-owned and destroyed once on drop.
             unsafe { destroy(&mut self.0) };
         }
     }
 }
 
-/// A value we created, destroyed on drop.
-struct OwnedValue(duckdb_v2_value_handle);
+/// A value we created or received ownership of, destroyed on drop.
+pub struct OwnedValue(duckdb_v2_value_handle);
+
+impl OwnedValue {
+    /// Whether this value is SQL NULL.
+    pub fn is_null(&self) -> Result<bool, String> {
+        let mut null = false;
+        // SAFETY: `self.0` is a live value we own.
+        unsafe { v2!(duckdb_v2_value_is_null(self.0, &mut null)) }?;
+        Ok(null)
+    }
+
+    /// Unwrap a `TYPE` parameter value into an owned [`OwnedType`].
+    pub fn as_type(&self) -> Result<OwnedType, String> {
+        let mut ty: duckdb_v2_logical_type_handle = ptr::null_mut();
+        // SAFETY: `self.0` is live; the returned logical type is caller-owned.
+        unsafe { v2!(duckdb_v2_value_get_type(self.0, &mut ty)) }?;
+        Ok(OwnedType(ty))
+    }
+
+    /// Read a `UTINYINT` value (e.g. `DECIMAL` width or scale).
+    pub fn as_utinyint(&self) -> Result<u8, String> {
+        let mut out: u8 = 0;
+        // SAFETY: `self.0` is live.
+        unsafe { v2!(duckdb_v2_value_get_utinyint(self.0, &mut out)) }?;
+        Ok(out)
+    }
+
+    /// Read a `BIGINT` value (e.g. `ARRAY` fixed size).
+    pub fn as_bigint(&self) -> Result<i64, String> {
+        let mut out: i64 = 0;
+        // SAFETY: `self.0` is live.
+        unsafe { v2!(duckdb_v2_value_get_bigint(self.0, &mut out)) }?;
+        Ok(out)
+    }
+
+    /// Read a `VARCHAR` value (e.g. an `ENUM` dictionary entry).
+    pub fn as_varchar(&self) -> Result<String, String> {
+        let mut s = duckdb_v2_str {
+            ptr: ptr::null(),
+            len: 0,
+        };
+        // SAFETY: `self.0` is live; `s` is borrowed from `self.0` and copied now.
+        unsafe { v2!(duckdb_v2_value_get_varchar(self.0, &mut s)) }?;
+        Ok(unsafe { str_view_to_string(&s) })
+    }
+}
 
 impl Drop for OwnedValue {
     fn drop(&mut self) {
         if let Some(destroy) = api().duckdb_v2_value_destroy {
-            // SAFETY: the value came from the factory and is ours.
+            // SAFETY: the value is caller-owned and destroyed once on drop.
             unsafe { destroy(&mut self.0) };
         }
     }
+}
+
+/// Copies a borrowed `duckdb_v2_str` / `duckdb_v2_identifier_t` view into an
+/// owned `String`.
+///
+/// # Safety
+///
+/// If `s.len > 0`, `s.ptr` must point to `s.len` readable bytes.
+unsafe fn str_view_to_string(s: &duckdb_v2_str) -> String {
+    if s.ptr.is_null() || s.len == 0 {
+        return String::new();
+    }
+    // SAFETY: per this function's contract.
+    let bytes = unsafe { std::slice::from_raw_parts(s.ptr.cast::<u8>(), s.len as usize) };
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 /// One parameter of a scalar or aggregate: its name, its SQL type, and whether
@@ -273,6 +423,16 @@ impl Parameter {
             optional: true,
         }
     }
+
+    /// A required parameter accepting any DuckDB logical type (`ANY`), bound
+    /// dynamically in the function's bind callback.
+    pub const fn any(name: &'static str) -> Self {
+        Self {
+            name,
+            ty: "ANY",
+            optional: false,
+        }
+    }
 }
 
 /// Fills in a signature's parameters and return type, and a function's docs.
@@ -294,7 +454,11 @@ unsafe fn describe(
     // default value lives until the call that copies it returns.
     unsafe {
         for parameter in parameters {
-            let ty = registrar.create_type(parameter.ty)?;
+            let ty = if parameter.ty == "ANY" {
+                registrar.any_type()?
+            } else {
+                registrar.create_type(parameter.ty)?
+            };
             let default = if parameter.optional {
                 Some(registrar.null_value(&ty)?)
             } else {
@@ -616,11 +780,11 @@ pub unsafe fn read_varchars(
     }
 }
 
-/// Field `i` of a STRUCT vector.
+/// Field `i` of a STRUCT, TUPLE, LIST, ARRAY, MAP, or UNION vector.
 ///
 /// # Safety
 ///
-/// `vector` is a live STRUCT vector with more than `i` fields.
+/// `vector` is a live nested vector with more than `i` children.
 pub unsafe fn struct_child(
     vector: duckdb_v2_vector_handle,
     i: usize,
@@ -629,6 +793,146 @@ pub unsafe fn struct_child(
     // SAFETY: per this function's contract.
     unsafe { v2!(duckdb_v2_vector_get_child(vector, i as idx_t, &mut child)) }?;
     Ok(child)
+}
+
+/// Alias for [`struct_child`] when descending into any nested vector kind.
+///
+/// # Safety
+///
+/// `vector` is a live nested vector with more than `i` children.
+pub unsafe fn vector_child(
+    vector: duckdb_v2_vector_handle,
+    i: usize,
+) -> Result<duckdb_v2_vector_handle, String> {
+    // SAFETY: per this function's contract.
+    unsafe { struct_child(vector, i) }
+}
+
+/// The storage representation of `vector` (`FLAT`, `CONSTANT`, `DICTIONARY`, or
+/// `OTHER`).
+///
+/// # Safety
+///
+/// `vector` is a live vector handle.
+pub unsafe fn vector_type(
+    vector: duckdb_v2_vector_handle,
+) -> Result<DUCKDB_V2_VECTOR_TYPE, String> {
+    let mut kind: DUCKDB_V2_VECTOR_TYPE = DUCKDB_V2_VECTOR_TYPE_DUCKDB_V2_VECTOR_TYPE_OTHER;
+    // SAFETY: per this function's contract.
+    unsafe { v2!(duckdb_v2_vector_get_vector_type(vector, &mut kind)) }?;
+    Ok(kind)
+}
+
+/// Flattens `vector` in place when it is not already `FLAT`.
+///
+/// # Safety
+///
+/// `vector` is a live vector handle.
+pub unsafe fn flatten_if_needed(vector: duckdb_v2_vector_handle) -> Result<(), String> {
+    // SAFETY: per this function's contract.
+    if unsafe { vector_type(vector)? } != DUCKDB_V2_VECTOR_TYPE_DUCKDB_V2_VECTOR_TYPE_FLAT {
+        unsafe { v2!(duckdb_v2_vector_flatten(vector)) }?;
+    }
+    Ok(())
+}
+
+/// Flattens `vector` if needed and returns its `duckdb_v2_vector_view`.
+///
+/// Because the vector is guaranteed `FLAT` before reading the view, `view.sel`
+/// is NULL and logical row indices address `view.data` and `view.validity`
+/// directly. Do not call on `VARIANT` or `GEOMETRY` vectors, which have no
+/// committed view layout in DuckDB 2.0.1.
+///
+/// # Safety
+///
+/// `vector` is a live vector of a type with a committed view layout.
+pub unsafe fn vector_view(
+    vector: duckdb_v2_vector_handle,
+) -> Result<duckdb_v2_vector_view, String> {
+    // SAFETY: per this function's contract.
+    unsafe { flatten_if_needed(vector) }?;
+    let mut v = duckdb_v2_vector_view {
+        data: ptr::null(),
+        validity: ptr::null(),
+        sel: ptr::null(),
+        count: 0,
+    };
+    // SAFETY: `vector` is live and now FLAT.
+    unsafe { v2!(duckdb_v2_vector_get_view(vector, &mut v)) }?;
+    Ok(v)
+}
+
+/// Checks whether logical row `row` of `vector` is NULL using
+/// `duckdb_v2_vector_get_value`, the safe fallback path for types without a
+/// committed view layout (`VARIANT` and `GEOMETRY`).
+///
+/// # Safety
+///
+/// `vector` is a live vector and `row` is in bounds of `vector_get_size`.
+pub unsafe fn vector_value_is_null(
+    vector: duckdb_v2_vector_handle,
+    row: usize,
+) -> Result<bool, String> {
+    let mut val: duckdb_v2_value_handle = ptr::null_mut();
+    // SAFETY: per this function's contract; `OwnedValue` destroys `val` on drop.
+    unsafe { v2!(duckdb_v2_vector_get_value(vector, row as idx_t, &mut val)) }?;
+    let owned = OwnedValue(val);
+    owned.is_null()
+}
+
+/// Decodes raw DuckDB `BIGNUM` storage bytes into `(big_endian_magnitude, is_negative)`.
+pub fn bignum_decode(raw: &[u8]) -> Result<(Vec<u8>, bool), String> {
+    let mut len: idx_t = 0;
+    let mut is_negative = false;
+    // SAFETY: `out_data = NULL` queries the exact magnitude byte length.
+    unsafe {
+        v2!(duckdb_v2_bignum_decode(
+            raw.as_ptr(),
+            raw.len() as idx_t,
+            ptr::null_mut(),
+            0,
+            &mut len,
+            &mut is_negative
+        ))
+    }?;
+    let mag_len = len as usize;
+    let mut out = vec![0u8; mag_len];
+    let mut written: idx_t = 0;
+    // SAFETY: `out` has capacity `mag_len` bytes.
+    unsafe {
+        v2!(duckdb_v2_bignum_decode(
+            raw.as_ptr(),
+            raw.len() as idx_t,
+            out.as_mut_ptr(),
+            out.len() as idx_t,
+            &mut written,
+            &mut is_negative
+        ))
+    }?;
+    out.truncate(written as usize);
+    Ok((out, is_negative))
+}
+
+/// Exposes [`decode_bytes`] to sibling modules reading `VARCHAR` or `BIGNUM`
+/// cells from a `duckdb_v2_vector_view`.
+///
+/// # Safety
+///
+/// Same as [`decode_bytes`]: for out-of-line values, the backing arena must
+/// outlive the returned slice.
+pub unsafe fn decode_bytes_slice(b: &duckdb_v2_bytes) -> &[u8] {
+    // SAFETY: per this function's contract.
+    unsafe { decode_bytes(b) }
+}
+
+/// Returns whether `row` is non-null in a `duckdb_v2_vector_view`'s validity
+/// bitmask (`NULL` validity means every row is valid).
+///
+/// # Safety
+///
+/// If `validity` is non-null, it must cover at least `row + 1` bits.
+pub unsafe fn is_valid_row(validity: *const u64, row: usize) -> bool {
+    validity.is_null() || (unsafe { *validity.add(row / 64) } >> (row % 64)) & 1 == 1
 }
 
 /// A writable result vector, or one field of a STRUCT result. Several may be
@@ -799,6 +1103,14 @@ unsafe fn decode_bytes(b: &duckdb_v2_bytes) -> &[u8] {
 /// The callbacks DuckDB drives an aggregate through, as the v2 API types them.
 #[derive(Clone, Copy)]
 pub struct AggregateCallbacks {
+    pub bind: Option<
+        unsafe extern "C" fn(
+            duckdb_v2_function_bind_info_handle,
+            duckdb_v2_aggregate_function_bind_info_handle,
+            duckdb_v2_context_handle,
+            *mut duckdb_v2_error_info_handle,
+        ),
+    >,
     pub size: unsafe extern "C" fn(
         duckdb_v2_aggregate_function_size_info_handle,
         *mut duckdb_v2_error_info_handle,
@@ -897,6 +1209,12 @@ impl AggregateFunction<'_> {
                 ))?;
             }
             let callbacks = &self.callbacks;
+            if let Some(bind) = callbacks.bind {
+                v2!(duckdb_v2_aggregate_function_set_bind_callback(
+                    function,
+                    Some(bind)
+                ))?;
+            }
             v2!(duckdb_v2_aggregate_function_set_size_callback(
                 function,
                 Some(callbacks.size)
@@ -963,6 +1281,69 @@ impl<S> States<S> {
         assert!(i < self.len, "aggregate state index out of bounds");
         // SAFETY: the array holds `len` pointers, per the type's contract.
         unsafe { (*self.ptr.add(i)).cast::<S>() }
+    }
+}
+
+/// Frees a `Box<T>` stored inside a `duckdb_v2_opaque`.
+unsafe extern "C" fn drop_boxed<T>(data: *mut c_void) {
+    if data.is_null() {
+        return;
+    }
+    // SAFETY: `data` came from `Box::into_raw(Box<T>)` and DuckDB calls this once.
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        drop(unsafe { Box::from_raw(data.cast::<T>()) });
+    }));
+}
+
+/// Bind-time context for an aggregate function. Valid only inside the bind
+/// callback.
+pub struct BindInfo {
+    info: duckdb_v2_function_bind_info_handle,
+}
+
+impl BindInfo {
+    /// # Safety
+    ///
+    /// `info` is the live bind info DuckDB passed to the bind callback.
+    pub unsafe fn new(info: duckdb_v2_function_bind_info_handle) -> Self {
+        Self { info }
+    }
+
+    /// Owned logical type of argument `index`.
+    pub fn arg_type(&self, index: usize) -> Result<OwnedType, String> {
+        let mut ty: duckdb_v2_logical_type_handle = ptr::null_mut();
+        // SAFETY: `self.info` is live; the returned type is caller-owned.
+        unsafe {
+            v2!(duckdb_v2_function_bind_get_arg_type(
+                self.info,
+                index as idx_t,
+                &mut ty
+            ))
+        }?;
+        Ok(OwnedType(ty))
+    }
+
+    /// Attaches immutable bind data owned by DuckDB until the bound function
+    /// plan is destroyed.
+    pub fn set_bind_data<T: 'static>(&self, data: Box<T>) -> Result<(), String> {
+        let raw = Box::into_raw(data);
+        let mut opaque = duckdb_v2_opaque {
+            ptr: raw.cast(),
+            destroy: Some(drop_boxed::<T>),
+            equals: None,
+        };
+        // SAFETY: `self.info` is live; if the call fails DuckDB has not taken
+        // ownership, so we reclaim and drop `raw`.
+        if let Err(e) = unsafe {
+            v2!(duckdb_v2_function_bind_set_bind_data(
+                self.info,
+                &mut opaque
+            ))
+        } {
+            unsafe { drop(Box::from_raw(raw)) };
+            return Err(e);
+        }
+        Ok(())
     }
 }
 
@@ -1057,21 +1438,58 @@ impl<S> Update<S> {
         Ok(fixed as usize)
     }
 
-    /// Reads argument `col`, a VARCHAR, one entry per row, `None` for NULL.
-    pub fn varchar_arg(&self, col: usize) -> Result<Vec<Option<String>>, String> {
+    /// Returns the raw vector handle for argument `col`.
+    pub fn arg_vector(&self, col: usize) -> Result<duckdb_v2_vector_handle, String> {
         let mut vector: duckdb_v2_vector_handle = ptr::null_mut();
-        // SAFETY: `info` is live for the callback, the argument vector is
-        // borrowed from it and is VARCHAR by the registered signature, and it
-        // holds one row per state pointer.
+        // SAFETY: `info` is live for the callback; the vector is borrowed from it.
         unsafe {
             v2!(duckdb_v2_aggregate_function_update_get_arg(
                 self.info,
                 col as idx_t,
                 &mut vector
-            ))?;
-            read_varchars(vector, self.states.len())
-        }
+            ))
+        }?;
+        Ok(vector)
     }
+
+    /// Retrieves the bind data attached during `bind`, or NULL if none was set.
+    pub fn bind_data<T>(&self) -> Result<*const T, String> {
+        let mut data: *mut c_void = ptr::null_mut();
+        // SAFETY: `info` is live for the callback.
+        unsafe {
+            v2!(duckdb_v2_aggregate_function_update_get_bind_data(
+                self.info, &mut data
+            ))
+        }?;
+        Ok(data.cast::<T>())
+    }
+
+    /// Reads argument `col`, a VARCHAR, one entry per row, `None` for NULL.
+    pub fn varchar_arg(&self, col: usize) -> Result<Vec<Option<String>>, String> {
+        let vector = self.arg_vector(col)?;
+        // SAFETY: the vector is VARCHAR by the registered signature and holds
+        // one row per state pointer.
+        unsafe { read_varchars(vector, self.states.len()) }
+    }
+}
+
+/// Retrieves the bind data attached during `bind` inside `combine`.
+///
+/// # Safety
+///
+/// `info` is the live combine info of the current callback, and `T` matches the
+/// type stored via [`BindInfo::set_bind_data`].
+pub unsafe fn combine_bind_data<T>(
+    info: duckdb_v2_aggregate_function_combine_info_handle,
+) -> Result<*const T, String> {
+    let mut data: *mut c_void = ptr::null_mut();
+    // SAFETY: per this function's contract.
+    unsafe {
+        v2!(duckdb_v2_aggregate_function_combine_get_bind_data(
+            info, &mut data
+        ))
+    }?;
+    Ok(data.cast::<T>())
 }
 
 /// The source and target states a combine callback must merge, pairwise.
@@ -1106,6 +1524,7 @@ pub unsafe fn combine_states<S>(
 /// The states a finalize callback must write out, the result vector, and the
 /// row offset state 0 is written at.
 pub struct Finalize<S> {
+    info: duckdb_v2_aggregate_function_finalize_info_handle,
     pub states: States<S>,
     pub result: duckdb_v2_vector_handle,
     pub offset: usize,
@@ -1142,10 +1561,23 @@ impl<S> Finalize<S> {
             ))?;
         }
         Ok(Self {
+            info,
             states: States::new(states, count),
             result,
             offset: offset as usize,
         })
+    }
+
+    /// Retrieves the bind data attached during `bind`, or NULL if none was set.
+    pub fn bind_data<T>(&self) -> Result<*const T, String> {
+        let mut data: *mut c_void = ptr::null_mut();
+        // SAFETY: `self.info` is live for the callback.
+        unsafe {
+            v2!(duckdb_v2_aggregate_function_finalize_get_bind_data(
+                self.info, &mut data
+            ))
+        }?;
+        Ok(data.cast::<T>())
     }
 
     /// The result vector itself, for an aggregate that returns VARCHAR.
@@ -1329,5 +1761,26 @@ mod tests {
         let result = guard(|| -> Result<(), String> { panic!("boom") });
         let err = result.unwrap_err();
         assert!(err.contains("boom"), "{err}");
+    }
+
+    #[test]
+    fn any_parameter_is_required_any() {
+        let p = Parameter::any("col");
+        assert_eq!(p.name, "col");
+        assert_eq!(p.ty, "ANY");
+        assert!(!p.optional);
+    }
+
+    #[test]
+    fn is_valid_row_reads_bitmask_across_words() {
+        assert!(unsafe { is_valid_row(ptr::null(), 0) });
+        assert!(unsafe { is_valid_row(ptr::null(), 1024) });
+        // Word 0: bit 0 = 1, bit 63 = 0; Word 1: bit 0 (row 64) = 0, bit 1 (row 65) = 1.
+        let mask: [u64; 2] = [1u64, 1u64 << 1];
+        assert!(unsafe { is_valid_row(mask.as_ptr(), 0) });
+        assert!(!unsafe { is_valid_row(mask.as_ptr(), 1) });
+        assert!(!unsafe { is_valid_row(mask.as_ptr(), 63) });
+        assert!(!unsafe { is_valid_row(mask.as_ptr(), 64) });
+        assert!(unsafe { is_valid_row(mask.as_ptr(), 65) });
     }
 }

@@ -513,6 +513,7 @@ fn callbacks(
     ),
 ) -> AggregateCallbacks {
     AggregateCallbacks {
+        bind: None,
         size: profile_state_size,
         init: profile_init,
         update: profile_update,
