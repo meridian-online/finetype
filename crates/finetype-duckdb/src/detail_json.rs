@@ -1,5 +1,3 @@
-#![allow(dead_code)] // Removed once Task 4 wires DetailNode into profile_agg.rs.
-
 //! Ordered `serde_json` wire format for `finetype_detail`.
 //!
 //! Serialises both flat scalar verdicts and recursive nested profile trees

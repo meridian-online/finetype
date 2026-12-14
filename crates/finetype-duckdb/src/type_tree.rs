@@ -1,5 +1,3 @@
-#![allow(dead_code)] // Removed once Task 4 wires BoundSchema into profile_agg.rs.
-
 //! Bind-time DuckDB logical type tree for native in-place profiling.
 //!
 //! During `bind`, `finetype_profile` and `finetype_detail` inspect argument 0's
@@ -969,6 +967,63 @@ mod tests {
                         confident: false,
                         ..
                     }
+                ));
+            }
+            other => panic!("expected Struct, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn decimal_enum_array_map_and_union_build_expected_slots() {
+        let composite = FakeType::Struct(
+            false,
+            vec![
+                (Some("price"), FakeType::Decimal(10, 2)),
+                (Some("status"), FakeType::Enum(vec!["open", "closed"])),
+                (
+                    Some("coords"),
+                    FakeType::Array(Box::new(FakeType::int()), 3),
+                ),
+                (
+                    Some("tags"),
+                    FakeType::Map(Box::new(FakeType::varchar()), Box::new(FakeType::int())),
+                ),
+                (
+                    Some("payload"),
+                    FakeType::Union(vec![("num", FakeType::int()), ("txt", FakeType::varchar())]),
+                ),
+            ],
+        );
+        let schema = build_from_descriptor(&composite).unwrap();
+        // Leaves: price(0), status(1), coords elem(2), tags key(3), tags val(4), payload num(5), payload txt(6).
+        assert_eq!(schema.leaf_count, 7);
+        match schema.root.kind {
+            TypeNodeKind::Struct { fields, .. } => {
+                assert!(matches!(
+                    fields[0].node.kind,
+                    TypeNodeKind::ModelLeaf {
+                        slot: 0,
+                        kind: ModelLeafKind::Decimal {
+                            width: 10,
+                            scale: 2
+                        }
+                    }
+                ));
+                assert!(matches!(
+                    fields[1].node.kind,
+                    TypeNodeKind::ModelLeaf {
+                        slot: 1,
+                        kind: ModelLeafKind::Enum(ref d)
+                    } if d == &vec!["open".to_string(), "closed".to_string()]
+                ));
+                assert!(matches!(
+                    fields[2].node.kind,
+                    TypeNodeKind::Array { array_size: 3, .. }
+                ));
+                assert!(matches!(fields[3].node.kind, TypeNodeKind::Map { .. }));
+                assert!(matches!(
+                    fields[4].node.kind,
+                    TypeNodeKind::Union { ref members } if members.len() == 2
                 ));
             }
             other => panic!("expected Struct, got {other:?}"),

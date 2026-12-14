@@ -1,123 +1,120 @@
-//! `finetype_profile` and `finetype_detail` as true DuckDB aggregates.
+//! `finetype_profile` and `finetype_detail` as native `ANY`-typed DuckDB aggregates.
 //!
-//! `SELECT finetype_profile(email) FROM people` is the call a reader reaches for
-//! first. It is an aggregate: DuckDB pools the column's values into one state
-//! per group and hands the pooled sample to the classifier once, which is
-//! exactly the shape the column-oriented model wants.
+//! `SELECT finetype_profile(col) FROM tbl` accepts any DuckDB column type
+//! through DuckDB 2.0's v2 C API without casting containers to text:
 //!
-//! `SELECT finetype_detail(email) FROM people` is the question asked straight after
-//! it: why that type, and what else it could have been. It is the same
-//! aggregate with a different finalize — same state, same reservoir, same
-//! seeded sampling, same header capture — so the explanation it returns is of
-//! the verdict `finetype_profile` gave over the same rows, not of a different sample.
-//! Its finalize writes the full classification as a JSON string (`type`,
-//! `confidence`, `duckdb_type`, `samples`, `votes`, and `disambiguation` when a
-//! rule fired) where `finetype_profile`'s writes three fields of it.
+//! - **Nested containers (`STRUCT`, `TUPLE`, `LIST`, `ARRAY`, `MAP`, `UNION`,
+//!   `VARIANT`):** `finetype_profile(col)` returns the top-level container's
+//!   3-field `STRUCT("type", "confidence", "duckdb_type")`, while
+//!   `finetype_detail(col)` returns a JSON string carrying the recursive
+//!   per-leaf profile tree (including XML `#text` struct unwrapping) drawn from
+//!   the exact same aggregate state.
+//! - **Direct-mapped native scalars (`DATE`, `TIME*`, `TIMESTAMP*`, `INTERVAL`,
+//!   `UUID`, `BOOLEAN`, `GEOMETRY`, plus `SQLNULL`/`BLOB`/`BIT`):** mapped
+//!   deterministically from DuckDB's logical type without text decoding or ML.
+//! - **Model-classified scalars (`VARCHAR`, `JSON`, `ENUM`, integers, floats,
+//!   `DECIMAL`, `HUGEINT`/`UHUGEINT`, `BIGNUM`):** decoded natively in Rust and
+//!   pooled into an independent Algorithm R reservoir (cap 100) per leaf path,
+//!   merged proportionally in `combine`, and classified via `ColumnClassifier`.
 //!
 //! ## Registration shape
 //!
-//! Each aggregate has ONE signature, `(col VARCHAR, header VARCHAR)`, with
-//! `header` optional and defaulting to NULL. DuckDB's v2 C API refuses a second
-//! aggregate registered at a name it already holds (`GetAlterInfo not
-//! implemented for this type`, measured on DuckDB 2.0.1) and has no function
-//! sets, so two arities cannot be two overloads. One signature with an optional
-//! parameter keeps both call shapes, `finetype_profile(col)` and
-//! `finetype_profile(col, header)`, and `update` receives a header vector
-//! either way: all NULL when the caller left it out.
+//! Each aggregate has ONE signature, `(col ANY, header VARCHAR := NULL)`, with
+//! `receives_nulls = true` and a v2 `bind` callback that compiles argument 0's
+//! concrete DuckDB logical type into an immutable [`BoundSchema`].
 //!
-//! An aggregate also cannot take a name a SCALAR already holds, which is why
-//! `finetype_profile` is not a scalar over `LIST`. A table macro at the same
-//! name is fine: DuckDB routes by call position, so `FROM finetype_profile('t')`
-//! binds the macro and `finetype_profile(col)` in a projection binds this
-//! aggregate.
+//! ## `samples` semantics
 //!
-//! ## Two things the callbacks must do that are not obvious
-//!
-//! **`combine` has to carry the header across.** DuckDB's final combine merges
-//! each group's accumulated state into a freshly initialised state that never
-//! saw a row, so a header captured during `update` is lost unless `combine`
-//! propagates it source → target. It copies rather than moves: the same source
-//! may be combined again, and is destroyed either way.
-//!
-//! **The merge has to respect how much each side saw.** Two capped samples are
-//! not interchangeable — one may summarise a thousand rows and the other three.
-//! Merging by concatenate-and-truncate biases the result toward whichever
-//! partial state was merged first. Each side instead contributes a share of the
-//! cap proportional to the row count behind it, drawn without replacement, so
-//! every value in the group keeps roughly the same chance of reaching the
-//! classifier however DuckDB happened to partition the scan.
-//!
-//! ## An aggregate-level `ORDER BY`
-//!
-//! `finetype_profile(col ORDER BY col)` and `finetype_detail(col ORDER BY col)`
-//! work. DuckDB's sorted-aggregate path hands `update` the same state for many
-//! rows, which the v2 API says outright (row `i` belongs to state `i`, and
-//! different rows may share a state) and this `update` reads per row.
-//! `test/sql/finetype_order_by.test` runs both aggregates under one. On
-//! DuckDB 1.5 the same query read out of bounds inside DuckDB
-//! (duckdb/duckdb#21537, fixed in 2.0 by duckdb/duckdb#26455); that is a note
-//! about the builds DuckDB 1.5 users still have, not about this one.
+//! Every node in `BoundSchema` carries a per-node `u64` non-null counter summed
+//! across workers in `combine`. In `finetype_detail`:
+//! - Model-classified leaves report `ColumnResult::samples_used` (capped at
+//!   `PROFILE_SAMPLE_CAP = 100`, or `0` when empty).
+//! - Direct-mapped leaves and container nodes (root and nested) report their
+//!   observed non-null count.
 
 use crate::capi::{
-    self, run_callback, AggregateCallbacks, AggregateFunction, Finalize, Parameter, Registrar,
-    Update,
+    self, run_callback, AggregateCallbacks, AggregateFunction, BindInfo, Finalize, Parameter,
+    Registrar, Update,
 };
-use crate::column_fn::{format_column_result_json, PROFILE_SAMPLE_CAP};
+use crate::column_fn::PROFILE_SAMPLE_CAP;
+use crate::detail_json::{self, DetailNode, OrderedEntries};
+use crate::native_format;
+use crate::type_tree::{
+    self, BoundSchema, DirectLeafKind, ModelLeafKind, StructField, TypeNode, TypeNodeKind,
+};
 use crate::{for_each_name, get_column_classifier, type_mapping};
 
 use finetype_duckdb_sys::{
+    duckdb_v2_aggregate_function_bind_info_handle,
     duckdb_v2_aggregate_function_combine_info_handle,
     duckdb_v2_aggregate_function_destroy_info_handle,
     duckdb_v2_aggregate_function_finalize_info_handle,
     duckdb_v2_aggregate_function_init_info_handle, duckdb_v2_aggregate_function_size_info_handle,
-    duckdb_v2_aggregate_function_update_info_handle, duckdb_v2_error_info_handle,
+    duckdb_v2_aggregate_function_update_info_handle, duckdb_v2_bytes, duckdb_v2_context_handle,
+    duckdb_v2_error_info_handle, duckdb_v2_function_bind_info_handle, duckdb_v2_hugeint_t,
+    duckdb_v2_list_entry, duckdb_v2_uhugeint_t, duckdb_v2_vector_handle, duckdb_v2_vector_view,
+    DUCKDB_V2_VECTOR_TYPE_DUCKDB_V2_VECTOR_TYPE_CONSTANT,
 };
 use finetype_model::ColumnResult;
 use std::panic::AssertUnwindSafe;
 
-/// Stamped into every state by `init` and checked by every other callback, so a
-/// state that was never initialised is visibly different from one that was.
-const PROFILE_MAGIC: u64 = 0x4654_5052_4F46_0001;
+/// Stamped into every state by `init` and checked by every other callback.
+const PROFILE_MAGIC: u64 = 0x4654_5052_4F46_0002;
 
-/// Fixed seed. Sampling decisions are then reproducible for a given sequence of
-/// callback calls, which is as deterministic as an aggregate can be — DuckDB
-/// decides how a scan is partitioned, and that is not ours to fix.
+/// Fixed PRNG seed for reproducible Algorithm R sampling and proportional merges.
 const RNG_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 
-/// The answer for a group with nothing classifiable in it.
-const UNKNOWN_LABEL: &str = "unknown";
-const UNKNOWN_DUCKDB_TYPE: &str = "VARCHAR";
-/// `finetype_detail`'s answer for the same group.
-const UNKNOWN_DETAIL_JSON: &str =
-    r#"{"type":"unknown","confidence":0.0,"duckdb_type":"VARCHAR","samples":0}"#;
+/// Batch cap for streaming `LIST`/`ARRAY`/`MAP` child slices in `update`,
+/// keeping peak transient memory bounded even on huge lists.
+const CHILD_BATCH_CAP: usize = 4096;
 
-/// Per-group aggregate state.
-///
-/// DuckDB hands out raw, uninitialised memory of `state_size` bytes, so
-/// everything here is a plain machine word and the growable parts live behind
-/// owning raw pointers that `init` nulls and the destructor frees.
+/// One independent Algorithm R reservoir for a single model-classified leaf.
+#[derive(Debug, Default)]
+struct LeafReservoir {
+    sample: Vec<String>,
+    /// Total non-empty values offered to this leaf across all rows/workers.
+    seen: u64,
+}
+
+/// Heap-allocated per-group state body, lazily allocated on first row/combine.
+struct ProfileBody {
+    /// One reservoir per model-classified leaf (`0..leaf_count`).
+    leaves: Vec<LeafReservoir>,
+    /// Observed non-null count per node in `BoundSchema` (`0..node_count`).
+    node_non_null: Vec<u64>,
+}
+
+impl ProfileBody {
+    fn new(leaf_count: usize, node_count: usize) -> Self {
+        let mut leaves = Vec::with_capacity(leaf_count);
+        for _ in 0..leaf_count {
+            leaves.push(LeafReservoir::default());
+        }
+        Self {
+            leaves,
+            node_non_null: vec![0; node_count],
+        }
+    }
+}
+
+/// Per-group aggregate state handed out as raw uninitialised bytes by DuckDB.
 #[repr(C)]
 struct ProfileState {
     /// `PROFILE_MAGIC` once `init` has run.
     inited: u64,
-    /// Owning pointer to the reservoir, or null before the first value.
-    sample: *mut Vec<String>,
-    /// Owning pointer to the header hint, or null if the group has not seen a
-    /// non-empty one.
+    /// Owning pointer to [`ProfileBody`], or null until first observation.
+    body: *mut ProfileBody,
+    /// Owning pointer to the first non-empty header hint, or null.
     header: *mut String,
-    /// Every non-empty value the group has seen, not just the kept ones. The
-    /// merge needs it to weight the two sides.
-    seen: u64,
-    /// Sampling PRNG.
+    /// Sampling PRNG shared across this group's leaf reservoirs.
     rng: u64,
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SAMPLING
+// SAMPLING & RESERVOIR MERGE
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// SplitMix64. Small, seedable and dependency-free; the sampling here needs
-/// spread, not cryptographic quality.
+/// SplitMix64. Small, seedable, and dependency-free.
 fn next_u64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *state;
@@ -126,10 +123,7 @@ fn next_u64(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// Keep the first `k` elements of a uniformly drawn subset, in place.
-///
-/// Partial Fisher-Yates: each of the first `k` slots takes a uniform pick from
-/// the not-yet-chosen tail, so every element has the same chance of surviving.
+/// Keep the first `k` elements of a uniformly drawn subset in place.
 fn retain_random(values: &mut Vec<String>, k: usize, rng: &mut u64) {
     let len = values.len();
     if k >= len {
@@ -142,82 +136,728 @@ fn retain_random(values: &mut Vec<String>, k: usize, rng: &mut u64) {
     values.truncate(k);
 }
 
-/// Offer one value to a group's reservoir (Algorithm R).
-///
-/// # Safety
-/// `state` must point at an initialised `ProfileState`.
-unsafe fn reservoir_push(state: &mut ProfileState, value: String) {
-    if state.sample.is_null() {
-        state.sample = Box::into_raw(Box::new(Vec::with_capacity(PROFILE_SAMPLE_CAP)));
-    }
-    let sample = &mut *state.sample;
-    state.seen += 1;
-    if sample.len() < PROFILE_SAMPLE_CAP {
-        sample.push(value);
+/// Offer one value to a leaf's Algorithm R reservoir.
+fn leaf_reservoir_push(leaf: &mut LeafReservoir, rng: &mut u64, value: String) {
+    leaf.seen += 1;
+    if leaf.sample.len() < PROFILE_SAMPLE_CAP {
+        leaf.sample.push(value);
         return;
     }
-    let slot = (next_u64(&mut state.rng) % state.seen) as usize;
+    let slot = (next_u64(rng) % leaf.seen) as usize;
     if slot < PROFILE_SAMPLE_CAP {
-        sample[slot] = value;
+        leaf.sample[slot] = value;
     }
 }
 
-/// Fold `source`'s reservoir into `target`'s, weighting each side by how many
-/// values it stands for.
-///
-/// # Safety
-/// Both must point at initialised `ProfileState`s.
-unsafe fn merge_reservoirs(target: &mut ProfileState, source: &ProfileState) {
-    let source_sample: &[String] = if source.sample.is_null() {
-        &[]
-    } else {
-        let owned: &Vec<String> = &*source.sample;
-        &owned[..]
-    };
-    if source_sample.is_empty() {
-        target.seen += source.seen;
+/// Fold `source`'s leaf reservoir into `target`'s, weighting each side by how
+/// many values it stands for.
+fn merge_leaf_reservoir(target: &mut LeafReservoir, source: &LeafReservoir, rng: &mut u64) {
+    if source.sample.is_empty() {
+        target.seen = target.seen.saturating_add(source.seen);
         return;
     }
-    if target.sample.is_null() {
-        target.sample = Box::into_raw(Box::new(Vec::with_capacity(PROFILE_SAMPLE_CAP)));
-    }
-    let target_sample = &mut *target.sample;
-
-    if target_sample.len() + source_sample.len() <= PROFILE_SAMPLE_CAP {
-        target_sample.extend_from_slice(source_sample);
-        target.seen += source.seen;
+    if target.sample.len() + source.sample.len() <= PROFILE_SAMPLE_CAP {
+        target.sample.extend_from_slice(&source.sample);
+        target.seen = target.seen.saturating_add(source.seen);
         return;
     }
 
     let total = target.seen.saturating_add(source.seen).max(1);
     let mut from_source =
         ((PROFILE_SAMPLE_CAP as u128 * source.seen as u128) / total as u128) as usize;
-    from_source = from_source.min(source_sample.len());
+    from_source = from_source.min(source.sample.len());
     let mut from_target = PROFILE_SAMPLE_CAP - from_source;
-    if from_target > target_sample.len() {
-        let spare = from_target - target_sample.len();
-        from_target = target_sample.len();
-        from_source = (from_source + spare).min(source_sample.len());
+    if from_target > target.sample.len() {
+        let spare = from_target - target.sample.len();
+        from_target = target.sample.len();
+        from_source = (from_source + spare).min(source.sample.len());
     }
 
+    retain_random(&mut target.sample, from_target, rng);
+    let mut taken = source.sample.clone();
+    retain_random(&mut taken, from_source, rng);
+    target.sample.extend(taken);
+    target.seen = target.seen.saturating_add(source.seen);
+}
+
+/// Lazily allocates `state.body` with `leaf_count` reservoirs and `node_count`
+/// counters, returning a mutable reference to it.
+///
+/// # Safety
+/// `state` must point to an initialised [`ProfileState`].
+unsafe fn ensure_body(
+    state: &mut ProfileState,
+    leaf_count: usize,
+    node_count: usize,
+) -> &mut ProfileBody {
+    if state.body.is_null() {
+        state.body = Box::into_raw(Box::new(ProfileBody::new(leaf_count, node_count)));
+    }
+    unsafe { &mut *state.body }
+}
+
+/// Merges `source`'s body (counts and every leaf reservoir) into `target`.
+///
+/// # Safety
+/// Both pointers must refer to initialised [`ProfileState`]s bound to the same
+/// schema (`leaf_count`, `node_count`).
+unsafe fn merge_bodies(
+    target: &mut ProfileState,
+    source: &ProfileState,
+    leaf_count: usize,
+    node_count: usize,
+) {
+    if source.body.is_null() {
+        return;
+    }
+    let src = unsafe { &*source.body };
     let mut rng = target.rng;
-    retain_random(target_sample, from_target, &mut rng);
-    let mut taken = source_sample.to_vec();
-    retain_random(&mut taken, from_source, &mut rng);
-    target_sample.extend(taken);
+    let dst = unsafe { ensure_body(target, leaf_count, node_count) };
+    for (d, &s) in dst.node_non_null.iter_mut().zip(&src.node_non_null) {
+        *d = d.saturating_add(s);
+    }
+    for (d, s) in dst.leaves.iter_mut().zip(&src.leaves) {
+        merge_leaf_reservoir(d, s, &mut rng);
+    }
     target.rng = rng;
-    target.seen += source.seen;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// CALLBACKS
+// NATIVE VECTOR DECODING & RECURSIVE TRAVERSAL
 // ═══════════════════════════════════════════════════════════════════════════════
+
+/// Decodes one non-null cell at `row` of a FLAT model-classified vector view
+/// into the canonical string fed to `ColumnClassifier`, or `None` when the cell
+/// should be skipped (empty/whitespace string or non-finite float).
+///
+/// # Safety
+/// `view` must be a valid FLAT view matching `kind` with `row` in bounds.
+unsafe fn decode_model_cell(
+    view: &duckdb_v2_vector_view,
+    row: usize,
+    kind: &ModelLeafKind,
+) -> Result<Option<String>, String> {
+    let out = match kind {
+        ModelLeafKind::Varchar | ModelLeafKind::Json => {
+            let bytes =
+                unsafe { capi::decode_bytes_slice(&*view.data.cast::<duckdb_v2_bytes>().add(row)) };
+            let text = String::from_utf8_lossy(bytes);
+            let trimmed = finetype_core::fast_path::trim_sample(&text);
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_string())
+            }
+        }
+        ModelLeafKind::Enum(dict) => {
+            let idx = if dict.len() <= 255 {
+                unsafe { *view.data.cast::<u8>().add(row) as usize }
+            } else if dict.len() <= 65_535 {
+                unsafe { *view.data.cast::<u16>().add(row) as usize }
+            } else {
+                unsafe { *view.data.cast::<u32>().add(row) as usize }
+            };
+            dict.get(idx).and_then(|entry| {
+                let trimmed = finetype_core::fast_path::trim_sample(entry);
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed.to_string())
+                }
+            })
+        }
+        ModelLeafKind::TinyInt => Some(unsafe { *view.data.cast::<i8>().add(row) }.to_string()),
+        ModelLeafKind::SmallInt => Some(unsafe { *view.data.cast::<i16>().add(row) }.to_string()),
+        ModelLeafKind::Int => Some(unsafe { *view.data.cast::<i32>().add(row) }.to_string()),
+        ModelLeafKind::BigInt => Some(unsafe { *view.data.cast::<i64>().add(row) }.to_string()),
+        ModelLeafKind::UTinyInt => Some(unsafe { *view.data.cast::<u8>().add(row) }.to_string()),
+        ModelLeafKind::USmallInt => Some(unsafe { *view.data.cast::<u16>().add(row) }.to_string()),
+        ModelLeafKind::UInt => Some(unsafe { *view.data.cast::<u32>().add(row) }.to_string()),
+        ModelLeafKind::UBigInt => Some(unsafe { *view.data.cast::<u64>().add(row) }.to_string()),
+        ModelLeafKind::HugeInt => {
+            let h = unsafe { *view.data.cast::<duckdb_v2_hugeint_t>().add(row) };
+            Some(native_format::hugeint_to_i128(h.lower, h.upper).to_string())
+        }
+        ModelLeafKind::UHugeInt => {
+            let h = unsafe { *view.data.cast::<duckdb_v2_uhugeint_t>().add(row) };
+            Some(native_format::uhugeint_to_u128(h.lower, h.upper).to_string())
+        }
+        ModelLeafKind::Float => {
+            native_format::format_f32(unsafe { *view.data.cast::<f32>().add(row) })
+        }
+        ModelLeafKind::Double => {
+            native_format::format_f64(unsafe { *view.data.cast::<f64>().add(row) })
+        }
+        ModelLeafKind::Decimal { width, scale } => {
+            let unscaled: i128 = if *width <= 4 {
+                unsafe { *view.data.cast::<i16>().add(row) as i128 }
+            } else if *width <= 9 {
+                unsafe { *view.data.cast::<i32>().add(row) as i128 }
+            } else if *width <= 18 {
+                unsafe { *view.data.cast::<i64>().add(row) as i128 }
+            } else {
+                let h = unsafe { *view.data.cast::<duckdb_v2_hugeint_t>().add(row) };
+                native_format::hugeint_to_i128(h.lower, h.upper)
+            };
+            Some(native_format::format_decimal(unscaled, *scale))
+        }
+        ModelLeafKind::BigNum => {
+            let raw =
+                unsafe { capi::decode_bytes_slice(&*view.data.cast::<duckdb_v2_bytes>().add(row)) };
+            let (mag, is_negative) = capi::bignum_decode(raw)?;
+            Some(native_format::format_bignum_magnitude(&mag, is_negative))
+        }
+    };
+    Ok(out)
+}
+
+/// Counts non-null rows on a vector that has no committed view layout
+/// (`VARIANT`, `GEOMETRY`, or an unrecognised future type), using the
+/// `CONSTANT` fast path when applicable.
+///
+/// # Safety
+/// `vec` is live, every `(state, row)` has an initialised `state` and `row` in
+/// bounds of `vec`.
+unsafe fn count_non_null_via_value(
+    vec: duckdb_v2_vector_handle,
+    node_id: usize,
+    active: &[(*mut ProfileState, usize)],
+    leaf_count: usize,
+    node_count: usize,
+) -> Result<(), String> {
+    if unsafe { capi::vector_type(vec)? } == DUCKDB_V2_VECTOR_TYPE_DUCKDB_V2_VECTOR_TYPE_CONSTANT {
+        if !unsafe { capi::vector_value_is_null(vec, 0)? } {
+            for &(state, _) in active {
+                let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                body.node_non_null[node_id] = body.node_non_null[node_id].saturating_add(1);
+            }
+        }
+        return Ok(());
+    }
+    for &(state, row) in active {
+        if !unsafe { capi::vector_value_is_null(vec, row)? } {
+            let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+            body.node_non_null[node_id] = body.node_non_null[node_id].saturating_add(1);
+        }
+    }
+    Ok(())
+}
+
+/// Recursively samples `active` `(state, vec_row)` pairs from `vec` according
+/// to `node`, updating per-node non-null counts and per-leaf reservoirs.
+///
+/// # Safety
+/// `vec` must match `node`'s DuckDB logical type, and every `(state, row)` in
+/// `active` must carry an initialised `ProfileState` and in-bounds `row`.
+unsafe fn sample_node(
+    vec: duckdb_v2_vector_handle,
+    node: &TypeNode,
+    active: &[(*mut ProfileState, usize)],
+    leaf_count: usize,
+    node_count: usize,
+) -> Result<(), String> {
+    if active.is_empty() {
+        return Ok(());
+    }
+
+    match &node.kind {
+        TypeNodeKind::DirectLeaf {
+            kind: DirectLeafKind::SqlNull,
+        } => Ok(()),
+        TypeNodeKind::Variant
+        | TypeNodeKind::Truncated {
+            uses_value_api: true,
+            ..
+        } => unsafe { count_non_null_via_value(vec, node.node_id, active, leaf_count, node_count) },
+        TypeNodeKind::DirectLeaf { kind } if kind.uses_value_api() => unsafe {
+            count_non_null_via_value(vec, node.node_id, active, leaf_count, node_count)
+        },
+        TypeNodeKind::DirectLeaf { .. }
+        | TypeNodeKind::Truncated {
+            uses_value_api: false,
+            ..
+        } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            for &(state, row) in active {
+                if unsafe { capi::is_valid_row(view.validity, row) } {
+                    let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                    body.node_non_null[node.node_id] =
+                        body.node_non_null[node.node_id].saturating_add(1);
+                }
+            }
+            Ok(())
+        }
+        TypeNodeKind::ModelLeaf { slot, kind } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            for &(state, row) in active {
+                if !unsafe { capi::is_valid_row(view.validity, row) } {
+                    continue;
+                }
+                let st = unsafe { &mut *state };
+                let mut rng = st.rng;
+                let body = unsafe { ensure_body(st, leaf_count, node_count) };
+                body.node_non_null[node.node_id] =
+                    body.node_non_null[node.node_id].saturating_add(1);
+                if let Some(text) = unsafe { decode_model_cell(&view, row, kind)? } {
+                    leaf_reservoir_push(&mut body.leaves[*slot], &mut rng, text);
+                }
+                st.rng = rng;
+            }
+            Ok(())
+        }
+        TypeNodeKind::Struct { fields, .. } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            let mut surviving = Vec::with_capacity(active.len());
+            for &(state, row) in active {
+                if unsafe { capi::is_valid_row(view.validity, row) } {
+                    let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                    body.node_non_null[node.node_id] =
+                        body.node_non_null[node.node_id].saturating_add(1);
+                    surviving.push((state, row));
+                }
+            }
+            if surviving.is_empty() {
+                return Ok(());
+            }
+            for (idx, field) in fields.iter().enumerate() {
+                let child = unsafe { capi::vector_child(vec, idx)? };
+                unsafe { sample_node(child, &field.node, &surviving, leaf_count, node_count)? };
+            }
+            Ok(())
+        }
+        TypeNodeKind::List { element } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            let entries = view.data.cast::<duckdb_v2_list_entry>();
+            let child = unsafe { capi::vector_child(vec, 0)? };
+            let mut batch: Vec<(*mut ProfileState, usize)> = Vec::new();
+            for &(state, row) in active {
+                if !unsafe { capi::is_valid_row(view.validity, row) } {
+                    continue;
+                }
+                let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                body.node_non_null[node.node_id] =
+                    body.node_non_null[node.node_id].saturating_add(1);
+                let entry = unsafe { *entries.add(row) };
+                let start = entry.offset as usize;
+                let end = start.saturating_add(entry.length as usize);
+                for elem_row in start..end {
+                    batch.push((state, elem_row));
+                    if batch.len() >= CHILD_BATCH_CAP {
+                        unsafe { sample_node(child, element, &batch, leaf_count, node_count)? };
+                        batch.clear();
+                    }
+                }
+            }
+            if !batch.is_empty() {
+                unsafe { sample_node(child, element, &batch, leaf_count, node_count)? };
+            }
+            Ok(())
+        }
+        TypeNodeKind::Array {
+            array_size,
+            element,
+        } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            let child = unsafe { capi::vector_child(vec, 0)? };
+            let mut batch: Vec<(*mut ProfileState, usize)> = Vec::new();
+            for &(state, row) in active {
+                if !unsafe { capi::is_valid_row(view.validity, row) } {
+                    continue;
+                }
+                let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                body.node_non_null[node.node_id] =
+                    body.node_non_null[node.node_id].saturating_add(1);
+                let base = row.saturating_mul(*array_size);
+                for k in 0..*array_size {
+                    batch.push((state, base + k));
+                    if batch.len() >= CHILD_BATCH_CAP {
+                        unsafe { sample_node(child, element, &batch, leaf_count, node_count)? };
+                        batch.clear();
+                    }
+                }
+            }
+            if !batch.is_empty() {
+                unsafe { sample_node(child, element, &batch, leaf_count, node_count)? };
+            }
+            Ok(())
+        }
+        TypeNodeKind::Map { keys, values } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            let entries = view.data.cast::<duckdb_v2_list_entry>();
+            let entries_vec = unsafe { capi::vector_child(vec, 0)? };
+            let entries_view = unsafe { capi::vector_view(entries_vec)? };
+            let key_vec = unsafe { capi::vector_child(entries_vec, 0)? };
+            let val_vec = unsafe { capi::vector_child(entries_vec, 1)? };
+            let mut batch: Vec<(*mut ProfileState, usize)> = Vec::new();
+            for &(state, row) in active {
+                if !unsafe { capi::is_valid_row(view.validity, row) } {
+                    continue;
+                }
+                let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                body.node_non_null[node.node_id] =
+                    body.node_non_null[node.node_id].saturating_add(1);
+                let entry = unsafe { *entries.add(row) };
+                let start = entry.offset as usize;
+                let end = start.saturating_add(entry.length as usize);
+                for elem_row in start..end {
+                    if unsafe { capi::is_valid_row(entries_view.validity, elem_row) } {
+                        batch.push((state, elem_row));
+                        if batch.len() >= CHILD_BATCH_CAP {
+                            unsafe {
+                                sample_node(key_vec, keys, &batch, leaf_count, node_count)?;
+                                sample_node(val_vec, values, &batch, leaf_count, node_count)?;
+                            }
+                            batch.clear();
+                        }
+                    }
+                }
+            }
+            if !batch.is_empty() {
+                unsafe {
+                    sample_node(key_vec, keys, &batch, leaf_count, node_count)?;
+                    sample_node(val_vec, values, &batch, leaf_count, node_count)?;
+                }
+            }
+            Ok(())
+        }
+        TypeNodeKind::Union { members } => {
+            let view = unsafe { capi::vector_view(vec)? };
+            let tag_vec = unsafe { capi::vector_child(vec, 0)? };
+            let tag_view = unsafe { capi::vector_view(tag_vec)? };
+            let tags = tag_view.data.cast::<u8>();
+            let mut per_member: Vec<Vec<(*mut ProfileState, usize)>> =
+                vec![Vec::new(); members.len()];
+            for &(state, row) in active {
+                if !unsafe { capi::is_valid_row(view.validity, row) } {
+                    continue;
+                }
+                let body = unsafe { ensure_body(&mut *state, leaf_count, node_count) };
+                body.node_non_null[node.node_id] =
+                    body.node_non_null[node.node_id].saturating_add(1);
+                if unsafe { capi::is_valid_row(tag_view.validity, row) } {
+                    let tag = unsafe { *tags.add(row) as usize };
+                    if tag < members.len() {
+                        per_member[tag].push((state, row));
+                    }
+                }
+            }
+            for (idx, member) in members.iter().enumerate() {
+                if !per_member[idx].is_empty() {
+                    let member_vec = unsafe { capi::vector_child(vec, idx + 1)? };
+                    unsafe {
+                        sample_node(
+                            member_vec,
+                            &member.node,
+                            &per_member[idx],
+                            leaf_count,
+                            node_count,
+                        )?;
+                    }
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FINALIZATION & HEADER PROPAGATION
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Header hint passed to a `STRUCT` or `TUPLE` child field:
+/// - Unnamed `TUPLE` fields receive `None` (never synthetic `"0"`, `"1"`, ...).
+/// - An XML `#text` field inherits `enclosing_header` (the element/column name).
+/// - All other named `STRUCT` fields receive their own field name.
+fn struct_field_header<'a>(
+    field: &'a StructField,
+    has_xml_text: bool,
+    enclosing_header: Option<&'a str>,
+) -> Option<&'a str> {
+    if field.is_positional {
+        None
+    } else if has_xml_text && field.name == "#text" {
+        enclosing_header
+    } else {
+        Some(field.name.as_str())
+    }
+}
+
+/// Result of classifying one model-classified leaf's reservoir.
+enum LeafVerdict {
+    Empty,
+    Failed(String),
+    Classified(Box<ColumnResult>),
+}
+
+/// Runs `ColumnClassifier` on `sample` with optional `header`, catching panics
+/// so no unwind crosses the C callback boundary.
+fn classify_sample(sample: &[String], header: Option<&str>) -> LeafVerdict {
+    if sample.is_empty() {
+        return LeafVerdict::Empty;
+    }
+    let header_owned = header.map(str::to_string);
+    let classified = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        let classifier = get_column_classifier();
+        match header_owned.as_deref() {
+            Some(hint) => classifier.classify_column_with_header(sample, hint),
+            None => classifier.classify_column(sample),
+        }
+    }));
+    match classified {
+        Ok(Ok(result)) => LeafVerdict::Classified(Box::new(result)),
+        Ok(Err(error)) => LeafVerdict::Failed(error.to_string()),
+        Err(_) => LeafVerdict::Failed("the classifier panicked".to_string()),
+    }
+}
+
+/// Extracts `(header, body_ref)` from a possibly-null aggregate state pointer.
+///
+/// # Safety
+/// `state` must be null or point to an initialised [`ProfileState`].
+unsafe fn read_state<'a>(state: *const ProfileState) -> (Option<&'a str>, Option<&'a ProfileBody>) {
+    if state.is_null() || unsafe { (*state).inited } != PROFILE_MAGIC {
+        return (None, None);
+    }
+    let st = unsafe { &*state };
+    let header = if st.header.is_null() {
+        None
+    } else {
+        Some(unsafe { (*st.header).as_str() })
+    };
+    let body = if st.body.is_null() {
+        None
+    } else {
+        Some(unsafe { &*st.body })
+    };
+    (header, body)
+}
+
+fn observed_non_null(body: Option<&ProfileBody>, node_id: usize) -> u64 {
+    body.and_then(|b| b.node_non_null.get(node_id).copied())
+        .unwrap_or(0)
+}
+
+fn leaf_sample(body: Option<&ProfileBody>, slot: usize) -> &[String] {
+    body.and_then(|b| b.leaves.get(slot))
+        .map(|l| l.sample.as_slice())
+        .unwrap_or(&[])
+}
+
+/// Zero-sample (all-NULL or 0-row) fallback for a model-classified leaf.
+fn empty_model_leaf_verdict(kind: &ModelLeafKind, duckdb_type: &str) -> (String, f64, String) {
+    if matches!(kind, ModelLeafKind::Json) {
+        ("container.object.json".to_string(), 1.0, "JSON".to_string())
+    } else {
+        ("unknown".to_string(), 0.0, duckdb_type.to_string())
+    }
+}
+
+/// Top-level 3-field summary for `finetype_profile(col[, header])`.
+fn finalize_profile_root(
+    root: &TypeNode,
+    header: Option<&str>,
+    body: Option<&ProfileBody>,
+) -> (String, f64, String) {
+    match &root.kind {
+        TypeNodeKind::ModelLeaf { slot, kind } => {
+            let sample = leaf_sample(body, *slot);
+            match classify_sample(sample, header) {
+                LeafVerdict::Classified(result) => {
+                    let duckdb_type = type_mapping::to_duckdb_type(&result.label).to_string();
+                    (result.label, result.confidence as f64, duckdb_type)
+                }
+                LeafVerdict::Empty => empty_model_leaf_verdict(kind, &root.duckdb_type),
+                LeafVerdict::Failed(_) => ("unknown".to_string(), 0.0, root.duckdb_type.clone()),
+            }
+        }
+        TypeNodeKind::DirectLeaf { kind } => (
+            kind.label().to_string(),
+            kind.confidence(),
+            root.duckdb_type.clone(),
+        ),
+        TypeNodeKind::Truncated {
+            label, confident, ..
+        } => (
+            (*label).to_string(),
+            if *confident { 1.0 } else { 0.0 },
+            root.duckdb_type.clone(),
+        ),
+        _ => (
+            root.container_label().unwrap_or("unknown").to_string(),
+            1.0,
+            root.duckdb_type.clone(),
+        ),
+    }
+}
+
+/// Recursive `finetype_detail(col[, header])` tree builder.
+fn finalize_detail_node(
+    node: &TypeNode,
+    body: Option<&ProfileBody>,
+    enclosing_header: Option<&str>,
+) -> DetailNode {
+    let observed = observed_non_null(body, node.node_id);
+    match &node.kind {
+        TypeNodeKind::ModelLeaf { slot, kind } => {
+            let sample = leaf_sample(body, *slot);
+            match classify_sample(sample, enclosing_header) {
+                LeafVerdict::Classified(result) => {
+                    let duckdb_type = type_mapping::to_duckdb_type(&result.label).to_string();
+                    DetailNode::from_column_result(&result, duckdb_type)
+                }
+                LeafVerdict::Empty => {
+                    let (label, conf, duckdb_type) =
+                        empty_model_leaf_verdict(kind, &node.duckdb_type);
+                    DetailNode::leaf(label, conf, duckdb_type, 0)
+                }
+                LeafVerdict::Failed(msg) => DetailNode::failed(node.duckdb_type.clone(), msg),
+            }
+        }
+        TypeNodeKind::DirectLeaf { kind } => DetailNode::leaf(
+            kind.label(),
+            kind.confidence(),
+            node.duckdb_type.clone(),
+            observed,
+        ),
+        TypeNodeKind::Struct {
+            is_tuple,
+            has_xml_text,
+            fields,
+        } => {
+            let mut entries = Vec::with_capacity(fields.len());
+            let mut primary_type = None;
+            for field in fields {
+                let child_hdr = struct_field_header(field, *has_xml_text, enclosing_header);
+                let child_detail = finalize_detail_node(&field.node, body, child_hdr);
+                if *has_xml_text && field.name == "#text" {
+                    primary_type = Some(child_detail.label.clone());
+                }
+                entries.push((field.name.clone(), child_detail));
+            }
+            let mut out = DetailNode::leaf(
+                "container.object.struct",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some(if *is_tuple { "tuple" } else { "struct" });
+            if *has_xml_text {
+                out.xml_text = Some(true);
+                out.primary_field = Some("#text");
+                out.primary_type = primary_type;
+            }
+            out.fields = Some(OrderedEntries(entries));
+            out
+        }
+        TypeNodeKind::List { element } => {
+            let elem = finalize_detail_node(element, body, enclosing_header);
+            let mut out = DetailNode::leaf(
+                "container.array.list",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some("list");
+            out.element = Some(Box::new(elem));
+            out
+        }
+        TypeNodeKind::Array {
+            array_size,
+            element,
+        } => {
+            let elem = finalize_detail_node(element, body, enclosing_header);
+            let mut out = DetailNode::leaf(
+                "container.array.list",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some("array");
+            out.array_size = Some(*array_size);
+            out.element = Some(Box::new(elem));
+            out
+        }
+        TypeNodeKind::Map { keys, values } => {
+            let key_detail = finalize_detail_node(keys, body, Some("key"));
+            let val_detail = finalize_detail_node(values, body, enclosing_header.or(Some("value")));
+            let mut out = DetailNode::leaf(
+                "container.key_value.map",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some("map");
+            out.keys = Some(Box::new(key_detail));
+            out.values = Some(Box::new(val_detail));
+            out
+        }
+        TypeNodeKind::Union { members } => {
+            let entries = members
+                .iter()
+                .map(|m| {
+                    let detail = finalize_detail_node(&m.node, body, Some(m.name.as_str()));
+                    (m.name.clone(), detail)
+                })
+                .collect();
+            let mut out = DetailNode::leaf(
+                "container.object.union",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some("union");
+            out.members = Some(OrderedEntries(entries));
+            out
+        }
+        TypeNodeKind::Variant => {
+            let mut out = DetailNode::leaf(
+                "container.object.variant",
+                1.0,
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.container = Some("variant");
+            out
+        }
+        TypeNodeKind::Truncated {
+            label, confident, ..
+        } => {
+            let mut out = DetailNode::leaf(
+                *label,
+                if *confident { 1.0 } else { 0.0 },
+                node.duckdb_type.clone(),
+                observed,
+            );
+            out.truncated = Some(true);
+            out
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DUCKDB V2 CALLBACKS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+unsafe extern "C" fn profile_bind(
+    info: duckdb_v2_function_bind_info_handle,
+    _result: duckdb_v2_aggregate_function_bind_info_handle,
+    _context: duckdb_v2_context_handle,
+    err: *mut duckdb_v2_error_info_handle,
+) {
+    unsafe {
+        run_callback(err, || {
+            let bind = BindInfo::new(info);
+            let arg0_type = bind.arg_type(0)?;
+            let schema = type_tree::build_bound_schema(&arg0_type)?;
+            bind.set_bind_data(Box::new(schema))
+        })
+    }
+}
 
 unsafe extern "C" fn profile_state_size(
     info: duckdb_v2_aggregate_function_size_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: `info` and `err` are the handles DuckDB passed this callback.
     unsafe { run_callback(err, || capi::set_state_size::<ProfileState>(info)) }
 }
 
@@ -225,9 +865,6 @@ unsafe extern "C" fn profile_init(
     info: duckdb_v2_aggregate_function_init_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
-    // each state points at `size_of::<ProfileState>()` bytes of raw memory,
-    // which is written field by field without reading it first.
     unsafe {
         run_callback(err, || {
             let states = capi::init_states::<ProfileState>(info)?;
@@ -238,9 +875,8 @@ unsafe extern "C" fn profile_init(
                 }
                 state.write(ProfileState {
                     inited: PROFILE_MAGIC,
-                    sample: std::ptr::null_mut(),
+                    body: std::ptr::null_mut(),
                     header: std::ptr::null_mut(),
-                    seen: 0,
                     rng: RNG_SEED,
                 });
             }
@@ -249,53 +885,53 @@ unsafe extern "C" fn profile_init(
     }
 }
 
-/// `header` is declared optional, so DuckDB passes a second vector on every
-/// call, all NULL when the caller left it out. Whether it is there is still
-/// read off the argument count rather than assumed.
 unsafe extern "C" fn profile_update(
     info: duckdb_v2_aggregate_function_update_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: `info` and `err` are the handles DuckDB passed this callback;
-    // every non-NULL state was initialised by `profile_init`, which the magic
-    // check confirms before it is used.
     unsafe {
         run_callback(err, || {
             let update = Update::<ProfileState>::new(info)?;
             let columns = update.arg_count()?;
-            if columns == 0 {
+            if columns == 0 || update.states.len() == 0 {
                 return Ok(());
             }
-            let values = update.varchar_arg(0)?;
+            let bind_ptr = update.bind_data::<BoundSchema>()?;
+            if bind_ptr.is_null() {
+                return Err("finetype: missing bind data in aggregate update".to_string());
+            }
+            let schema = &*bind_ptr;
+            let col_vec = update.arg_vector(0)?;
             let headers = if columns >= 2 {
                 Some(update.varchar_arg(1)?)
             } else {
                 None
             };
 
-            for (row, value) in values.iter().enumerate() {
+            let rows = update.states.len();
+            let mut active = Vec::with_capacity(rows);
+            for row in 0..rows {
                 let state = update.states.get(row);
                 if state.is_null() || (*state).inited != PROFILE_MAGIC {
                     continue;
                 }
-                if let Some(text) = value {
-                    let trimmed = finetype_core::fast_path::trim_sample(text);
-                    if !trimmed.is_empty() {
-                        reservoir_push(&mut *state, trimmed.to_string());
-                    }
-                }
-                // First non-empty header a group sees wins. A NULL or empty
-                // hint is not a hint, and a group whose first row carries one
-                // is still entitled to the next row's.
                 if (*state).header.is_null() {
-                    if let Some(Some(hint)) = headers.as_ref().map(|headers| &headers[row]) {
+                    if let Some(Some(hint)) = headers.as_ref().map(|h| &h[row]) {
                         if !hint.is_empty() {
                             (*state).header = Box::into_raw(Box::new(hint.clone()));
                         }
                     }
                 }
+                active.push((state, row));
             }
-            Ok(())
+
+            sample_node(
+                col_vec,
+                &schema.root,
+                &active,
+                schema.leaf_count,
+                schema.node_count,
+            )
         })
     }
 }
@@ -304,9 +940,13 @@ unsafe extern "C" fn profile_combine(
     info: duckdb_v2_aggregate_function_combine_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: as for `profile_update`.
     unsafe {
         run_callback(err, || {
+            let bind_ptr = capi::combine_bind_data::<BoundSchema>(info)?;
+            if bind_ptr.is_null() {
+                return Err("finetype: missing bind data in aggregate combine".to_string());
+            }
+            let schema = &*bind_ptr;
             let (sources, targets) = capi::combine_states::<ProfileState>(info)?;
             for i in 0..sources.len() {
                 let source_state = sources.get(i) as *const ProfileState;
@@ -319,95 +959,19 @@ unsafe extern "C" fn profile_combine(
                 {
                     continue;
                 }
-                // Copy, never move: the same source may be combined again, and
-                // will be destroyed whether it was or not. A disagreement
-                // degrades to the target's hint rather than throwing — GROUP BY
-                // ROLLUP legitimately merges groups with different headers into
-                // a grand-total row.
                 if (*target_state).header.is_null() && !(*source_state).header.is_null() {
                     let carried = (*(*source_state).header).clone();
                     (*target_state).header = Box::into_raw(Box::new(carried));
                 }
-                merge_reservoirs(&mut *target_state, &*source_state);
+                merge_bodies(
+                    &mut *target_state,
+                    &*source_state,
+                    schema.leaf_count,
+                    schema.node_count,
+                );
             }
             Ok(())
         })
-    }
-}
-
-/// What classifying one group came to. Both finalizes read this, so
-/// `finetype_profile` and `finetype_detail` over the same rows are one classification.
-enum Verdict {
-    /// Nothing classifiable reached the group.
-    Empty,
-    /// The classifier returned an error or panicked; the message says which.
-    Failed(String),
-    Classified(Box<ColumnResult>),
-}
-
-/// Classify one group's reservoir, with its header hint if it captured one.
-///
-/// # Safety
-/// `state` must point at an initialised `ProfileState`, or be null.
-unsafe fn classify_state(state: *const ProfileState) -> Verdict {
-    if state.is_null() || (*state).inited != PROFILE_MAGIC || (*state).sample.is_null() {
-        return Verdict::Empty;
-    }
-    let sample: &Vec<String> = &*(*state).sample;
-    if sample.is_empty() {
-        return Verdict::Empty;
-    }
-    let header = if (*state).header.is_null() {
-        None
-    } else {
-        Some((*(*state).header).clone())
-    };
-
-    // The classifier loads a model on first use and can fail. This is a C
-    // callback, so an unwind past it would abort the process — a degraded
-    // answer is strictly better than a dead session.
-    let classified = std::panic::catch_unwind(AssertUnwindSafe(|| {
-        let classifier = get_column_classifier();
-        match header {
-            Some(hint) => classifier.classify_column_with_header(sample, &hint),
-            None => classifier.classify_column(sample),
-        }
-    }));
-
-    match classified {
-        Ok(Ok(result)) => Verdict::Classified(Box::new(result)),
-        Ok(Err(error)) => Verdict::Failed(error.to_string()),
-        Err(_) => Verdict::Failed("the classifier panicked".to_string()),
-    }
-}
-
-/// `finetype_profile`'s three fields. A group that could not be classified is
-/// `unknown`, not an error.
-fn profile_fields(verdict: Verdict) -> (String, f64, String) {
-    match verdict {
-        Verdict::Classified(result) => {
-            let result = *result;
-            let duckdb_type = type_mapping::to_duckdb_type(&result.label).to_string();
-            (result.label, result.confidence as f64, duckdb_type)
-        }
-        Verdict::Empty | Verdict::Failed(_) => (
-            UNKNOWN_LABEL.to_string(),
-            0.0,
-            UNKNOWN_DUCKDB_TYPE.to_string(),
-        ),
-    }
-}
-
-/// `finetype_detail`'s JSON string. A failure keeps the `unknown` shape and adds an
-/// `error` key naming why, so the explanation call explains its own failure.
-fn detail_json(verdict: Verdict) -> String {
-    match verdict {
-        Verdict::Classified(result) => format_column_result_json(&result),
-        Verdict::Empty => UNKNOWN_DETAIL_JSON.to_string(),
-        Verdict::Failed(message) => format!(
-            r#"{{"type":"unknown","confidence":0.0,"duckdb_type":"VARCHAR","samples":0,"error":{}}}"#,
-            serde_json::Value::String(message)
-        ),
     }
 }
 
@@ -415,14 +979,19 @@ unsafe extern "C" fn detail_finalize(
     info: duckdb_v2_aggregate_function_finalize_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
-    // the result is VARCHAR by the registered return type.
     unsafe {
         run_callback(err, || {
             let finalize = Finalize::<ProfileState>::new(info)?;
+            let bind_ptr = finalize.bind_data::<BoundSchema>()?;
+            if bind_ptr.is_null() {
+                return Err("finetype: missing bind data in detail finalize".to_string());
+            }
+            let schema = &*bind_ptr;
             let mut output = finalize.output();
             for i in 0..finalize.states.len() {
-                let json = detail_json(classify_state(finalize.states.get(i)));
+                let (header, body) = read_state(finalize.states.get(i));
+                let detail = finalize_detail_node(&schema.root, body, header);
+                let json = detail_json::to_json_string(&detail);
                 output.set_varchar(i, &json)?;
             }
             Ok(())
@@ -434,18 +1003,21 @@ unsafe extern "C" fn profile_finalize(
     info: duckdb_v2_aggregate_function_finalize_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: `info` and `err` are the handles DuckDB passed this callback, and
-    // the result is the STRUCT of `PROFILE_RETURNS` by the registered return
-    // type, whose fields are written in that order.
     unsafe {
         run_callback(err, || {
             let finalize = Finalize::<ProfileState>::new(info)?;
+            let bind_ptr = finalize.bind_data::<BoundSchema>()?;
+            if bind_ptr.is_null() {
+                return Err("finetype: missing bind data in profile finalize".to_string());
+            }
+            let schema = &*bind_ptr;
             let mut type_child = finalize.struct_child(0)?;
             let mut confidence_child = finalize.struct_child(1)?;
             let mut duckdb_type_child = finalize.struct_child(2)?;
             for i in 0..finalize.states.len() {
+                let (header, body) = read_state(finalize.states.get(i));
                 let (label, confidence, duckdb_type) =
-                    profile_fields(classify_state(finalize.states.get(i)));
+                    finalize_profile_root(&schema.root, header, body);
                 type_child.set_varchar(i, &label)?;
                 confidence_child.set_double(i, confidence)?;
                 duckdb_type_child.set_varchar(i, &duckdb_type)?;
@@ -455,13 +1027,10 @@ unsafe extern "C" fn profile_finalize(
     }
 }
 
-/// Frees what each state owns. DuckDB ignores an error reported from here.
 unsafe extern "C" fn profile_destroy(
     info: duckdb_v2_aggregate_function_destroy_info_handle,
     err: *mut duckdb_v2_error_info_handle,
 ) {
-    // SAFETY: as for `profile_update`; each owning pointer is nulled once
-    // freed, so a state destroyed twice is freed once.
     unsafe {
         run_callback(err, || {
             let states = capi::destroy_states::<ProfileState>(info)?;
@@ -470,9 +1039,9 @@ unsafe extern "C" fn profile_destroy(
                 if state.is_null() || (*state).inited != PROFILE_MAGIC {
                     continue;
                 }
-                if !(*state).sample.is_null() {
-                    drop(Box::from_raw((*state).sample));
-                    (*state).sample = std::ptr::null_mut();
+                if !(*state).body.is_null() {
+                    drop(Box::from_raw((*state).body));
+                    (*state).body = std::ptr::null_mut();
                 }
                 if !(*state).header.is_null() {
                     drop(Box::from_raw((*state).header));
@@ -488,24 +1057,16 @@ unsafe extern "C" fn profile_destroy(
 // REGISTRATION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// The shape `profile_finalize` writes, and the one the table macro projects
-/// out of.
 const PROFILE_RETURNS: &str =
     r#"STRUCT("type" VARCHAR, "confidence" DOUBLE, "duckdb_type" VARCHAR)"#;
 
-/// `finetype_detail`'s JSON string.
 const DETAIL_RETURNS: &str = "VARCHAR";
 
-/// The value column, and the header hint a caller may leave out.
 const PARAMETERS: [Parameter; 2] = [
-    Parameter::required("col", "VARCHAR"),
+    Parameter::any("col"),
     Parameter::optional("header", "VARCHAR"),
 ];
 
-/// The callbacks both aggregates share, around the finalize that differs. The
-/// common state, `update`, `combine` and destructor are what make
-/// `finetype_detail` explain the verdict `finetype_profile` gave rather than
-/// one drawn from a different sample.
 fn callbacks(
     finalize: unsafe extern "C" fn(
         duckdb_v2_aggregate_function_finalize_info_handle,
@@ -513,7 +1074,7 @@ fn callbacks(
     ),
 ) -> AggregateCallbacks {
     AggregateCallbacks {
-        bind: None,
+        bind: Some(profile_bind),
         size: profile_state_size,
         init: profile_init,
         update: profile_update,
@@ -524,8 +1085,8 @@ fn callbacks(
 }
 
 /// Register `finetype_profile` and `finetype_detail`, each as
-/// `(col VARCHAR, header VARCHAR)` with `header` optional, and each again
-/// under its deprecated `ft_` name.
+/// `(col ANY, header VARCHAR := NULL)`, and each again under its deprecated
+/// `ft_` alias.
 pub fn register(registrar: &Registrar) -> Result<(), String> {
     let aggregates = [
         (
@@ -546,10 +1107,6 @@ pub fn register(registrar: &Registrar) -> Result<(), String> {
                 parameters: &PARAMETERS,
                 returns,
                 docs,
-                // Deliver NULLs to `update` instead of filtering the row out.
-                // Without this DuckDB drops any row where ANY argument is
-                // NULL, so `finetype_profile(v)`, whose header defaults to
-                // NULL, would see no rows at all.
                 receives_nulls: true,
                 callbacks,
             }
@@ -567,22 +1124,23 @@ pub fn register(registrar: &Registrar) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    fn state(seen: u64, values: &[&str]) -> ProfileState {
+    fn single_leaf_state(seen: u64, values: &[&str]) -> ProfileState {
+        let mut body = ProfileBody::new(1, 1);
+        body.leaves[0].seen = seen;
+        body.leaves[0].sample = values.iter().map(|v| (*v).to_string()).collect();
+        body.node_non_null[0] = seen;
         ProfileState {
             inited: PROFILE_MAGIC,
-            sample: Box::into_raw(Box::new(
-                values.iter().map(|v| (*v).to_string()).collect::<Vec<_>>(),
-            )),
+            body: Box::into_raw(Box::new(body)),
             header: std::ptr::null_mut(),
-            seen,
             rng: RNG_SEED,
         }
     }
 
-    unsafe fn free(state: &mut ProfileState) {
-        if !state.sample.is_null() {
-            drop(Box::from_raw(state.sample));
-            state.sample = std::ptr::null_mut();
+    unsafe fn free_state(state: &mut ProfileState) {
+        if !state.body.is_null() {
+            drop(Box::from_raw(state.body));
+            state.body = std::ptr::null_mut();
         }
         if !state.header.is_null() {
             drop(Box::from_raw(state.header));
@@ -592,132 +1150,252 @@ mod tests {
 
     #[test]
     fn reservoir_keeps_every_value_until_the_cap() {
-        let mut s = state(0, &[]);
-        unsafe {
-            free(&mut s);
-            s.sample = std::ptr::null_mut();
-            for i in 0..PROFILE_SAMPLE_CAP {
-                reservoir_push(&mut s, format!("v{i}"));
-            }
-            assert_eq!((*s.sample).len(), PROFILE_SAMPLE_CAP);
-            assert_eq!(s.seen, PROFILE_SAMPLE_CAP as u64);
-            free(&mut s);
+        let mut leaf = LeafReservoir::default();
+        let mut rng = RNG_SEED;
+        for i in 0..PROFILE_SAMPLE_CAP {
+            leaf_reservoir_push(&mut leaf, &mut rng, format!("v{i}"));
         }
+        assert_eq!(leaf.sample.len(), PROFILE_SAMPLE_CAP);
+        assert_eq!(leaf.seen, PROFILE_SAMPLE_CAP as u64);
     }
 
     #[test]
     fn reservoir_never_grows_past_the_cap() {
-        let mut s = state(0, &[]);
-        unsafe {
-            free(&mut s);
-            s.sample = std::ptr::null_mut();
-            for i in 0..(PROFILE_SAMPLE_CAP * 40) {
-                reservoir_push(&mut s, format!("v{i}"));
-            }
-            assert_eq!((*s.sample).len(), PROFILE_SAMPLE_CAP);
-            assert_eq!(s.seen, (PROFILE_SAMPLE_CAP * 40) as u64);
-            free(&mut s);
+        let mut leaf = LeafReservoir::default();
+        let mut rng = RNG_SEED;
+        for i in 0..(PROFILE_SAMPLE_CAP * 40) {
+            leaf_reservoir_push(&mut leaf, &mut rng, format!("v{i}"));
         }
+        assert_eq!(leaf.sample.len(), PROFILE_SAMPLE_CAP);
+        assert_eq!(leaf.seen, (PROFILE_SAMPLE_CAP * 40) as u64);
     }
 
     #[test]
     fn reservoir_reaches_past_the_first_cap_values() {
-        // Algorithm R must evict. If it never did, the sample would be exactly
-        // the first PROFILE_SAMPLE_CAP values and this would find none of the
-        // later ones.
-        let mut s = state(0, &[]);
-        unsafe {
-            free(&mut s);
-            s.sample = std::ptr::null_mut();
-            for i in 0..(PROFILE_SAMPLE_CAP * 10) {
-                reservoir_push(&mut s, format!("v{i}"));
-            }
-            let late = (*s.sample)
-                .iter()
-                .filter(|v| {
-                    v.trim_start_matches('v').parse::<usize>().unwrap() >= PROFILE_SAMPLE_CAP
-                })
-                .count();
-            assert!(late > 0, "reservoir kept only the first values");
-            free(&mut s);
+        let mut leaf = LeafReservoir::default();
+        let mut rng = RNG_SEED;
+        for i in 0..(PROFILE_SAMPLE_CAP * 10) {
+            leaf_reservoir_push(&mut leaf, &mut rng, format!("v{i}"));
         }
+        let late = leaf
+            .sample
+            .iter()
+            .filter(|v| v.trim_start_matches('v').parse::<usize>().unwrap() >= PROFILE_SAMPLE_CAP)
+            .count();
+        assert!(late > 0, "reservoir kept only the first values");
     }
 
     #[test]
     fn merge_of_two_small_samples_keeps_both_whole() {
-        let mut target = state(3, &["a", "b", "c"]);
-        let source = state(2, &["d", "e"]);
+        let mut target = single_leaf_state(3, &["a", "b", "c"]);
+        let mut source = single_leaf_state(2, &["d", "e"]);
         unsafe {
-            merge_reservoirs(&mut target, &source);
-            let merged = &*target.sample;
-            assert_eq!(merged.len(), 5);
-            assert_eq!(target.seen, 5);
+            merge_bodies(&mut target, &source, 1, 1);
+            let body = &*target.body;
+            assert_eq!(body.leaves[0].sample.len(), 5);
+            assert_eq!(body.leaves[0].seen, 5);
+            assert_eq!(body.node_non_null[0], 5);
             for v in ["a", "b", "c", "d", "e"] {
-                assert!(merged.iter().any(|m| m == v), "{v} was dropped");
+                assert!(body.leaves[0].sample.iter().any(|m| m == v));
             }
-            let mut source = source;
-            free(&mut target);
-            free(&mut source);
+            free_state(&mut target);
+            free_state(&mut source);
         }
     }
 
     #[test]
-    fn merge_caps_the_result() {
-        let big: Vec<String> = (0..PROFILE_SAMPLE_CAP).map(|i| format!("t{i}")).collect();
-        let other: Vec<String> = (0..PROFILE_SAMPLE_CAP).map(|i| format!("s{i}")).collect();
-        let mut target = state(1_000, &big.iter().map(|v| v.as_str()).collect::<Vec<_>>());
-        let source = state(1_000, &other.iter().map(|v| v.as_str()).collect::<Vec<_>>());
-        unsafe {
-            merge_reservoirs(&mut target, &source);
-            assert_eq!((*target.sample).len(), PROFILE_SAMPLE_CAP);
-            assert_eq!(target.seen, 2_000);
-            let mut source = source;
-            free(&mut target);
-            free(&mut source);
-        }
-    }
-
-    #[test]
-    fn merge_weights_each_side_by_what_it_saw() {
-        // A partial state standing for a handful of rows must not displace one
-        // standing for thousands. Concatenate-and-truncate would keep all 100
-        // of whichever side went first; proportional allocation keeps the tiny
-        // side's contribution tiny.
+    fn merge_caps_and_weights_by_row_count() {
         let big: Vec<String> = (0..PROFILE_SAMPLE_CAP).map(|i| format!("t{i}")).collect();
         let small: Vec<String> = (0..PROFILE_SAMPLE_CAP).map(|i| format!("s{i}")).collect();
-        let mut target = state(9_900, &big.iter().map(|v| v.as_str()).collect::<Vec<_>>());
-        let source = state(100, &small.iter().map(|v| v.as_str()).collect::<Vec<_>>());
+        let mut target =
+            single_leaf_state(9_900, &big.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut source =
+            single_leaf_state(100, &small.iter().map(String::as_str).collect::<Vec<_>>());
         unsafe {
-            merge_reservoirs(&mut target, &source);
-            let merged = &*target.sample;
-            assert_eq!(merged.len(), PROFILE_SAMPLE_CAP);
-            let from_source = merged.iter().filter(|v| v.starts_with('s')).count();
-            assert_eq!(
-                from_source,
-                (PROFILE_SAMPLE_CAP * 100) / 10_000,
-                "the small side's share should track its row count"
-            );
-            let mut source = source;
-            free(&mut target);
-            free(&mut source);
+            merge_bodies(&mut target, &source, 1, 1);
+            let body = &*target.body;
+            assert_eq!(body.leaves[0].sample.len(), PROFILE_SAMPLE_CAP);
+            assert_eq!(body.leaves[0].seen, 10_000);
+            let from_source = body.leaves[0]
+                .sample
+                .iter()
+                .filter(|v| v.starts_with('s'))
+                .count();
+            assert_eq!(from_source, (PROFILE_SAMPLE_CAP * 100) / 10_000);
+            free_state(&mut target);
+            free_state(&mut source);
         }
     }
 
     #[test]
-    fn merging_an_empty_source_still_carries_its_row_count() {
-        let mut target = state(4, &["a", "b"]);
-        let mut source = state(7, &[]);
+    fn sparse_struct_leaf_is_isolated_from_parent_nulls_and_sums_node_counts() {
+        // Node 0 = struct (1000 non-null), node 1 = dense field (slot 0), node 2 = sparse field (slot 1).
+        let mut body_a = ProfileBody::new(2, 3);
+        let mut rng_a = RNG_SEED;
+        body_a.node_non_null[0] = 600;
+        for i in 0..600 {
+            body_a.node_non_null[1] += 1;
+            leaf_reservoir_push(&mut body_a.leaves[0], &mut rng_a, format!("dense{i}"));
+            if i < 12 {
+                body_a.node_non_null[2] += 1;
+                leaf_reservoir_push(&mut body_a.leaves[1], &mut rng_a, format!("sparseA{i}"));
+            }
+        }
+        let mut body_b = ProfileBody::new(2, 3);
+        let mut rng_b = RNG_SEED ^ 1;
+        body_b.node_non_null[0] = 400;
+        for i in 0..400 {
+            body_b.node_non_null[1] += 1;
+            leaf_reservoir_push(&mut body_b.leaves[0], &mut rng_b, format!("denseB{i}"));
+            if i < 8 {
+                body_b.node_non_null[2] += 1;
+                leaf_reservoir_push(&mut body_b.leaves[1], &mut rng_b, format!("sparseB{i}"));
+            }
+        }
+
+        let mut target = ProfileState {
+            inited: PROFILE_MAGIC,
+            body: Box::into_raw(Box::new(body_a)),
+            header: std::ptr::null_mut(),
+            rng: rng_a,
+        };
+        let mut source = ProfileState {
+            inited: PROFILE_MAGIC,
+            body: Box::into_raw(Box::new(body_b)),
+            header: std::ptr::null_mut(),
+            rng: rng_b,
+        };
         unsafe {
-            merge_reservoirs(&mut target, &source);
-            assert_eq!(target.seen, 11);
-            assert_eq!((*target.sample).len(), 2);
-            free(&mut target);
-            free(&mut source);
+            merge_bodies(&mut target, &source, 2, 3);
+            let merged = &*target.body;
+            assert_eq!(merged.node_non_null, vec![1000, 1000, 20]);
+            assert_eq!(merged.leaves[0].sample.len(), PROFILE_SAMPLE_CAP);
+            assert_eq!(merged.leaves[1].sample.len(), 20);
+            assert_eq!(merged.leaves[1].seen, 20);
+            free_state(&mut target);
+            free_state(&mut source);
         }
     }
 
     #[test]
-    fn retain_random_keeps_the_requested_count() {
+    fn header_propagation_handles_struct_xml_text_and_tuple() {
+        let dummy = TypeNode {
+            node_id: 1,
+            duckdb_type: "VARCHAR".into(),
+            kind: TypeNodeKind::ModelLeaf {
+                slot: 0,
+                kind: ModelLeafKind::Varchar,
+            },
+        };
+        let named = StructField {
+            name: "email".into(),
+            is_positional: false,
+            node: dummy.clone(),
+        };
+        assert_eq!(
+            struct_field_header(&named, false, Some("contact")),
+            Some("email")
+        );
+
+        let xml_text = StructField {
+            name: "#text".into(),
+            is_positional: false,
+            node: dummy.clone(),
+        };
+        assert_eq!(
+            struct_field_header(&xml_text, true, Some("price")),
+            Some("price")
+        );
+        assert_eq!(struct_field_header(&xml_text, true, None), None);
+        // Without sibling fields (has_xml_text = false), literal name stays.
+        assert_eq!(
+            struct_field_header(&xml_text, false, Some("price")),
+            Some("#text")
+        );
+
+        let tuple_field = StructField {
+            name: "0".into(),
+            is_positional: true,
+            node: dummy,
+        };
+        assert_eq!(struct_field_header(&tuple_field, false, Some("pair")), None);
+    }
+
+    #[test]
+    fn zero_sample_contract_matches_spec_for_direct_container_json_and_model() {
+        // Direct-mapped DATE with 0 rows keeps label at confidence 1.0, samples 0.
+        let date_node = TypeNode {
+            node_id: 0,
+            duckdb_type: "DATE".into(),
+            kind: TypeNodeKind::DirectLeaf {
+                kind: DirectLeafKind::Date,
+            },
+        };
+        assert_eq!(
+            finalize_profile_root(&date_node, None, None),
+            ("datetime.date.iso".into(), 1.0, "DATE".into())
+        );
+        let d = finalize_detail_node(&date_node, None, None);
+        assert_eq!(d.label, "datetime.date.iso");
+        assert_eq!(d.confidence, 1.0);
+        assert_eq!(d.samples, 0);
+
+        // All-null JSON falls back to container.object.json at confidence 1.0, samples 0.
+        let json_node = TypeNode {
+            node_id: 0,
+            duckdb_type: "JSON".into(),
+            kind: TypeNodeKind::ModelLeaf {
+                slot: 0,
+                kind: ModelLeafKind::Json,
+            },
+        };
+        assert_eq!(
+            finalize_profile_root(&json_node, None, None),
+            ("container.object.json".into(), 1.0, "JSON".into())
+        );
+
+        // All-null INTEGER returns unknown at 0.0 preserving INTEGER duckdb_type.
+        let int_node = TypeNode {
+            node_id: 0,
+            duckdb_type: "INTEGER".into(),
+            kind: TypeNodeKind::ModelLeaf {
+                slot: 0,
+                kind: ModelLeafKind::Int,
+            },
+        };
+        assert_eq!(
+            finalize_profile_root(&int_node, None, None),
+            ("unknown".into(), 0.0, "INTEGER".into())
+        );
+
+        // All-null SQLNULL returns unknown at 0.0 with VARCHAR duckdb_type.
+        let null_node = TypeNode {
+            node_id: 0,
+            duckdb_type: "VARCHAR".into(),
+            kind: TypeNodeKind::DirectLeaf {
+                kind: DirectLeafKind::SqlNull,
+            },
+        };
+        assert_eq!(
+            finalize_profile_root(&null_node, None, None),
+            ("unknown".into(), 0.0, "VARCHAR".into())
+        );
+
+        // VARIANT with 0 rows keeps container.object.variant at 1.0, samples 0.
+        let var_node = TypeNode {
+            node_id: 0,
+            duckdb_type: "VARIANT".into(),
+            kind: TypeNodeKind::Variant,
+        };
+        let vd = finalize_detail_node(&var_node, None, None);
+        assert_eq!(vd.label, "container.object.variant");
+        assert_eq!(vd.confidence, 1.0);
+        assert_eq!(vd.container, Some("variant"));
+        assert_eq!(vd.samples, 0);
+    }
+
+    #[test]
+    fn retain_random_keeps_requested_count_and_reaches_tail() {
         let mut values: Vec<String> = (0..50).map(|i| format!("v{i}")).collect();
         let mut rng = RNG_SEED;
         retain_random(&mut values, 7, &mut rng);
@@ -725,18 +1403,14 @@ mod tests {
         let mut sorted = values.clone();
         sorted.sort();
         sorted.dedup();
-        assert_eq!(sorted.len(), 7, "retain_random duplicated an element");
-    }
+        assert_eq!(sorted.len(), 7);
 
-    #[test]
-    fn retain_random_can_reach_the_tail() {
-        // A truncating implementation would only ever return the head.
         let mut seen_tail = false;
         for seed in 0..32u64 {
-            let mut values: Vec<String> = (0..50).map(|i| format!("v{i}")).collect();
-            let mut rng = RNG_SEED ^ seed;
-            retain_random(&mut values, 5, &mut rng);
-            if values
+            let mut vals: Vec<String> = (0..50).map(|i| format!("v{i}")).collect();
+            let mut r = RNG_SEED ^ seed;
+            retain_random(&mut vals, 5, &mut r);
+            if vals
                 .iter()
                 .any(|v| v.trim_start_matches('v').parse::<usize>().unwrap() >= 25)
             {
@@ -744,6 +1418,6 @@ mod tests {
                 break;
             }
         }
-        assert!(seen_tail, "retain_random never selected from the tail");
+        assert!(seen_tail);
     }
 }

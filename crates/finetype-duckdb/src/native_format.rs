@@ -1,5 +1,3 @@
-#![allow(dead_code)] // Removed once Task 4 wires native scalar formatting into profile_agg.rs.
-
 //! Native Rust formatters for DuckDB numeric vector values.
 //!
 //! Numeric leaves (`TINYINT`..`UBIGINT`, `HUGEINT`/`UHUGEINT`, `FLOAT`,

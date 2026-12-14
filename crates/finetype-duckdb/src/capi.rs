@@ -1,5 +1,3 @@
-#![allow(dead_code)] // Removed once Task 3/4 wire the bind and nested vector APIs.
-
 //! A small safe layer over DuckDB 2.0's v2 C API: just what this extension
 //! needs to register its scalars, aggregates and table macros with their docs,
 //! read VARCHAR arguments, and write its results.
