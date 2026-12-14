@@ -100,10 +100,12 @@ A `locale:` suffix appears when one locale uniquely wins above 50% (for example,
 ### DuckDB Extension
 
 **The extension does not report a locale.** `finetype_detail`, an aggregate over a
-column, returns `type`, `confidence`, `duckdb_type`, `samples`, `votes` and —
-only when a disambiguation rule fired — `disambiguation`. There is no `locale` key; the CLI's
+column, returns `type`, `confidence`, `duckdb_type`, `samples`, plus `votes` and —
+when a disambiguation rule fired — `disambiguation` on model-classified leaves,
+nested container fields (`container`, `fields`, `element`, `keys`/`values`, `members`)
+on nested columns, and `error` on failure. There is no `locale` key; the CLI's
 `--output json` has one, the extension does not
-(`crates/finetype-duckdb/src/column_fn.rs`, `format_column_result_json`).
+(`crates/finetype-duckdb/src/detail_json.rs`, `DetailNode`).
 
 ```sql
 LOAD './target/release/finetype.duckdb_extension';

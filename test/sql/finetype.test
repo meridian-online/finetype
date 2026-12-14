@@ -165,13 +165,14 @@ SELECT finetype_detail(value, 'value') LIKE '%"samples": 4,%' FROM dates;
 ----
 true
 
-# Registered as one aggregate signature, (col, header), and at no other kind.
-# The header is optional, so finetype_detail(col) above binds the same signature.
+# Registered as one aggregate signature, (col ANY, header VARCHAR), and at no
+# other kind. The header is optional, so finetype_detail(col) above binds the
+# same signature.
 query III
 SELECT function_type, parameters::VARCHAR, parameter_types::VARCHAR
 FROM duckdb_functions() WHERE function_name = 'finetype_detail';
 ----
-aggregate	[col, header]	[VARCHAR, VARCHAR]
+aggregate	[col, header]	[ANY, VARCHAR]
 
 # The header can be passed by name, and gives the answer the positional form gives.
 query I
@@ -184,8 +185,7 @@ SELECT finetype_profile(value, header := 'value').type = finetype_profile(value,
 ----
 true
 
-# The list() forms are retired. The call as it used to be written fails at
-# bind, because list() is itself an aggregate ...
+# Nested aggregate calls still fail at bind: list() is itself an aggregate ...
 statement error
 SELECT finetype_detail(list(value)) FROM dates;
 ----
@@ -196,16 +196,21 @@ SELECT finetype_detail(list(value), 'value') FROM dates;
 ----
 Binder Error: aggregate function calls cannot be nested
 
-# ... and the LIST signature itself is gone, however the list is built.
-statement error
-SELECT finetype_detail(l) FROM (SELECT list(value) AS l FROM dates);
+# ... while a column of LIST values (VARCHAR[]) is now typed natively in place
+# as container.array.list with its element typed recursively.
+query II
+SELECT json_extract_string(finetype_detail(l), '$.type'),
+       json_extract_string(finetype_detail(l), '$.container')
+FROM (SELECT list(value) AS l FROM dates);
 ----
-Binder Error: No function matches the given name and argument types 'finetype_detail(VARCHAR[])'
+container.array.list	list
 
-statement error
-SELECT finetype_detail(l, 'value') FROM (SELECT list(value) AS l FROM dates);
+query II
+SELECT json_extract_string(finetype_detail(l, 'value'), '$.type'),
+       json_extract(finetype_detail(l, 'value'), '$.element.samples')
+FROM (SELECT list(value) AS l FROM dates);
 ----
-Binder Error: No function matches the given name and argument types 'finetype_detail(VARCHAR[], 
+container.array.list	4
 
 # finetype_detail explains the verdict finetype_profile gave: both finalize one shared,
 # seeded reservoir, so over the same rows in one statement their labels are

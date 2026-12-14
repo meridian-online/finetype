@@ -777,7 +777,7 @@ def check(
                         continue
                     # SUBSET, not equality. Some keys are conditional —
                     # `disambiguation` appears only when a rule fired
-                    # (column_fn.rs `format_column_result_json`) — so requiring
+                    # (detail_json.rs `DetailNode`) — so requiring
                     # equality would make this gate depend on model behaviour,
                     # which is exactly what it must not do. Naming a key that is
                     # never returned is the defect; showing fewer keys than a

@@ -32,8 +32,14 @@ fn labels_of(args: &[&str]) -> BTreeSet<String> {
         .collect()
 }
 
-const ON_REQUEST: [&str; 3] = [
+const ON_REQUEST: [&str; 9] = [
+    "container.array.list",
+    "container.key_value.map",
     "container.object.s_expression",
+    "container.object.struct",
+    "container.object.union",
+    "container.object.variant",
+    "geography.format.geometry",
     "identity.person.password",
     "representation.text.plain_text",
 ];

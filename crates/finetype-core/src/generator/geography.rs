@@ -118,6 +118,11 @@ impl Generator {
                     Ok("POINT EMPTY".to_string())
                 }
             }
+            ("format", "geometry") => {
+                let x = self.rng.gen_range(-180.0f64..180.0);
+                let y = self.rng.gen_range(-90.0f64..90.0);
+                Ok(format!("SRID=4326;POINT ({:.4} {:.4})", x, y))
+            }
             // ── index (1 type) ───────────────────────────────────────────
             ("index", "h3") => {
                 // H3 index: 15 hex characters. Use realistic prefixes.

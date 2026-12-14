@@ -173,6 +173,33 @@ impl Generator {
                 ];
                 Ok(templates[self.rng.gen_range(0..templates.len())].clone())
             }
+            ("object", "struct") => {
+                let name = self.random_first_name();
+                let id = self.rng.gen_range(1..10000);
+                let active = self.rng.gen_bool(0.7);
+                Ok(format!(
+                    "{{'id': {id}, 'name': '{name}', 'active': {active}}}"
+                ))
+            }
+            ("object", "variant") => {
+                let templates = [
+                    format!(
+                        "{{'id': {}, 'tag': '{}'}}",
+                        self.rng.gen_range(1..1000),
+                        self.random_word()
+                    ),
+                    format!("[{}, '{}']", self.rng.gen_range(1..100), self.random_word()),
+                    self.rng.gen_range(1..10000).to_string(),
+                ];
+                Ok(templates[self.rng.gen_range(0..templates.len())].clone())
+            }
+            ("object", "union") => {
+                if self.rng.gen_bool(0.5) {
+                    Ok(self.rng.gen_range(1..10000).to_string())
+                } else {
+                    Ok(self.random_word())
+                }
+            }
 
             // ── array (4 types) ──────────────────────────────────────────
             ("array", "comma_separated") => {
@@ -208,6 +235,13 @@ impl Generator {
                     Ok(items.join("\t"))
                 }
             }
+            ("array", "list") => {
+                let count = self.rng.gen_range(2..6);
+                let items: Vec<String> = (0..count)
+                    .map(|_| self.rng.gen_range(1..100).to_string())
+                    .collect();
+                Ok(format!("[{}]", items.join(", ")))
+            }
 
             // ── key_value (2 types) ──────────────────────────────────────
             ("key_value", "query_string") => {
@@ -216,6 +250,13 @@ impl Generator {
                     .map(|_| format!("{}={}", self.random_word(), self.random_word()))
                     .collect();
                 Ok(pairs.join("&"))
+            }
+            ("key_value", "map") => {
+                let count = self.rng.gen_range(2..5);
+                let pairs: Vec<String> = (0..count)
+                    .map(|_| format!("{}={}", self.random_word(), self.random_word()))
+                    .collect();
+                Ok(format!("{{{}}}", pairs.join(", ")))
             }
             _ => Err(GeneratorError::NotImplemented(format!(
                 "container.{}.{}",

@@ -132,7 +132,7 @@ finetype-train (depends on core + model — training pipelines)
 ```
 finetype/
 ├── crates/                         # Rust workspace members (see Crates above)
-├── labels/                         # Taxonomy definitions (259 types, 7 domains, YAML)
+├── labels/                         # Taxonomy definitions (265 types, 7 domains, YAML)
 ├── models/                         # Pre-trained models (Sense, CharCNN, Model2Vec, Entity)
 ├── eval/                           # Evaluation infrastructure (gold corpus, GitTables, SOTAB)
 ├── docs/                           # Architecture and development guides
@@ -141,7 +141,7 @@ finetype/
 
 ## Taxonomy Definitions
 
-Each of the 259 types is defined in YAML under `labels/`:
+Each of the 265 types is defined in YAML under `labels/`:
 
 ```yaml
 datetime.timestamp.iso_8601:
@@ -305,7 +305,7 @@ Tier 0 (root): DuckDB-type router (VARCHAR, BIGINT, DOUBLE, DATE, etc.)
 
 ### Current taxonomy
 
-259 definitions across 7 domains (container: 12, datetime: 95, finance: 29, geography: 26, identity: 35, representation: 32, technology: 30). Labels: `domain.category.type`. Definitions in `labels/definitions_*.yaml`. (The shipped model predicts 244 labels; leaves added after the last retrain — e.g. `identity.industry.naics`, `identity.occupation.soc`, `container.object.s_expression` — are taxonomy-live and recovered at `profile` time by deterministic Sharpen guards.)
+265 definitions across 7 domains (container: 17, datetime: 95, finance: 29, geography: 27, identity: 35, representation: 32, technology: 30). Labels: `domain.category.type`. Definitions in `labels/definitions_*.yaml`. (The shipped model predicts 244 labels; leaves added after the last retrain — e.g. `identity.industry.naics`, `identity.occupation.soc`, `container.object.s_expression`, and the six DuckDB-native container/geometry leaves — are taxonomy-live and recovered deterministically.)
 
 ## DuckDB Extension
 
@@ -338,11 +338,11 @@ mapping.
 
 **Registration.** The extension registers through DuckDB 2.0's v2 C API, the one that lets a function carry parameter names, a description, an example and a category into `duckdb_functions()`. DuckDB ships that API as unstable, so the artifact is stamped `C_STRUCT_UNSTABLE` and loads on exactly one DuckDB release, 2.0.1. The bindings are the crate's own (`finetype-duckdb-sys`); `crates/finetype-duckdb/src/capi.rs` is the safe layer over them, and the `DOCS` table in `lib.rs` is the one place the catalog's text is written. A failure or a panic inside a scalar function is reported to DuckDB as that query's error. The aggregates catch a classifier failure themselves, as they did before: `finetype_profile` returns `unknown` with confidence 0 and `finetype_detail` returns JSON with an `error` key.
 
-Each aggregate has one signature, `(col, header)`, with `header` optional: the API refuses a second aggregate under a name it already holds. `finetype_profile(col)`, `finetype_profile(col, 'email')` and `finetype_profile(col, header := 'email')` all bind it.
+Each aggregate has one signature, `(col ANY, header VARCHAR := NULL)`: the API refuses a second aggregate under a name it already holds. `finetype_profile(col)`, `finetype_profile(col, 'email')` and `finetype_profile(col, header := 'email')` all bind it. A v2 `bind` callback compiles argument 0's concrete logical type into an immutable `BoundSchema` (`crates/finetype-duckdb/src/type_tree.rs`, capped at nesting depth 16 and 256 leaf slots; subtrees past either limit emit `"truncated": true` in `finetype_detail`). Unambiguous physical types (`DATE`, `TIME*`, `TIMESTAMP*`, `INTERVAL`, `UUID`, `BOOLEAN`, `GEOMETRY`) map directly at confidence `1.0` (`SQLNULL`, `BLOB`, and `BIT` map to `unknown` at `0.0`); `VARCHAR`, `JSON`, `ENUM`, and numeric leaves (`TINYINT`..`BIGNUM`, `DECIMAL`, finite `FLOAT`/`DOUBLE`) decode natively in Rust (`native_format.rs`) and run through `ColumnClassifier`. Non-finite floats (`NaN`, `+/-Infinity`) are skipped on the native sampling path, so numeric parity between `finetype_profile(col, header)`, `finetype_profile(col::VARCHAR, header)`, and `FROM finetype_profile('tbl')` applies to finite values. `VARIANT` and `GEOMETRY` check row validity via `duckdb_v2_vector_get_value` + `value_is_null` (no committed view layout in DuckDB 2.0.1); `VARIANT` reports `container.object.variant` without child traversal in v1.
 
 The three table macros are registered through the same API, which makes them built-in catalog entries: they are there on a database opened read-only, and `LOAD finetype` writes nothing into the database file. A database file that a build up to 0.6.68 was loaded into read-write still holds the copies that build stored, and DuckDB finds a stored macro before the built-in one of the same name; [DEVELOPMENT.md](DEVELOPMENT.md#duckdb-extension-build) says what to do about them. `scripts/check_extension_readonly.sh` (`make check-extension-readonly`, and a CI step) checks both halves.
 
-Uses multi-branch model downloaded at runtime via hf_hub at the commit pinned in `.github/model-revision` (cached after first download; `FINETYPE_MODEL_REVISION` overrides the commit). `FINETYPE_MODEL_DIR` env var overrides with a local path. The two aggregates share one state per group, a seeded reservoir of up to 100 values, so `finetype_detail` explains the verdict `finetype_profile` gives over the same rows.
+Uses multi-branch model downloaded at runtime via hf_hub at the commit pinned in `.github/model-revision` (cached after first download; `FINETYPE_MODEL_REVISION` overrides the commit). `FINETYPE_MODEL_DIR` env var overrides with a local path. The two aggregates share one state per group — an independent seeded Algorithm R reservoir (cap 100) per model-classified leaf plus a per-node non-null counter summed in `combine` — so `finetype_detail` explains the verdict `finetype_profile` gives over the same rows (and, on nested `STRUCT`/`TUPLE`/`LIST`/`ARRAY`/`MAP`/`UNION` columns and XML `#text` structs, returns the recursive tree through `detail_json.rs`). In `finetype_detail`, `samples` reports `samples_used` (up to 100) on model-classified leaves and the observed non-null count on direct-mapped leaves and containers.
 
 **Checks around the surface.** Two checks sit outside the catalog gate. `.github/scripts/check-ci-model-drift.sh` runs on every pull request and fails when any of the five places that name the default model disagrees with `models/default` ([RELEASE.md](RELEASE.md) lists them). `scripts/check_readme_version_table.py` re-measures the README's per-DuckDB-version table against the community registry every Monday (`.github/workflows/weekly-readme-version-table.yml`) and files an issue when a cell is stale, a DuckDB release has no row, or a row could not be measured. It is a signal, never a gate: no pull request or push triggers it, and it never edits the README, because a cell is a dated measurement that a person commits.
 
