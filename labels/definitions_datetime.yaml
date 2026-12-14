@@ -2885,8 +2885,13 @@ datetime.timestamp.slash_ymd_24h:
     A year-first date with slashes and a 24-hour time, such as 2024/01/15
     14:30:00. You'll meet it in Japanese system logs and exports.
 
-    Slash-separated Year/Month/Day with space and 24-hour time. Standard
-    in Japanese system logs and .NET ja-JP culture default.
+    Slash-separated Year/Month/Day with space and zero-padded 24-hour time
+    (YYYY/MM/DD HH:MM:SS, always 19 characters). Common in Japanese system
+    logs and exports. It differs from .NET's ja-JP culture format: .NET's
+    general date long time (G) format specifier combines the culture's short
+    date pattern (yyyy/MM/dd) and long time pattern (H:mm:ss), separated by
+    a space, so hours before 10:00 have no leading zero. This type requires
+    a two-digit hour and does not match unpadded hours.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2911,9 +2916,18 @@ datetime.timestamp.slash_ymd_24h:
     - "2023/12/31 23:59:59"
     - "2024/06/01 08:15:30"
   icon: clock
-  references: null
+  references:
+    - title: "DateTimeFormatInfo.LongTimePattern Property (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/api/system.globalization.datetimeformatinfo.longtimepattern"
+    - title: "DateTimeFormatInfo.ShortDatePattern Property (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/api/system.globalization.datetimeformatinfo.shortdatepattern"
+    - title: "Standard date and time format strings (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/standard/base-types/standard-date-and-time-format-strings"
   notes: >
-    New in format coverage expansion. Japanese system logs, .NET ja-JP culture.
+    New in format coverage expansion. Japanese system logs and exports.
+    Differs from .NET's ja-JP general date long time (G) pattern
+    (yyyy/MM/dd H:mm:ss), which leaves single-digit hours unpadded; this
+    type requires a zero-padded two-digit hour (%Y/%m/%d %H:%M:%S).
 
 datetime.timestamp.ctime:
   title: C ctime / asctime Format
