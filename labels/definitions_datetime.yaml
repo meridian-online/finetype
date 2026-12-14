@@ -846,9 +846,14 @@ datetime.date.dmy_slash:
     A day-first date with slashes, such as 15/01/2024. You'll meet it in
     British, European, Australian and Asian spreadsheets and exports.
 
-    Day/Month/Year with slash separators. Standard format across
-    Europe, Australia, and much of Asia. Ambiguous with MDY format
-    for days 1-12.
+    Zero-padded Day/Month/Year with slash separators and a four-digit year
+    (DD/MM/YYYY, always 10 characters). Common in day-first exports across
+    Europe, Australia, and parts of Asia, though locale short-date defaults
+    vary. In the Unicode CLDR locale data, the short date pattern for British
+    English (en-GB) and French (fr) is dd/MM/y, whereas for Australian English
+    (en-AU) it is d/M/yy (unpadded day and month with a two-digit year, which
+    this 10-character type does not match). Ambiguous with MDY format for
+    days 1 to 12.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -872,10 +877,18 @@ datetime.date.dmy_slash:
     - "15/01/2024"
     - "31/12/2019"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR Australian English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-AU/ca-gregorian.json"
+    - title: "Unicode CLDR British English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-GB/ca-gregorian.json"
+    - title: "Unicode CLDR French Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/fr/ca-gregorian.json"
   notes: >
-    NEW in v2. Critical for non-US data. Ambiguous with mdy_slash when
-    day <= 12 — column-mode inference resolves by checking if any value
+    NEW in v2. Critical for non-US data. Requires zero-padded two-digit day
+    and month with a four-digit year (dd/MM/y in CLDR en-GB and fr; CLDR en-AU
+    uses d/M/yy, which does not match this pattern). Ambiguous with mdy_slash
+    when day <= 12: column-mode inference resolves by checking if any value
     has first component > 12.
 
 datetime.date.dmy_dot:
