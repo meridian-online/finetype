@@ -42,8 +42,8 @@ WHAT IS ASSERTED
        part of this surface must be a function the catalog has — or be listed in
        NOT_FUNCTIONS with the reason it is not one.
     7. The deprecated `ft_` aliases. The documented surface is the `finetype_`
-       names; each `ft_` name is registered beside its `finetype_` twin for one
-       release (until ALIASES_REMOVED_IN). Every `ft_` name in the catalog must
+       names; each `ft_` name remains registered beside its `finetype_` twin as
+       a deprecated alias. Every `ft_` name in the catalog must
        have a `finetype_` twin of the same kind, return type and overloads (or
        macro parameters), and the catalog's `ft_` names must be exactly ALIASES.
        Assertions 1 to 5 read the `finetype_` names only, so an alias is never
@@ -53,7 +53,7 @@ WHAT IS ASSERTED
        DuckDB gives a parameter the extension did not name), and a description,
        exactly one example and exactly one category equal to its entry in the
        DOCS table of the `finetype-duckdb` module. An alias is described as
-       "Deprecated alias of <twin>, removed in <release>." and nothing more,
+       "Deprecated alias of <twin>." and nothing more,
        and carries its twin's example with the `ft_` names and its category.
        The table and the catalog must list the same registrations.
 
@@ -98,7 +98,6 @@ SURFACE_PREFIXES = ("ft_", "finetype")
 
 # The deprecated `ft_` aliases, each registered beside its `finetype_` twin.
 ALIAS_PREFIX, SURFACE_PREFIX = "ft_", "finetype_"
-ALIASES_REMOVED_IN = "0.6.70"
 ALIASES = {
     "ft_cast",
     "ft_detail",
@@ -342,10 +341,7 @@ def alias_failures(catalog: dict) -> list[str]:
             f"ALIASES — a new function takes a `finetype_` name only"
         )
     for name in sorted(ALIASES - set(aliases)):
-        failures.append(
-            f"the deprecated alias `{name}` is not registered; it stays until "
-            f"{ALIASES_REMOVED_IN}"
-        )
+        failures.append(f"the deprecated alias `{name}` is not registered")
     return failures
 
 
@@ -368,7 +364,6 @@ DOCS_ENTRY_RE = re.compile(
     r'category: "(?P<category>[a-z_]+)",\s*\}',
     re.DOTALL,
 )
-REMOVED_IN_RE = re.compile(r'const ALIASES_REMOVED_IN: &str = "(?P<version>[^"]+)";')
 # The name DuckDB gives a parameter the extension did not name.
 UNNAMED_PARAMETER_RE = re.compile(r"^col\d+$")
 
@@ -406,15 +401,6 @@ def read_docs_table(root: Path) -> dict[str, dict]:
             f"could read {len(entries)} — an entry is not plain literals in the "
             f"order name, kind, alias, description, example, category"
         )
-    removed_in = REMOVED_IN_RE.search(text)
-    if not removed_in:
-        raise Fatal(f"{DOCS_FILE}: no `const ALIASES_REMOVED_IN`")
-    if removed_in.group("version") != ALIASES_REMOVED_IN:
-        raise Fatal(
-            f"{DOCS_FILE} removes the aliases in {removed_in.group('version')}, "
-            f"this gate says {ALIASES_REMOVED_IN}"
-        )
-
     expected: dict[str, dict] = {}
     for entry in entries:
         name, kind = entry.group("name"), entry.group("kind")
@@ -425,7 +411,7 @@ def read_docs_table(root: Path) -> dict[str, dict]:
             registered.append(
                 (
                     entry.group("alias"),
-                    f"Deprecated alias of {name}, removed in {ALIASES_REMOVED_IN}.",
+                    f"Deprecated alias of {name}.",
                     example.replace(SURFACE_PREFIX, ALIAS_PREFIX),
                 )
             )
@@ -641,7 +627,7 @@ def check(root: Path, catalog: dict) -> list[str]:
             twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
             failures.append(
                 f"{SURFACE_FILE}:{lineno}: a row for `{name}`, a deprecated alias of "
-                f"`{twin}` until {ALIASES_REMOVED_IN}; the registry lists `{twin}` only"
+                f"`{twin}`; the registry lists `{twin}` only"
             )
             continue
         failures.append(
@@ -1142,7 +1128,7 @@ def main(argv: list[str]) -> int:
         for name in sorted(catalog["aliases"]):
             twin = SURFACE_PREFIX + name[len(ALIAS_PREFIX) :]
             kinds = ", ".join(b.rstrip("s").replace("_", " ") for b in sorted(catalog["aliases"][name]))
-            print(f"  alias        {name} -> {twin}  ({kinds}; removed in {ALIASES_REMOVED_IN})")
+            print(f"  alias        {name} -> {twin}  ({kinds}; deprecated)")
         return 0
 
     if args.self_test:

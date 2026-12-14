@@ -179,7 +179,11 @@ identity.person.email:
   canonical: "https://www.rfc-editor.org/rfc/rfc5322"
   references: null
   notes: >
-    v1 migration: Was person.email. Transform lowercases for canonical form.
+    v1 migration: Was person.email. Transform lowercases the whole address,
+    a common convention for matching addresses. RFC 5321 says the domain is
+    case-insensitive but the local-part must be treated as case sensitive,
+    so the lowercased form is not a canonical form: two addresses that differ
+    only in the case of the local-part may name different mailboxes.
     Decompose extracts local and domain parts. Pattern uses simplified RFC 5322.
   pii: true
 
@@ -208,7 +212,7 @@ identity.person.phone_number:
     type: string
     minLength: 7
     maxLength: 30
-    pattern: "^[+]?[0-9\\s()\\-\\./\\u2013]+([\\s]*(ext\\.?|Ext\\.?|x|#)[\\s]*\\d{1,5})?([\\s]*(Work|Cell|Fax|Home|Office))?$"
+    pattern: "^[+]?[0-9\\s()\\-\\./\u2013]+([\\s]*(ext\\.?|Ext\\.?|x|#)[\\s]*\\d{1,5})?([\\s]*(Work|Cell|Fax|Home|Office))?$"
   # Per-locale phone number patterns derived from Google libphonenumber
   # (Apache 2.0). Each locale entry validates the national number format
   # including optional country code prefix and optional extension suffix.
@@ -219,6 +223,11 @@ identity.person.phone_number:
   # Separator character class (shared across locales):
   #   [\s\-./\u2013]  — space, hyphen, dot, slash, en-dash
   #
+  # The en-dash is written with ONE backslash in the patterns below, so YAML
+  # decodes it and the published pattern carries the character itself. A
+  # regex-level \u escape is not portable: DuckDB's RE2 rejects it, and the
+  # type registry's pages run these patterns in DuckDB.
+  #
   # Trunk prefix (0) convention: +CC(0) is used in UK, DE, FR, ZA, AU
   # to indicate the trunk prefix is dropped when dialling internationally.
   #
@@ -226,232 +235,232 @@ identity.person.phone_number:
   validation_by_locale:
     EN_US:
       type: string
-      pattern: "^(\\+?1[\\s\\-./\\u2013]*)?\\(?\\d{3}\\)?[\\s\\-./\\u2013]*\\d{3}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?1[\\s\\-./\u2013]*)?\\(?\\d{3}\\)?[\\s\\-./\u2013]*\\d{3}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     EN_CA:
       type: string
-      pattern: "^(\\+?1[\\s\\-./\\u2013]*)?\\(?\\d{3}\\)?[\\s\\-./\\u2013]*\\d{3}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?1[\\s\\-./\u2013]*)?\\(?\\d{3}\\)?[\\s\\-./\u2013]*\\d{3}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     EN_GB:
       type: string
-      pattern: "^(\\+?44[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{2,5}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?44[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{2,5}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     EN_AU:
       type: string
-      pattern: "^(\\+?61[\\s\\-./\\u2013]*(\\(0\\))?)?\\(?0?\\d{1,4}\\)?([\\s\\-./\\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?61[\\s\\-./\u2013]*(\\(0\\))?)?\\(?0?\\d{1,4}\\)?([\\s\\-./\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     DE:
       type: string
-      pattern: "^(\\+?49[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{2,5}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?49[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{2,5}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     FR:
       type: string
-      pattern: "^(\\+?33[\\s\\-./\\u2013]*(\\(0\\))?)?0?[1-9]([\\s\\-./\\u2013]*\\d{2}){4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?33[\\s\\-./\u2013]*(\\(0\\))?)?0?[1-9]([\\s\\-./\u2013]*\\d{2}){4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES:
       type: string
-      pattern: "^(\\+?34[\\s\\-./\\u2013]*)?[5-9]\\d{2}([\\s\\-./\\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?34[\\s\\-./\u2013]*)?[5-9]\\d{2}([\\s\\-./\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     IT:
       type: string
-      pattern: "^(\\+?39[\\s\\-./\\u2013]*)?0?\\d{1,4}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?39[\\s\\-./\u2013]*)?0?\\d{1,4}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     NL:
       type: string
-      pattern: "^(\\+?31[\\s\\-./\\u2013]*)?0?\\d{1,3}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?31[\\s\\-./\u2013]*)?0?\\d{1,3}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     PL:
       type: string
-      pattern: "^(\\+?48[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?48[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     RU:
       type: string
-      pattern: "^(\\+?7[\\s\\-./\\u2013]*|8[\\s\\-./\\u2013]*)?\\(?\\d{3}\\)?([\\s\\-./\\u2013]*\\d{2,3}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?7[\\s\\-./\u2013]*|8[\\s\\-./\u2013]*)?\\(?\\d{3}\\)?([\\s\\-./\u2013]*\\d{2,3}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     JA:
       type: string
-      pattern: "^(\\+?81[\\s\\-./\\u2013]*)?0?\\d{1,4}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?81[\\s\\-./\u2013]*)?0?\\d{1,4}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ZH:
       type: string
-      pattern: "^(\\+?86[\\s\\-./\\u2013]*)?0?\\d{2,4}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?86[\\s\\-./\u2013]*)?0?\\d{2,4}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 11
       maxLength: 35
     KO:
       type: string
-      pattern: "^(\\+?82[\\s\\-./\\u2013]*)?0?\\d{1,3}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?82[\\s\\-./\u2013]*)?0?\\d{1,3}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     ZA:
       type: string
-      pattern: "^(\\+?27[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{2}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?27[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{2}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     AR:
       type: string
-      pattern: "^(\\+?966[\\s\\-./\\u2013]*)?0?[1-9]\\d{1,2}([\\s\\-./\\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?966[\\s\\-./\u2013]*)?0?[1-9]\\d{1,2}([\\s\\-./\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     PT_BR:
       type: string
-      pattern: "^(\\+?55[\\s\\-./\\u2013]*)?\\(?\\d{2}\\)?[\\s\\-./\\u2013]*\\d{4,5}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?55[\\s\\-./\u2013]*)?\\(?\\d{2}\\)?[\\s\\-./\u2013]*\\d{4,5}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_MX:
       type: string
-      pattern: "^(\\+?52[\\s\\-./\\u2013]*)?\\(?\\d{2,3}\\)?[\\s\\-./\\u2013]*\\d{3,4}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?52[\\s\\-./\u2013]*)?\\(?\\d{2,3}\\)?[\\s\\-./\u2013]*\\d{3,4}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     HI:
       type: string
-      pattern: "^(\\+?91[\\s\\-./\\u2013]*)?0?\\d{5}[\\s\\-./\\u2013]*\\d{5}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?91[\\s\\-./\u2013]*)?0?\\d{5}[\\s\\-./\u2013]*\\d{5}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_AR:
       type: string
-      pattern: "^(\\+?54[\\s\\-./\\u2013]*)?0?\\(?\\d{2,4}\\)?[\\s\\-./\\u2013]*\\d{3,4}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?54[\\s\\-./\u2013]*)?0?\\(?\\d{2,4}\\)?[\\s\\-./\u2013]*\\d{3,4}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_CL:
       type: string
-      pattern: "^(\\+?56[\\s\\-./\\u2013]*)?\\d([\\s\\-./\\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?56[\\s\\-./\u2013]*)?\\d([\\s\\-./\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     ES_CO:
       type: string
-      pattern: "^(\\+?57[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?57[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_PE:
       type: string
-      pattern: "^(\\+?51[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?51[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     SE:
       type: string
-      pattern: "^(\\+?46[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?46[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     NO:
       type: string
-      pattern: "^(\\+?47[\\s\\-./\\u2013]*)?\\d{2}([\\s\\-./\\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?47[\\s\\-./\u2013]*)?\\d{2}([\\s\\-./\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     DK:
       type: string
-      pattern: "^(\\+?45[\\s\\-./\\u2013]*)?\\d{2}([\\s\\-./\\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?45[\\s\\-./\u2013]*)?\\d{2}([\\s\\-./\u2013]*\\d{2}){3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     FI:
       type: string
-      pattern: "^(\\+?358[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?358[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     CZ:
       type: string
-      pattern: "^(\\+?420[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?420[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     HU:
       type: string
-      pattern: "^(\\+?36[\\s\\-./\\u2013]*)?\\(?\\d{1,2}\\)?([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?36[\\s\\-./\u2013]*)?\\(?\\d{1,2}\\)?([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     RO:
       type: string
-      pattern: "^(\\+?40[\\s\\-./\\u2013]*)?0?\\d{2,3}([\\s\\-./\\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?40[\\s\\-./\u2013]*)?0?\\d{2,3}([\\s\\-./\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     GR:
       type: string
-      pattern: "^(\\+?30[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?30[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     TR:
       type: string
-      pattern: "^(\\+?90[\\s\\-./\\u2013]*)?0?\\d{3}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?90[\\s\\-./\u2013]*)?0?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     IL:
       type: string
-      pattern: "^(\\+?972[\\s\\-./\\u2013]*)?0?\\d{1,2}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?972[\\s\\-./\u2013]*)?0?\\d{1,2}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     TH:
       type: string
-      pattern: "^(\\+?66[\\s\\-./\\u2013]*)?0?\\d{2}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?66[\\s\\-./\u2013]*)?0?\\d{2}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     MY:
       type: string
-      pattern: "^(\\+?60[\\s\\-./\\u2013]*)?0?\\d{1,2}([\\s\\-./\\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?60[\\s\\-./\u2013]*)?0?\\d{1,2}([\\s\\-./\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     SG:
       type: string
-      pattern: "^(\\+?65[\\s\\-./\\u2013]*)?[3689]\\d{3}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?65[\\s\\-./\u2013]*)?[3689]\\d{3}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     PH:
       type: string
-      pattern: "^(\\+?63[\\s\\-./\\u2013]*)?0?\\d{3}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?63[\\s\\-./\u2013]*)?0?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ID:
       type: string
-      pattern: "^(\\+?62[\\s\\-./\\u2013]*)?0?\\d{2,4}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?62[\\s\\-./\u2013]*)?0?\\d{2,4}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     TW:
       type: string
-      pattern: "^(\\+?886[\\s\\-./\\u2013]*)?0?\\d([\\s\\-./\\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?886[\\s\\-./\u2013]*)?0?\\d([\\s\\-./\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     NZ:
       type: string
-      pattern: "^(\\+?64[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,2}([\\s\\-./\\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?64[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,2}([\\s\\-./\u2013]*\\d{1,4}){2,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     NG:
       type: string
-      pattern: "^(\\+?234[\\s\\-./\\u2013]*)?0?\\d{3}([\\s\\-./\\u2013]*\\d{3}){1}[\\s\\-./\\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?234[\\s\\-./\u2013]*)?0?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     PT:
       type: string
-      pattern: "^(\\+?351[\\s\\-./\\u2013]*)?\\d{3}([\\s\\-./\\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?351[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     AT:
       type: string
-      pattern: "^(\\+?43[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,4}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?43[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,4}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 8
       maxLength: 35
     CH:
       type: string
-      pattern: "^(\\+?41[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{2}([\\s\\-./\\u2013]*\\d{3}){1}([\\s\\-./\\u2013]*\\d{2}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?41[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{2}([\\s\\-./\u2013]*\\d{3}){1}([\\s\\-./\u2013]*\\d{2}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     BE:
       type: string
-      pattern: "^(\\+?32[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?32[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,3}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     IE:
       type: string
-      pattern: "^(\\+?353[\\s\\-./\\u2013]*(\\(0\\))?)?0?\\d{1,2}([\\s\\-./\\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?353[\\s\\-./\u2013]*(\\(0\\))?)?0?\\d{1,2}([\\s\\-./\u2013]*\\d{1,8}){1,3}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
   tier: [VARCHAR, person]
@@ -603,7 +612,12 @@ identity.person.password:
 
     Authentication credential. Broad categorization due to high variance in
     format and strength requirements. Should never be stored in plaintext.
-    Hash or encrypt passwords immediately.
+    NIST SP 800-63B says stored passwords shall be salted and hashed using a
+    suitable password hashing scheme, and the OWASP Password Storage Cheat
+    Sheet says to hash them with a modern, adaptive algorithm. Encryption is
+    not a substitute: OWASP warns that because encryption is a two-way
+    function, attackers can retrieve the original plaintext from encrypted
+    data.
   designation: broad_characters
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -625,10 +639,15 @@ identity.person.password:
     - "MySecureP@ss123"
     - "correct-horse-battery-staple"
   icon: lock
-  references: null
+  references:
+    - title: "NIST SP 800-63B-4 Digital Identity Guidelines: Authentication and Authenticator Management"
+      link: "https://pages.nist.gov/800-63-4/sp800-63b.html"
+    - title: "OWASP Password Storage Cheat Sheet"
+      link: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
   notes: >
     v1 migration: Was person.password marked broad_characters. NEVER store
-    plaintext passwords. Always hash (bcrypt, Argon2) or encrypt.
+    plaintext passwords. Hash them with a salted, adaptive scheme (such as
+    Argon2id or bcrypt) rather than encrypting them.
     Detection is for audit purposes only.
     Generated on request only: a catch-all leaf whose synthetic values have
     no shape, kept for the training set's label coverage.
@@ -641,8 +660,10 @@ identity.person.gender:
     customer, patient and survey data.
 
     Administrative gender per HL7 FHIR AdministrativeGender: male, female,
-    other, or unknown. Matched case-insensitively (ac-02), so "Male"/"MALE"
-    validate. Identities beyond the administrative four (e.g. non-binary) map
+    other, or unknown. The FHIR code system is case-sensitive and its codes
+    are lowercase; FineType matches case-insensitively (ac-02), so
+    "Male"/"MALE" validate here although they are not FHIR codes as written.
+    Identities beyond the administrative four (e.g. non-binary) map
     to FHIR `other` at the data layer.
   designation: broad_words
   locales: [UNIVERSAL]
@@ -672,10 +693,13 @@ identity.person.gender:
   references:
     - title: "HL7 FHIR AdministrativeGender value set"
       link: "https://www.hl7.org/fhir/valueset-administrative-gender.html"
+    - title: "HL7 FHIR AdministrativeGender code system"
+      link: "https://hl7.org/fhir/codesystem-administrative-gender.html"
   notes: >
     Sourced to HL7 FHIR AdministrativeGender (male | female | other | unknown),
-    replacing the prior self-labelled-illustrative list. Matched
-    case-insensitively per ac-02. The administrative value set deliberately
+    replacing the prior self-labelled-illustrative list. The FHIR code system
+    is case-sensitive (lowercase codes); FineType matches case-insensitively
+    per ac-02, a looser reading than FHIR's own. The administrative value set deliberately
     collapses identity detail: non-binary and similar map to `other`,
     declined/withheld to `unknown`; those literal strings are not enum members.
 
@@ -897,9 +921,10 @@ identity.commerce.ean:
     An EAN barcode number of 8 or 13 digits that identifies a retail product,
     such as 5901234123457. You'll meet it in product catalogues and stock lists.
 
-    European Article Number (also called Universal Product Code / UPC).
-    Standard versions: EAN-8 (8 digits) and EAN-13 (13 digits).
-    Last digit is check digit.
+    European Article Number, now International Article Number. EAN-13
+    extends the earlier 12-digit Universal Product Code (UPC-A); a UPC-A
+    is its own type, identity.commerce.upc. Standard versions: EAN-8
+    (8 digits) and EAN-13 (13 digits). Last digit is check digit.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -915,7 +940,7 @@ identity.commerce.ean:
     pattern: "^[0-9]{8}$|^[0-9]{13}$"
   checksum: gs1
   tier: [VARCHAR, code]
-  aliases: [upc]
+  aliases: [ean_13, ean_8]
   samples:
     - "5901234123457"
     - "96385074"
@@ -924,7 +949,10 @@ identity.commerce.ean:
   references: null
   notes: >
     v1 migration: Was code.ean. EAN-13 is most common. EAN-8 used for small
-    packages. Check digit via Luhn algorithm (validated in crate).
+    packages. The check digit follows GS1's method, not Luhn: multiply the
+    other digits alternately by 3 and 1 starting from the right, add the
+    results, and subtract the sum from the nearest equal or higher multiple
+    of ten (validated in crate).
 
 identity.commerce.isbn:
   title: "ISBN"
@@ -1240,8 +1268,9 @@ identity.medical.icd10:
     records, hospital data and insurance claims.
 
     International Classification of Diseases, 10th Revision code used to
-    classify diagnoses and procedures. Format: letter + 2 digits + optional
-    dot + up to 4 alphanumeric characters.
+    classify diagnoses. Procedures are coded in a separate companion system,
+    ICD-10-PCS. Format: letter + 2 digits + optional dot + up to 4
+    alphanumeric characters.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1427,8 +1456,11 @@ identity.government.eu_vat:
     as DE123456789. You'll meet it on invoices and supplier records.
 
     European Union Value Added Tax identification number. Format: 2-letter
-    country code prefix followed by 2-12 alphanumeric characters. Each
-    EU member state has its own format rules.
+    prefix followed by 2-12 alphanumeric characters. The prefix is the
+    member state's ISO 3166-1 alpha-2 code, except that Greece uses EL and,
+    since Council Directive (EU) 2020/1756 amended Article 215 of Directive
+    2006/112/EC, Northern Ireland uses XI. Each EU member state has its own
+    format rules.
   designation: locale_specific
   locales: [DE, FR, ES, IT, NL, PL, AT, BE, IE, SE, DK, FI, CZ, HU, RO, GR, PT]
   broad_type: VARCHAR
@@ -1450,7 +1482,8 @@ identity.government.eu_vat:
     - "FR12345678901"
     - "ATU12345678"
     - "NL123456789B01"
-    - "GB123456789"
+    - "EL123456789"
+    - "XI123456789"
   icon: building-community
   references: null
   notes: >
@@ -1480,7 +1513,7 @@ identity.government.ssn:
     serial: "REGEXP_EXTRACT({col}, '(\\d{4})$', 1)"
   validation:
     type: string
-    pattern: "^(?!000|666|9\\d{2})\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}$|^(?!000|666|9\\d{2})\\d{3}(?!00)\\d{2}(?!0000)\\d{4}$"
+    pattern: "^(?:00[1-9]|0[1-9]\\d|[1-5]\\d{2}|6[0-5]\\d|66[0-57-9]|6[7-9]\\d|[78]\\d{2})-(?:0[1-9]|[1-9]\\d)-(?:000[1-9]|00[1-9]\\d|0[1-9]\\d{2}|[1-9]\\d{3})$|^(?:00[1-9]|0[1-9]\\d|[1-5]\\d{2}|6[0-5]\\d|66[0-57-9]|6[7-9]\\d|[78]\\d{2})(?:0[1-9]|[1-9]\\d)(?:000[1-9]|00[1-9]\\d|0[1-9]\\d{2}|[1-9]\\d{3})$"
     minLength: 9
     maxLength: 11
   tier: [VARCHAR, code]
@@ -1567,7 +1600,7 @@ identity.government.pan_india:
   aliases: [pan, pan_number]
   samples:
     - "ABCPD1234E"
-    - "AAACB0000C"
+    - "AAACB5678C"
     - "FNKPS1234H"
     - "AABCR1234F"
   icon: building-community
@@ -1576,6 +1609,8 @@ identity.government.pan_india:
     4th character indicates entity type: P (person), C (company),
     H (HUF), A (AOP), B (BOI), G (government), J (AJP), L (local authority),
     F (firm), T (trust). 5th character is first letter of surname/name.
+    The next four characters are a sequential number from 0001 to 9999,
+    so 0000 never appears.
   pii: true
 
 identity.government.abn:

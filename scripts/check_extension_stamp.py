@@ -521,6 +521,23 @@ def duckdb_readings(extension: Path) -> dict:
     return rows[0]
 
 
+def parse_runtime_version(runtime_raw: str) -> str:
+    """Extract the release version token from `finetype_version()` output.
+
+    `finetype_version()` returns `finetype <version> (model ...)` (or the older
+    `finetype <version>`). The leading `finetype ` proves the loaded artefact is
+    this extension; the next whitespace-delimited token is its release version.
+    """
+    if not runtime_raw.startswith("finetype "):
+        raise Refused(
+            EXIT_RUNTIME_DISAGREES,
+            f"finetype_version() returned {runtime_raw!r}, which does not name finetype -- "
+            "the loaded artefact is not this extension",
+        )
+    rest = runtime_raw[len("finetype ") :].strip()
+    return rest.split()[0] if rest else ""
+
+
 def check_loaded(
     extension: Path,
     tag: str | None,
@@ -552,19 +569,12 @@ def check_loaded(
         )
 
     runtime_raw = str(row["runtime"])
-    # `finetype_version()` returns `finetype <version>`; the name half is what proves
-    # the loaded artefact is THIS extension rather than any stamped library.
-    # DuckDB's dlsym of the filename-derived init symbol refuses most strangers
-    # before this, which is why the self-test drives this rung with a
-    # substituted reading rather than with a file.
-
-    if not runtime_raw.startswith("finetype "):
-        raise Refused(
-            EXIT_RUNTIME_DISAGREES,
-            f"finetype_version() returned {runtime_raw!r}, which does not name finetype -- "
-            "the loaded artefact is not this extension",
-        )
-    runtime = runtime_raw[len("finetype ") :].strip()
+    # `finetype_version()` returns `finetype <version> (model ...)`; the name
+    # half is what proves the loaded artefact is THIS extension rather than any
+    # stamped library. DuckDB's dlsym of the filename-derived init symbol
+    # refuses most strangers before this, which is why the self-test drives
+    # this rung with a substituted reading rather than with a file.
+    runtime = parse_runtime_version(runtime_raw)
     duckdbs_reading = str(row["trailer"])
 
     # DuckDB's own reading of the trailer against this file's reading of the same
@@ -1571,7 +1581,7 @@ def self_test(artifact: Path) -> int:
         # itself" rather than agreeing with a literal in this file that goes
         # stale on the next version bump -- at which point a control that no
         # longer holds would be indistinguishable from a real refusal.
-        runtime = str(duckdb_readings(artifact)["runtime"])[len("finetype ") :].strip()
+        runtime = parse_runtime_version(str(duckdb_readings(artifact)["runtime"]))
         if not runtime:
             raise Refused(EXIT_CANNOT_RUN, f"{artifact} reports no version at run time")
 
@@ -1821,6 +1831,16 @@ def self_test(artifact: Path) -> int:
             substituted(loaded=True, installed=True),
             EXIT_CANNOT_RUN,
             "INSTALLED as well as loaded",
+        )
+        rung(
+            "a model-annotated runtime version that disagrees with its trailer",
+            substituted(
+                runtime=f"finetype {other} (model sha256:9cedbbce763f, 240 labels, rev 9ae2112f37e4)",
+                loaded=True,
+                installed=False,
+            ),
+            EXIT_RUNTIME_DISAGREES,
+            "One artefact cannot be two releases",
         )
 
         # ── `here` is DUCKDB'S answer, not a literal ───────────────────────

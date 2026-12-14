@@ -1204,6 +1204,57 @@ datetime.component.day_of_week:
 }
 
 #[test]
+fn test_detect_locale_long_full_month_live_taxonomy() {
+    let labels_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("labels");
+    let mut taxonomy = Taxonomy::from_directory(&labels_dir).unwrap();
+    taxonomy.compile_locale_validators();
+
+    let cases: &[(&str, &[&str])] = &[
+        ("FR", &["15 janvier 2024", "1 février 2024", "15 août 2024"]),
+        (
+            "DE",
+            &["15. Januar 2024", "3. März 2024", "10. Oktober 2024"],
+        ),
+        (
+            "EN",
+            &["January 15, 2024", "June 1, 2000", "December 31, 2019"],
+        ),
+        (
+            "ES",
+            &[
+                "15 de enero de 2024",
+                "3 de marzo de 2024",
+                "12 de octubre de 2024",
+            ],
+        ),
+        (
+            "PT",
+            &[
+                "15 de janeiro de 2024",
+                "3 de março de 2024",
+                "12 de outubro de 2024",
+            ],
+        ),
+    ];
+
+    for (expected, raw_values) in cases {
+        let values: Vec<String> = raw_values.iter().map(|s| s.to_string()).collect();
+        let locale =
+            detect_locale_from_validation(&values, "datetime.date.long_full_month", &taxonomy);
+        assert_eq!(
+            locale.as_deref(),
+            Some(*expected),
+            "values {raw_values:?} should detect locale {expected}"
+        );
+    }
+}
+
+#[test]
 fn test_header_hint_timezone() {
     assert_eq!(
         header_hint("timezone"),

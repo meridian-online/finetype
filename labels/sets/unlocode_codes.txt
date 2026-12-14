@@ -1,9 +1,12 @@
-# UN/LOCODE (UNECE Recommendation 16) — closed membership set for the
+# UN/LOCODE (UNECE Recommendation 16) - closed membership set for the
 # `membership: unlocode` taxonomy directive on geography.transportation.unlocode.
-# Source: UNECE, via the datasets/un-locode mirror
-# (https://raw.githubusercontent.com/datasets/un-locode/main/data/code-list.csv, public data), snapshot 2026-07-07.
+# Source: UN/LOCODE, release 2025-1, © United Nations Economic Commission for Europe,
+# from https://unlocode.unece.org/publications (release ZIP
+# https://opensource.unicc.org/un/unece/uncefact/vocab-locode/-/jobs/artifacts/2025-1/download?job=package-release),
+# licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+# Codes extracted, concatenated, deduplicated and sorted.
 # Extraction: DISTINCT upper(Country)||upper(Location) where Country matches ^[A-Za-z]{2}$ and
-# Location matches ^[A-Za-z2-9]{3}$ (the type's own shape); all statuses included; sorted. 116064 codes.
+# Location matches ^[A-Za-z0-9]{3}$ (the type's own shape); all statuses included; sorted. 116086 codes.
 # Regenerate: see labels/sets/README.md.
 ADALV
 ADCAN
@@ -98,10 +101,15 @@ AFBIN
 AFBST
 AFCBN
 AFCCN
+AFCDW
+AFCLN
+AFCSO
+AFCWO
 AFDAZ
 AFDHD
 AFFAH
 AFFBD
+AFFRO
 AFGAR
 AFGRG
 AFGZI
@@ -133,11 +141,13 @@ AFQAM
 AFQLT
 AFQYN
 AFRKH
+AFRMD
 AFSBF
 AFSBK
 AFSDD
 AFSGA
 AFSHE
+AFSHK
 AFSRO
 AFTGH
 AFTII
@@ -2404,6 +2414,7 @@ AUAGW
 AUAGY
 AUAHK
 AUAHS
+AUAIR
 AUAKP
 AUALA
 AUALB
@@ -7118,6 +7129,7 @@ BGKBT
 BGKDG
 BGKHK
 BGKHO
+BGKJG
 BGKMN
 BGKNE
 BGKOL
@@ -24167,6 +24179,7 @@ DE9AW
 DE9AX
 DE9AY
 DE9AZ
+DE9B0
 DE9B2
 DE9B3
 DE9B4
@@ -24885,6 +24898,7 @@ DEB8W
 DEB8X
 DEB8Y
 DEB8Z
+DEB90
 DEB92
 DEB93
 DEB94
@@ -26720,6 +26734,7 @@ DEFEW
 DEFFD
 DEFFE
 DEFFF
+DEFFH
 DEFFI
 DEFFO
 DEFFR
@@ -49960,6 +49975,7 @@ FRQ2L
 FRQ2R
 FRQ2V
 FRQ2W
+FRQ33
 FRQ34
 FRQ4J
 FRQ5A
@@ -62645,6 +62661,7 @@ HUBU2
 HUBUA
 HUBUC
 HUBUD
+HUBUE
 HUBUK
 HUBUO
 HUBYK
@@ -65705,6 +65722,7 @@ INKNM
 INKNN
 INKNP
 INKNU
+INKOC
 INKOD
 INKOH
 INKOI
@@ -66773,6 +66791,7 @@ IT8DA
 IT8EO
 IT8NS
 IT8WV
+IT940
 IT9C9
 IT9CA
 IT9CO
@@ -72581,6 +72600,7 @@ JO8AJ
 JOAAQ
 JOAJL
 JOAMM
+JOAQB
 JOAQJ
 JOARM
 JOASA
@@ -76216,6 +76236,7 @@ LYESI
 LYGHT
 LYHUQ
 LYJAZ
+LYKHM
 LYKHO
 LYLAQ
 LYLMQ
@@ -78244,6 +78265,7 @@ MYPTU
 MYPUC
 MYPUN
 MYPUT
+MYRAI
 MYRAW
 MYRDN
 MYREJ
@@ -91549,6 +91571,7 @@ SKTRT
 SKTSA
 SKTSK
 SKTST
+SKTTA
 SKTTE
 SKTUT
 SKTVE
@@ -92114,6 +92137,7 @@ THSAS
 THSAT
 THSAU
 THSBI
+THSBP
 THSBR
 THSCS
 THSCT
@@ -113272,6 +113296,7 @@ USXZZ
 USY2M
 USY4L
 USY4Y
+USY7T
 USY99
 USY9K
 USY9O

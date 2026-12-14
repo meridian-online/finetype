@@ -18,7 +18,7 @@
 //!   type with one identifier.
 //! - **`extends`** is the built-in concept for the label's DuckDB target type
 //!   ([`builtin_for_broad_type`]). DuckDB types Ossie has no built-in for (TIME,
-//!   INTERVAL, UUID, JSON, POINT) extend `String`.
+//!   INTERVAL, UUID, JSON, STRUCT) extend `String`.
 //! - **`requires`** is left out. Ossie writes constraints as ANSI SQL
 //!   expressions, and FineType's rules are JSON Schema patterns, enums,
 //!   check digits and code lists; a partial translation would claim a
@@ -62,7 +62,7 @@ pub fn builtin_for_broad_type(broad_type: Option<&str>) -> &'static str {
     match broad_type.map(|s| s.trim().to_ascii_uppercase()).as_deref() {
         Some("BOOLEAN") => "Boolean",
         Some("DATE") => "Date",
-        Some("TIMESTAMP") | Some("TIMESTAMPTZ") => "DateTime",
+        Some("TIMESTAMP") | Some("TIMESTAMPTZ") | Some("TIMESTAMP_NS") => "DateTime",
         Some("DECIMAL") => "Decimal",
         Some("DOUBLE") | Some("FLOAT") | Some("REAL") => "Float",
         Some("BIGINT") | Some("INTEGER") | Some("SMALLINT") | Some("TINYINT") | Some("HUGEINT") => {
@@ -187,10 +187,12 @@ mod tests {
         assert_eq!(builtin_for_broad_type(Some("DECIMAL")), "Decimal");
         assert_eq!(builtin_for_broad_type(Some("DATE")), "Date");
         assert_eq!(builtin_for_broad_type(Some("TIMESTAMPTZ")), "DateTime");
+        assert_eq!(builtin_for_broad_type(Some("TIMESTAMP_NS")), "DateTime");
         assert_eq!(builtin_for_broad_type(Some("BOOLEAN")), "Boolean");
         // No Ossie built-in for these: the value stays a string.
         assert_eq!(builtin_for_broad_type(Some("TIME")), "String");
         assert_eq!(builtin_for_broad_type(Some("UUID")), "String");
+        assert_eq!(builtin_for_broad_type(Some("STRUCT")), "String");
         assert_eq!(builtin_for_broad_type(None), "String");
     }
 }

@@ -2,7 +2,7 @@
 # scripts/proxy_pretrain.sh — cheap destination-drift pre-check
 # (spec 2026-06-05-destination-drift-precheck ac-02/ac-03).
 #
-# The expensive instrument is a full 3-seed / 50-epoch overnight retrain
+# The expensive instrument is a full 3-seed / 50-epoch research run
 # followed by a corpus pass. This proxy answers ONE cheaper question first:
 # will the candidate hard-negative blend destabilise an UNTARGETED label
 # boundary? It trains a single seed for a handful of epochs on the candidate's
@@ -15,25 +15,27 @@
 # not match the 50-epoch model's val_acc, but ac-03 shows it preserves the
 # DIRECTION and RANK of the destination drift — v23's categorical explosion and
 # v24's coordinate.latitude explosion both surface at proxy depth. So the proxy
-# is a true pre-filter: a NO-GO here means do not spend the overnight run.
+# is a true pre-filter: a NO-GO here means do not spend the full research run.
 #
-# Not forked from scripts/overnight_v24_numeric.sh — it reuses the same
-# train-multi-branch invocation and the same FTMB the overnight run consumes;
+# Not forked from the v24 training script (removed; in git history) — it reuses the same
+# train-multi-branch invocation and the same FTMB the full research run consumes;
 # it just trims seeds (3 -> 1) and epochs (50 -> --epochs, default 10) and
 # bolts the snapshot+drift gate onto the end.
 #
 # Usage:
-#   scripts/proxy_pretrain.sh --name v24-proxy \
-#       --ftmb output/multibranch-training/v24-numeric-blend.ftmb \
-#       --baseline output/destination-drift-precheck/sense_dist_v19fx_s42.json
+#   scripts/proxy_pretrain.sh --name m2v8m253-proxy \
+#       --ftmb output/multibranch-training/m2v8m253-253.ftmb \
+#       --baseline output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json
 #
 #   # knobs: --epochs N (default 10), --seed S (default 42),
 #   #        --config PATH (default models/sherlock-v13-config.json),
-#   #        --file-list PATH (default the s42 fixed list),
+#   #        --file-list PATH (default drift_precheck_1000.files.txt),
 #   #        --out-dir DIR (default output/destination-drift-precheck)
 #
 # Exit: 0 = GO (no untargeted boundary tripped), 1 = NO-GO (drift detected),
 #       2 = usage/precondition error.
+#       4 = more than a tenth of the fixed file list is not on disk (the
+#           snapshot refuses it; no drift verdict is produced).
 set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -47,7 +49,7 @@ EPOCHS=10
 SEED=42
 CONFIG="models/sherlock-v13-config.json"
 OUT_DIR="output/destination-drift-precheck"
-FILE_LIST="output/destination-drift-precheck/sense_dist_v19fx_s42.files.txt"
+FILE_LIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 BATCH_SIZE=32
 PATIENCE=99   # do not early-stop before the proxy epoch budget is spent
 
@@ -77,6 +79,9 @@ mkdir -p "$OUT_DIR"
 MODEL_DIR="models/sherlock-${NAME}-s${SEED}"
 PROXY_SNAP="$OUT_DIR/sense_dist_${NAME}.json"
 DRIFT_JSON="$OUT_DIR/proxy_drift_${NAME}.json"
+# A drift report from an earlier run under this name must not outlive a run
+# that fails before it writes its own.
+rm -f "$DRIFT_JSON"
 
 echo "================================================================"
 echo " Destination-drift proxy pre-check: $NAME"
@@ -108,7 +113,7 @@ else
         --seed "$SEED" \
         --head flat \
         --patience "$PATIENCE" 2>&1 | tail -8
-    # type_index_keys patch (same as the overnight script) so the saved model
+    # type_index_keys patch (same as the research-run script) so the saved model
     # profiles correctly.
     SAVED_CONFIG="$MODEL_DIR/config.json"
     if [[ -f "$SAVED_CONFIG" ]] && ! grep -q '"type_index_keys"' "$SAVED_CONFIG"; then

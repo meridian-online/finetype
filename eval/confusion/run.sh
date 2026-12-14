@@ -121,7 +121,7 @@ fixture_sha256() {
 }
 {
     echo "measured: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    echo "finetype: $("$FINETYPE" --version)"
+    echo "finetype: $("$FINETYPE" --version | head -1)"
     echo "binary_sha256: $(sha256 "$FINETYPE")"
     echo "taxonomy: $TAXONOMY"
     echo "model: $MODEL"

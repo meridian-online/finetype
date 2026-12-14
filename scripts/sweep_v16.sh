@@ -60,7 +60,7 @@ cargo build --bin finetype --no-default-features --features metal --release 2>&1
 echo "[Pre-flight] Build OK"
 echo ""
 
-# Verify prerequisites (same checks as overnight script, run once)
+# Verify prerequisites (same checks as the research-run script, run once)
 DISTILLED_FILE="output/distillation-v3/sherlock_distilled.csv.gz"
 if [[ ! -f "$DISTILLED_FILE" ]]; then
     echo "FAIL: Distilled data not found at $DISTILLED_FILE"

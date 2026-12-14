@@ -1259,7 +1259,7 @@ impl ColumnClassifier {
     }
 
     /// `unlocode_format_veto` (default ON). UN/LOCODE is a closed 5-char shape
-    /// (`^[A-Z]{2}[A-Z2-9]{3}$` — no space, no digit after the leading 2 letters).
+    /// (`^[A-Z]{2}[A-Z0-9]{3}$`, 2 letters + 3 uppercase letters/digits, no space).
     /// The model over-emits it at high confidence on value-identical short codes —
     /// notably alphanumeric postcodes (`CM13 3GF`, a UK postcode) that carry a
     /// space/digit unlocode forbids. unlocode is rare, so an assertion whose OWN
@@ -1825,9 +1825,11 @@ impl ColumnClassifier {
         if non_empty.len() < 3 {
             return;
         }
-        // Length floor: is_hs_code_format's no-dot branch accepts bare 4-5 digit
-        // numbers (years, small ints) the taxonomy pattern (min 6 digits) rejects;
-        // require median length >= 6 so a 4-digit-year column cannot pass.
+        // Length floor: mirrors the hs_code discrimination detector (6 to 10
+        // digits). Bare 2- and 4-digit chapters, headings, years and small
+        // integers conform to the published pattern (and is_hs_code_format's
+        // loose no-dot branch accepts 4-5 digits), so require median length
+        // >= 6 so a 4-digit-year column cannot recover hs_code.
         let mut lens: Vec<usize> = non_empty.iter().map(|v| v.len()).collect();
         lens.sort_unstable();
         if lens[lens.len() / 2] < 6 {

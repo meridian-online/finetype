@@ -129,7 +129,8 @@ pub enum Grade {
 /// then historic values, then the canonical form. A label with no rule, or one
 /// the taxonomy does not know, has nothing to fail and conforms.
 pub fn grade_value_for_label(value: &str, label: &str, tax: &Taxonomy) -> Grade {
-    if value.trim().is_empty() || value.trim().eq_ignore_ascii_case("null") {
+    let trimmed = crate::fast_path::trim_sample(value);
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
         return Grade::Skipped;
     }
     let Some(def) = tax.get(label) else {
@@ -311,6 +312,11 @@ technology.test.code:
                 "{v:?}"
             );
         }
+        // NBSP is data, not a null: it is graded against the rule.
+        assert!(matches!(
+            grade_value_for_label("\u{a0}", "identity.test.uuid", &t),
+            Grade::Fails { .. }
+        ));
     }
 
     #[test]

@@ -57,7 +57,8 @@ def stale_rows(parquet, label):
 
 
 def provenance(binary, model):
-    ver = subprocess.run([str(binary), "--version"], capture_output=True, text=True).stdout.strip()
+    ver_out = subprocess.run([str(binary), "--version"], capture_output=True, text=True).stdout.strip()
+    ver = ver_out.splitlines()[0] if ver_out else ""
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO,
                          capture_output=True, text=True).stdout.strip()
     branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=REPO,

@@ -438,49 +438,12 @@ const CEDED_RECOVERY_LEAVES: &[&str] = &[
     "technology.internet.user_agent",
 ];
 
-/// ≥90% of the sample's non-empty values must pass `leaf`'s taxonomy validator.
-///
-/// Two things this function deliberately does NOT do, both for speed and neither
-/// changing its answer:
-///
-/// 1. It resolves the validator ONCE instead of calling `validate_value_for_label`
-///    per value. That call built a full `ValidationResult` — formatting a
-///    human-readable message for every failing value — and this function reads
-///    only the boolean. Those discarded messages were ~15% of `profile` wall
-///    clock. Resolution never looks at the value, so a resolution failure is a
-///    property of the label, not of one value: the old loop would then have
-///    taken the `Err` arm for every value, left `checked == 0`, and returned
-///    false — which is what the early `return false` below does.
-/// 2. It stops as soon as the 0.9 bar is arithmetically out of reach. With `r`
-///    values left, the best attainable ratio is `(passed + r) / (checked + r)`
-///    (every remaining value non-empty and passing). That expression is monotone
-///    non-decreasing in `r` while `passed <= checked`, and f64 division is
-///    correctly rounded, hence monotone — so when the ceiling is already below
-///    the bar, no suffix of the sample can reach it and the final comparison
-///    would have been false.
+/// ≥90% of the sample's non-empty values must pass `leaf`'s taxonomy validator
+/// (and its discrimination detector, when one exists). Delegates to
+/// [`finetype_core::fast_path::sample_validates_label`] so Sharpen and the
+/// deterministic fast path stay a single source of truth.
 fn label_validates_sample(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
-    let Some(validator) = finetype_core::validator::resolve_label_validator(leaf, tax) else {
-        return false;
-    };
-    let detector = finetype_core::discrimination::detector_for(leaf);
-    let mut checked = 0usize;
-    let mut passed = 0usize;
-    let mut remaining = sample.len();
-    for v in sample {
-        remaining -= 1;
-        let t = v.trim();
-        if t.is_empty() {
-            continue;
-        }
-        checked += 1;
-        if finetype_core::discrimination::passes_detector_or_rule(detector, &validator, t) {
-            passed += 1;
-        }
-        if ((passed + remaining) as f64) / ((checked + remaining) as f64) < 0.9 {
-            return false;
-        }
-    }
-    checked > 0 && (passed as f64) / (checked as f64) >= 0.9
+    finetype_core::fast_path::sample_validates_label(tax, leaf, sample)
 }
 
 /// True when the column sample OUTRIGHT CONTRADICTS `leaf` — the leaf has a
@@ -807,6 +770,11 @@ impl ColumnClassifier {
     /// Check whether the multi-branch classifier is active.
     pub fn has_multi_branch(&self) -> bool {
         self.multi_branch.is_some()
+    }
+
+    /// Weights digest and label count of the active multi-branch model, if loaded.
+    pub fn model_identity(&self) -> Option<&crate::identity::ModelIdentity> {
+        self.multi_branch.as_ref().map(|mb| mb.identity())
     }
 
     /// Classify a column of values, returning a single type prediction.

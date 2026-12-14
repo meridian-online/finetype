@@ -27,13 +27,14 @@ rhh-instrumentation = []
 inject-label = []
 
 [dependencies]
-finetype-core = { workspace = true }
+finetype-core = { workspace = true, features = ["tokenizer"] }
 candle-core = { workspace = true }
 candle-nn = { workspace = true }
 candle-transformers = { workspace = true }
 tokenizers = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 rand = { workspace = true }
@@ -43,6 +44,7 @@ rayon = { workspace = true }
 [dev-dependencies]
 anyhow = { workspace = true }
 csv = { workspace = true }
+tempfile = { workspace = true }
 
 # candle-transformers carries no `use` — it exists for the cuda/metal feature
 # passthrough above. cargo-machete can't see feature-graph deps.

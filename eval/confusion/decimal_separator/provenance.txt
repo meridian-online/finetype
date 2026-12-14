@@ -1,0 +1,9 @@
+measured: 2026-12-12T01:32:55Z
+finetype: finetype 0.6.69
+binary_sha256: 6722c45b28d37c2da45d4fc0c18f84c6ee23b06158a2bb41077ec17a1e6d516d
+taxonomy: Loaded taxonomy for attractor demotion (253 types, 253 validators cached, 6 with locale validators)
+model: Loaded multi-branch classifier (244 classes)
+working_directory: empty temporary directory, FINETYPE_MODEL unset
+manifest_sha256: d0b1625b57d510e9c8873142efa2316fe994f89b461b38dd9c23019d99f9df83
+fixture_sha256: 8a5117f044f20164692a3c8c780312de93b75bfa7d57640f0c5d5ff03e8c5a10
+columns: 90

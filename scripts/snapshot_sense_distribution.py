@@ -19,8 +19,10 @@ The `watch` block surfaces exactly the v23 failure signals plus the v24 targets:
     should FALL post-train if v24 works.
 
 Usage:
-  FINETYPE_MODEL=models/sherlock-v19-relu-s42 \
-    scripts/snapshot_sense_distribution.py --label v19 [--files 800] [--seed 42]
+  FINETYPE_MODEL=models/default \
+    scripts/snapshot_sense_distribution.py --label m2v8m_s43 \
+    --file-list output/destination-drift-precheck/drift_precheck_1000.files.txt \
+    --out-dir output/destination-drift-precheck
 """
 from __future__ import annotations
 
@@ -34,8 +36,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BIN = os.environ.get("FINETYPE_BIN", str(REPO / "target/release/finetype"))
-MODEL = os.environ.get("FINETYPE_MODEL", "models/sherlock-v19-relu-s42")
+MODEL = os.environ.get("FINETYPE_MODEL", "models/default")
 CORPUS_COLUMNS = REPO / "eval/gittables/corpus_pass/columns.parquet"
+DEFAULT_CORPUS_ROOT = Path(
+    os.environ.get("GITTABLES_DIR", str(Path.home() / "datasets/gittables"))
+)
 
 CATEGORICAL = "representation.discrete.categorical"
 GEO = {
@@ -65,32 +70,56 @@ def sample_files(columns_pq: Path, n: int, seed: int) -> list[str]:
     return [l.strip().strip('"') for l in r.stdout.splitlines() if l.strip()]
 
 
+def resolve_entry(entry: str, corpus_root: Path) -> Path:
+    """Resolve a file-list entry against corpus_root when relative."""
+    p = Path(entry).expanduser()
+    if not p.is_absolute():
+        p = corpus_root / p
+    return p
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--label", required=True, help="snapshot label, e.g. v19")
+    ap.add_argument("--label", required=True, help="snapshot label, e.g. m2v8m_s43")
     ap.add_argument("--files", type=int, default=800)
     ap.add_argument("--rows", type=int, default=1000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--columns", type=Path, default=CORPUS_COLUMNS)
+    ap.add_argument("--corpus-root", type=Path, default=DEFAULT_CORPUS_ROOT,
+                    help="root directory for relative entries in --file-list "
+                         "(default: $GITTABLES_DIR or ~/datasets/gittables)")
     ap.add_argument("--file-list", type=Path, default=None,
                     help="profile this exact newline-delimited list of source files "
-                         "instead of sampling. REQUIRED for any cross-model diff: "
-                         "DuckDB reservoir sampling is NOT reproducible across runs "
-                         "(same --seed yields a different file set each time), so two "
-                         "snapshots meant to isolate a model change must share one "
-                         "fixed list. When omitted, a fresh sample is drawn AND written "
-                         "to <out-dir>/sense_dist_<label>.files.txt for reuse.")
+                         "(corpus-relative or absolute paths) instead of sampling. "
+                         "REQUIRED for any cross-model diff: DuckDB reservoir sampling "
+                         "is NOT reproducible across runs (same --seed yields a "
+                         "different file set each time), so two snapshots meant to "
+                         "isolate a model change must share one fixed list. When "
+                         "omitted, a fresh sample is drawn AND written to "
+                         "<out-dir>/sense_dist_<label>.files.txt for reuse.")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="snapshot a fixed list even when more than a tenth of its "
+                         "files are not on disk. Without this the run stops, because "
+                         "a band calibrated on the whole list does not hold on a "
+                         "fraction of it.")
     ap.add_argument("--out-dir", type=Path,
-                    default=REPO / "output/v24-numeric-precision")
+                    default=REPO / "output/destination-drift-precheck")
     args = ap.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    if not os.path.isdir(MODEL):
-        print(f"error: model dir not found: {MODEL}", file=sys.stderr)
+    model = os.environ.get("FINETYPE_MODEL", MODEL)
+    finetype_bin = os.environ.get("FINETYPE_BIN", BIN)
+
+    if not os.path.isdir(model):
+        print(f"error: model dir not found: {model}", file=sys.stderr)
         return 3
 
     if args.file_list:
         files = [l.strip() for l in args.file_list.read_text().splitlines() if l.strip()]
+        if not files:
+            print(f"error: file list is empty: {args.file_list}", file=sys.stderr)
+            (args.out_dir / f"sense_dist_{args.label}.json").unlink(missing_ok=True)
+            return 4
         print(f"using fixed file list {args.file_list} ({len(files)} files)",
               file=sys.stderr)
     else:
@@ -98,7 +127,10 @@ def main() -> int:
         print(f"sampled {len(files)} source files (seed {args.seed})",
               file=sys.stderr)
     list_path = args.out_dir / f"sense_dist_{args.label}.files.txt"
-    list_path.write_text("\n".join(files) + "\n")
+    if not args.file_list or list_path.resolve() != args.file_list.resolve():
+        list_path.write_text("\n".join(files) + "\n")
+
+    corpus_root = args.corpus_root.expanduser()
 
     with tempfile.TemporaryDirectory(prefix="sensedist_") as work:
         csvdir = Path(work) / "csv"
@@ -115,17 +147,28 @@ def main() -> int:
         idx_paths = []
         convert_err = 0
         for f in files:
-            if not os.path.isfile(f):
+            resolved = resolve_entry(f, corpus_root)
+            if not resolved.is_file():
                 convert_err += 1
                 continue
-            idx_paths.append(os.path.realpath(f))
+            idx_paths.append(os.path.realpath(resolved))
+
+        if args.file_list and convert_err * 10 > len(files) and not args.allow_missing:
+            print(f"error: {convert_err} of {len(files)} files in {args.file_list} "
+                  "are not on disk. A drift band calibrated on the whole list does "
+                  "not hold on what is left. Restore the files, use a list whose "
+                  "files exist, or pass --allow-missing.", file=sys.stderr)
+            # A snapshot left by an earlier run under this label must not be
+            # read as this run's result.
+            (args.out_dir / f"sense_dist_{args.label}.json").unlink(missing_ok=True)
+            return 4
 
         listfile = Path(work) / "list.txt"
         listfile.write_text("\n".join(idx_paths) + "\n")
 
-        r = run([BIN, "profile", "--files", str(listfile),
+        r = run([finetype_bin, "profile", "--files", str(listfile),
                  "--out-dir", str(schemadir), "-o", "json-schema"],
-                env={**os.environ, "FINETYPE_MODEL": MODEL})
+                env={**os.environ, "FINETYPE_MODEL": model})
         if r.returncode != 0:
             print(f"profile non-zero exit; stderr tail:\n{r.stderr[-300:]}",
                   file=sys.stderr)
@@ -159,7 +202,7 @@ def main() -> int:
     }
     out = {
         "label": args.label,
-        "model": MODEL,
+        "model": model,
         "files_sampled": len(files),
         "files_profiled": files_profiled,
         "convert_err": convert_err,
@@ -169,7 +212,7 @@ def main() -> int:
         "label_counts": dict(sorted(counts.items(), key=lambda kv: -kv[1])),
     }
     out_path = args.out_dir / f"sense_dist_{args.label}.json"
-    out_path.write_text(json.dumps(out, indent=2))
+    out_path.write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps({"label": args.label, "total_cols": total,
                       "files_profiled": files_profiled, "watch": watch},
                      indent=2))

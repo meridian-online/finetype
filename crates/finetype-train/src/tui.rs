@@ -4,7 +4,7 @@
 //! - [`TuiRenderer`] — ratatui alternate screen with background render thread (requires `tui` feature)
 //! - [`LogRenderer`] — tracing::info! calls (always available, used as fallback)
 //!
-//! Design: display-only. No `enable_raw_mode()` — safe for unattended overnight runs.
+//! Design: display-only. No `enable_raw_mode()` — safe for unattended research runs.
 
 use crate::training::EpochMetrics;
 

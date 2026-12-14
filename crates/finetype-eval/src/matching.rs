@@ -23,6 +23,8 @@ fn is_same_timestamp_family(a: &str, b: &str) -> bool {
             "datetime.timestamp.sql_microseconds",
             "datetime.timestamp.sql_milliseconds",
             "datetime.timestamp.sql_microseconds_offset",
+            "datetime.timestamp.sql_utc",
+            "datetime.timestamp.ymd_12h",
         ],
         // RFC 2822 family
         &[
@@ -30,11 +32,22 @@ fn is_same_timestamp_family(a: &str, b: &str) -> bool {
             "datetime.timestamp.rfc_2822_ordinal",
         ],
         // US MDY family (12h/24h variants)
-        &["datetime.timestamp.mdy_12h", "datetime.timestamp.mdy_24h"],
+        &[
+            "datetime.timestamp.mdy_12h",
+            "datetime.timestamp.mdy_12h_seconds",
+            "datetime.timestamp.mdy_24h",
+        ],
         // EU DMY family (separator variants)
         &[
             "datetime.timestamp.dmy_hm",
+            "datetime.timestamp.dmy_dash_24h",
             "datetime.timestamp.dot_dmy_24h",
+        ],
+        // ctime family (zoneless, offset and timezone-abbreviation variants)
+        &[
+            "datetime.timestamp.ctime",
+            "datetime.timestamp.ctime_offset",
+            "datetime.timestamp.ctime_tz",
         ],
         // YMD non-ISO family (separator variants)
         &[

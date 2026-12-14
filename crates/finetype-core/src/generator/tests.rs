@@ -1101,3 +1101,22 @@ fn ac02_ssn_unique_and_structured() {
     assert!(saw_dashed, "should see dashed ssns");
     assert!(saw_plain, "should see no-dash ssns");
 }
+
+#[test]
+fn numeric_code_never_generates_a_naics_code() {
+    // identity.industry.naics owns NAICS codes; a numeric_code sample that is one
+    // would teach a model the same value under two labels.
+    for seed in 0..20u64 {
+        let mut gen = Generator::with_seed(test_taxonomy(), seed);
+        for _ in 0..500 {
+            let val = gen
+                .generate_value("representation.identifier.numeric_code")
+                .unwrap();
+            assert!(
+                !crate::membership::naics_codes(&val),
+                "seed {seed}: numeric_code generated NAICS code {val}"
+            );
+            assert!(val.chars().all(|c| c.is_ascii_digit()), "{val}");
+        }
+    }
+}

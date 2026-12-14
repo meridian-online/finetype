@@ -43,6 +43,19 @@
 //!      with `0`, so a comma decimal (`3,14`, `0,125`) or a misplaced comma
 //!      (`1,23.4`) still rejects.
 //!
+//!   6. `geography.transportation.hs_code`: admits 2-digit chapters (`01` to
+//!      `99`) and 4-digit headings (`0101` to `9999`) alongside 6-, 8- and
+//!      10-digit subheadings, tariff lines and statistical lines, excluding
+//!      chapter `00`. A discrimination detector keeps the 6- to 10-digit shape
+//!      for inference so bare 2-digit numbers and 4-digit years conform without
+//!      counting toward the label.
+//!
+//!   7. `geography.transportation.unlocode`: widens the 3-character location
+//!      part from `[A-Z2-9]{3}` to `[A-Z0-9]{3}` so UNECE's published codes
+//!      containing `0` (such as `DE9B0`, `DEB90` and `IT940` in release 2025-1)
+//!      validate alongside Recommendation 16's 2-9 codes. The 2-letter country
+//!      prefix and 5-character uppercase ASCII length are unchanged.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -2740,6 +2753,27 @@ fn iana_rejects_undefined_forms() {
     );
 }
 
+/// French has grouped thousands with the narrow no-break space (U+202F) since
+/// CLDR 34, replacing the no-break space (U+00A0); both, and a plain space,
+/// stay valid group separators.
+#[test]
+fn amount_space_accepts_each_grouping_space() {
+    assert_pattern_boundary(
+        "finance.currency.amount_space",
+        &[
+            "1 234,56 \u{20ac}",
+            "1\u{a0}234,56\u{a0}\u{20ac}",
+            "1\u{202f}234,56\u{a0}\u{20ac}",
+            "1\u{202f}234,56\u{202f}\u{20ac}",
+            "-1\u{202f}234\u{202f}567,89 \u{20ac}",
+        ],
+        &[
+            "1\u{202f}23,56 \u{20ac}",
+            "1\u{202f}\u{202f}234,56 \u{20ac}",
+        ],
+    );
+}
+
 const AMOUNT_MULTISYM_LABEL: &str = "finance.currency.amount_multisym";
 
 /// CLDR writes the symbol after the number for Czech (`1 234,56 Kč`), Polish
@@ -3292,5 +3326,456 @@ fn widening_decimal_number_accepts_comma_grouping() {
             "1.234,56",   // comma-decimal with point grouping
             "1, 234.56",  // space inside the number
         ],
+    );
+}
+
+const HS_CODE_LABEL: &str = "geography.transportation.hs_code";
+
+/// Widening 6: `geography.transportation.hs_code` admits 2-digit chapters
+/// (`01` to `99`) and 4-digit headings (`0101` to `9999`) alongside 6-, 8- and
+/// 10-digit subheadings, tariff lines and statistical lines, dotted or bare.
+///
+/// ACCEPT-set: every HS hierarchy level as published by WCO HS, USITC HTS
+/// (`0101.21.00.10`) and Census Schedule B (`0101.21.0000`), dotted and
+/// digits-only, including national special-provision chapters 98 and 99 and
+/// export-only heading 8800.
+///
+/// REJECT-set: chapter `00` (never issued in HS), odd digit counts, codes
+/// exceeding 10 digits, dot after the 2-digit chapter (`01.01`, `12.34`),
+/// signed or plain decimals, trailing/double dots, and non-digit characters.
+#[test]
+fn pvc_widening_hs_code_accepts_chapters_and_headings() {
+    assert_pattern_boundary(
+        HS_CODE_LABEL,
+        // ACCEPT
+        &[
+            // 2-digit chapters (01 to 99)
+            "01",
+            "09",
+            "84",
+            "97",
+            "98",
+            "99",
+            // 4-digit headings
+            "0101",
+            "8471",
+            "8800",
+            "9922",
+            // 6-digit subheadings (dotted and bare)
+            "0101.21",
+            "8471.30",
+            "010121",
+            "847130",
+            "880000",
+            // 8-digit tariff lines (dotted and bare)
+            "0101.21.00",
+            "6110.20.20",
+            "01012100",
+            "99225212",
+            // 10-digit statistical / commodity lines (HTS dotted, Schedule B dotted, bare)
+            "0101.21.00.10",
+            "0901.11.00.10",
+            "0101.21.0000",
+            "0101210010",
+            "9803200000",
+        ],
+        // REJECT
+        &[
+            // Chapter 00 is never issued
+            "00",
+            "0000",
+            "0001.21",
+            "0003.46.48",
+            "000000",
+            // Odd digit counts and out-of-range lengths
+            "1",
+            "123",
+            "12345",
+            "1234567",
+            "123456789",
+            "010121001012",
+            "0101.21.00.10.20",
+            // Dot after 2-digit chapter collides with decimals
+            "01.01",
+            "12.34",
+            "01.01.21",
+            // Plain / signed decimals and malformed punctuation
+            "3.14",
+            "0.887",
+            "-8471.30",
+            "+8471.30",
+            "8471.3",
+            "8471.30.1",
+            "8471.",
+            "0101..21",
+            ".010121",
+            // Non-digits
+            "HS01",
+            "8471.30A",
+            "0101 21 00",
+        ],
+    );
+}
+
+/// The `hs_code` discrimination detector holds to the 6- to 10-digit shape:
+/// 2-digit chapters and 4-digit headings conform to the published rule, but do
+/// not count toward choosing `hs_code` in inference or disarming the veto.
+#[test]
+fn hs_code_detector_holds_to_six_to_ten_digit_shape() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(HS_CODE_LABEL, &tax).expect("hs_code rule");
+    let detector = detector_for(HS_CODE_LABEL);
+    assert!(detector.is_some(), "hs_code must register a detector");
+
+    for counted in [
+        "0101.21",
+        "8471.30",
+        "847130",
+        "6110.20.20",
+        "01012100",
+        "0901.11.00.10",
+        "0101.21.0000",
+        "0101210010",
+    ] {
+        assert!(rule.is_valid(counted), "{counted:?} conforms");
+        assert!(
+            passes_detector_or_rule(detector, &rule, counted),
+            "{counted:?} counts for discrimination"
+        );
+    }
+
+    for conforming_only in ["01", "84", "99", "0101", "2024", "8471", "9922"] {
+        assert!(
+            rule.is_valid(conforming_only),
+            "{conforming_only:?} conforms"
+        );
+        assert!(
+            !passes_detector_or_rule(detector, &rule, conforming_only),
+            "{conforming_only:?} must NOT count for discrimination"
+        );
+    }
+
+    for rejected in [
+        "00",
+        "0000",
+        "0001.21",
+        "01.01",
+        "12.34",
+        "3.14",
+        "12345",
+        "8471.3",
+        "0101..21",
+        "0101.21.00.10.20",
+    ] {
+        assert!(!rule.is_valid(rejected), "{rejected:?} rejected by rule");
+        assert!(
+            !passes_detector_or_rule(detector, &rule, rejected),
+            "{rejected:?} rejected by detector"
+        );
+    }
+}
+
+/// A mixed-level HS code column (chapters, headings, subheadings, tariff and
+/// statistical/commodity lines, dotted or bare) satisfies the canonical pattern
+/// directly, so `fit_pattern_to_observed` publishes it `AsIs` with no widening.
+#[test]
+fn mixed_level_hs_code_column_fits_canonical_pattern_as_is() {
+    use finetype_core::constraint_fit::{fit_pattern_to_observed, PatternFit};
+    let tax = load_taxonomy();
+    let pattern = tax
+        .get(HS_CODE_LABEL)
+        .and_then(|d| d.validation.as_ref())
+        .and_then(|v| v.pattern.as_deref())
+        .expect("hs_code canonical pattern");
+
+    let hts_bare: Vec<String> = [
+        "01",
+        "0101",
+        "010121",
+        "01012100",
+        "0101210010",
+        "99",
+        "9922",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(
+        fit_pattern_to_observed(pattern, &hts_bare),
+        PatternFit::AsIs(pattern.to_string()),
+        "bare HTS codes across all 5 levels should fit AsIs without widening"
+    );
+
+    let hts_and_sched_b_display: Vec<String> = [
+        "01",
+        "0101",
+        "0101.21",
+        "0101.21.00",
+        "0101.21.00.10",
+        "0101.21.0000",
+        "98",
+        "9803",
+        "9803.20.0000",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    assert_eq!(
+        fit_pattern_to_observed(pattern, &hts_and_sched_b_display),
+        PatternFit::AsIs(pattern.to_string()),
+        "dotted HTS and Schedule B codes across all levels should fit AsIs without widening"
+    );
+}
+
+/// Widening 7: `geography.transportation.unlocode` accepts digits `0` and `1`
+/// in the 3-character location part (`^[A-Z]{2}[A-Z0-9]{3}$`).
+///
+/// UNECE Recommendation 16 reserves digits 2 to 9 for location codes, but
+/// UNECE's own 2025-1 release assigns three codes with `0`: `DE9B0` (Bollberg),
+/// `DEB90` (Brandscheid/Eifel) and `IT940` (Villanova). Both the shape pattern
+/// and the closed membership set accept all three, while the 2-letter country
+/// prefix, 5-character length and uppercase ASCII alphabet stay fixed.
+#[test]
+fn pvc_widening_unlocode_accepts_zero_and_one_in_location() {
+    let published = [
+        // Pre-widening contract: letters and digits 2-9.
+        "USLAX", "GBLON", "DEHAM", "SGSIN", "NLRTM", "DE22B",
+        // Published UNECE 2025-1 codes containing `0`.
+        "DE9B0", "DEB90", "IT940",
+    ];
+
+    let is_member = finetype_core::membership::resolve("unlocode")
+        .expect("the `unlocode` membership set resolves");
+    for value in &published {
+        assert!(
+            is_member(value),
+            "published UN/LOCODE {value:?} must belong to the unlocode membership set"
+        );
+    }
+
+    // Shape pattern also admits `1` in the location part, even though 2025-1
+    // currently assigns no code with `1`; membership distinguishes published
+    // codes from arbitrary 5-character tokens.
+    let mut accept = published.to_vec();
+    accept.push("US1A0");
+    assert!(
+        !is_member("US1A0"),
+        "US1A0 is shape-only and not a published UNECE 2025-1 code"
+    );
+
+    assert_pattern_boundary(
+        "geography.transportation.unlocode",
+        &accept,
+        // REJECT
+        &[
+            "",       // empty
+            "DE9B",   // 4 characters
+            "DE9B0X", // 6 characters
+            "de9b0",  // lowercase
+            "DE9b0",  // lowercase in location part
+            "1SLAX",  // digit in first country letter
+            "D0HAM",  // digit in second country letter
+            "009B0",  // all-digit prefix
+            "DE 9B0", // space-separated display form
+            "DE-9B0", // hyphenated
+            "DE9B!",  // punctuation in location part
+        ],
+    );
+}
+
+#[test]
+fn long_full_month_locale_validators_accept_accented_and_cldr_forms() {
+    use finetype_core::generator::Generator;
+    use std::collections::BTreeSet;
+
+    const LABEL: &str = "datetime.date.long_full_month";
+
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+
+    let def = tax.get(LABEL).expect("long_full_month definition");
+    let locales = tax
+        .get_locale_validators(LABEL)
+        .expect("long_full_month locale validators compiled");
+
+    let declared: BTreeSet<&str> = def.locales.iter().map(String::as_str).collect();
+    let validated: BTreeSet<&str> = locales.keys().map(String::as_str).collect();
+    assert_eq!(
+        validated, declared,
+        "validation_by_locale keys must match declared locales for {LABEL}"
+    );
+
+    let accept_by_locale: &[(&str, &[&str])] = &[
+        (
+            "EN",
+            &[
+                "January 15, 2024",
+                "June 1, 2000",
+                "December 31, 2019",
+                "January 15 2024",
+                "15 January 2024",
+                "05 February 2024",
+            ],
+        ),
+        (
+            "FR",
+            &[
+                "15 janvier 2024",
+                "1 février 2024",
+                "15 août 2024",
+                "25 décembre 2024",
+                "1er janvier 2024",
+                "1er février 2024",
+            ],
+        ),
+        (
+            "DE",
+            &[
+                "15. Januar 2024",
+                "3. März 2024",
+                "01. Jänner 2024",
+                "31. Dezember 2024",
+            ],
+        ),
+        (
+            "ES",
+            &[
+                "15 de enero de 2024",
+                "5 de septiembre de 2024",
+                "5 de setiembre de 2024",
+            ],
+        ),
+        ("IT", &["15 gennaio 2024", "3 febbraio 2024"]),
+        ("PT", &["15 de janeiro de 2024", "3 de março de 2024"]),
+        ("NL", &["15 januari 2024", "3 maart 2024"]),
+        ("SV", &["15 januari 2024", "3 augusti 2024"]),
+        ("DA", &["15. januar 2024", "3. marts 2024"]),
+        ("NO", &["15. januar 2024", "3. desember 2024"]),
+        (
+            "PL",
+            &[
+                "15 stycznia 2024",
+                "15 września 2024",
+                "15 października 2024",
+                "15 wrzesień 2024",
+            ],
+        ),
+        (
+            "CS",
+            &[
+                "15. ledna 2024",
+                "3. března 2024",
+                "15. září 2024",
+                "15. října 2024",
+                "3. březen 2024",
+            ],
+        ),
+        (
+            "RU",
+            &[
+                "15 января 2024",
+                "15 января 2024 г.",
+                "15 января 2024\u{202f}г.",
+                "15 январь 2024",
+            ],
+        ),
+    ];
+
+    for (locale, values) in accept_by_locale {
+        let validator = locales
+            .get(*locale)
+            .unwrap_or_else(|| panic!("missing locale validator for {locale}"));
+        for value in *values {
+            assert!(
+                validator.is_valid(value),
+                "{LABEL}[{locale}] must accept {value:?}"
+            );
+        }
+    }
+
+    // Cross-locale and invalid-date rejections.
+    let reject_by_locale: &[(&str, &[&str])] = &[
+        (
+            "EN",
+            &[
+                "January 0, 2024",
+                "January 32, 2024",
+                "1 février 2024",
+                "3. März 2024",
+                "Room 12, 2023",
+            ],
+        ),
+        (
+            "FR",
+            &[
+                "2er janvier 2024",
+                "32 janvier 2024",
+                "3. März 2024",
+                "January 15, 2024",
+                "15. janvier 2024",
+            ],
+        ),
+        (
+            "DE",
+            &[
+                "15 Januar 2024", // missing full stop after day
+                "32. März 2024",
+                "1 février 2024",
+                "15. januar 2024", // lowercase month belongs to DA/NO, not DE
+            ],
+        ),
+        ("DA", &["15. Januar 2024", "3. März 2024"]),
+        ("NO", &["15. Januar 2024", "3. März 2024"]),
+        ("NL", &["15 November 2024"]),
+        ("SV", &["15 November 2024"]),
+    ];
+
+    for (locale, values) in reject_by_locale {
+        let validator = locales
+            .get(*locale)
+            .unwrap_or_else(|| panic!("missing locale validator for {locale}"));
+        for value in *values {
+            assert!(
+                !validator.is_valid(value),
+                "{LABEL}[{locale}] must reject {value:?}"
+            );
+        }
+    }
+
+    // Non-month tokens must fail every locale validator.
+    for junk in ["Room 12, 2023", "Foo 15, 2024", "15 Foo 2024", "not a date"] {
+        for (locale, validator) in locales {
+            assert!(
+                !validator.is_valid(junk),
+                "{LABEL}[{locale}] must reject non-date {junk:?}"
+            );
+        }
+    }
+
+    // Every sample the synthetic generator emits for each declared locale must
+    // pass that locale's validator.
+    let mut gen = Generator::with_seed(load_taxonomy(), 42);
+    let prefix = format!("{LABEL}.");
+    let mut checked_locales: BTreeSet<String> = BTreeSet::new();
+    for sample in gen.generate_all_localized(false, 25) {
+        if let Some(locale) = sample.label.strip_prefix(&prefix) {
+            let validator = locales
+                .get(locale)
+                .unwrap_or_else(|| panic!("missing validator for generated locale {locale}"));
+            assert!(
+                validator.is_valid(&sample.text),
+                "generated {LABEL}[{locale}] sample {:?} failed its own locale validator",
+                sample.text
+            );
+            checked_locales.insert(locale.to_string());
+        }
+    }
+    assert_eq!(
+        checked_locales.len(),
+        declared.len(),
+        "generator round-trip must cover all {} declared locales",
+        declared.len()
     );
 }

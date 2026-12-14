@@ -64,22 +64,33 @@ SEP = "│"
 # columns, and its after-fix false-veto rate is below TARGET_CEIL.
 VETO_SAFE_OUT = REPO / "labels/veto_safe.txt"
 
-# day_of_week sits at 10.7% but inspection (see RESIDUAL_NOTES) confirms
-# the residual is CORRECT vetoes of mislabelled 'Weekday'/night-compound
-# columns — its validation is precise, so it is hard-veto-safe despite
-# the mechanical rate. The single documented exception to the rule.
-VETO_SAFE_EXCEPTIONS = ["datetime.component.day_of_week"]
+# Labels whose mechanical rate is over the ceiling but whose residual,
+# on inspection (see RESIDUAL_NOTES), is CORRECT vetoes of columns both
+# lenses mislabelled — the validation is precise, so the label is
+# hard-veto-safe despite the rate. day_of_week sits at 10.7%
+# ('Weekday'/night-compound columns); compact_ymd and tsid sit far
+# higher because the agreement set is dominated by surrogate keys the
+# validator rightly rejects. Dropping any of them would make the veto
+# advisory and let those keys ship as dates and identifiers.
+VETO_SAFE_EXCEPTIONS = [
+    "datetime.component.day_of_week",
+    "datetime.date.compact_ymd",
+    "technology.identifier.tsid",
+]
 
 # A DIFFERENT class of exception: labels the both-lens sweep cannot measure
 # at all (< MIN_AGREEMENT agreement columns — ydf rarely agrees with sense,
-# so the agreement set is starved) but which the corpus-honest gate MEASURED
-# as hard-veto safe at corpus scale. These are NOT "just over the ceiling";
-# they are unmeasurable-here, validated-elsewhere. Provenance is the gate run,
-# not this sweep — see output/corpus-honest-gate/veto_statusbp_finding.md.
+# so the agreement set is starved) but which were MEASURED hard-veto safe at
+# corpus scale another way: by a corpus-honest gate run (periodicity,
+# decimal_number — output/corpus-honest-gate/veto_statusbp_finding.md), a
+# profile pass (compact_dmy) or a pattern census (loinc). These are NOT "over
+# the ceiling with a correct-veto residual"; they are unmeasurable-here,
+# validated-elsewhere. Per-label provenance is in RESIDUAL_NOTES.
 GATE_VALIDATED_EXCEPTIONS = [
     "datetime.component.periodicity",
     "representation.numeric.decimal_number",
     "datetime.date.compact_dmy",
+    "identity.medical.loinc",
 ]
 
 
@@ -98,6 +109,25 @@ RESIDUAL_NOTES: dict[str, str] = {
         "('MondayNight', 'Tonight'). Both lenses mislabelled these; the "
         "validation rightly rejects them. Validation-attributable false-veto "
         "rate is ~0%.",
+    "datetime.date.compact_ymd":
+        "Residual ~37% is CORRECT vetoes, not brittleness (measured "
+        "2026-12-09, 509 of 1,392 agreement columns; the rate is the same "
+        "before and after the validation-roles change, so that change did "
+        "not cause it). By header: game_id 479, id 12, a sequence column "
+        "whose header is itself a number 6, player2_id 3, PostId 3, and one "
+        "each of NAV, sharesOutstanding, FILE_NUMBER, START_ID, node_id, "
+        "cohortId — surrogate keys and financial figures whose month or day "
+        "digits fall outside 01-12 / 01-31. None of the 509 is a genuine "
+        "YYYYMMDD date column. Both lenses mislabelled them; the range "
+        "windows rightly reject them. Validation-attributable false-veto "
+        "rate is ~0%.",
+    "technology.identifier.tsid":
+        "Residual 100% is CORRECT vetoes, not brittleness (measured "
+        "2026-12-09, 518 of 518 agreement columns): 508 hold 32-character "
+        "hex values (UUIDs without hyphens, MD5 sums) and 10 hold "
+        "24-character hex values, none the 13-character Crockford base32 "
+        "a TSID is. Both lenses mislabelled them; the validator rightly "
+        "rejects them. Validation-attributable false-veto rate is ~0%.",
     "datetime.component.periodicity":
         "Rare-starved here (ydf rarely agrees, so < MIN_AGREEMENT agreement "
         "columns). Corpus-honest gate (gate_veto-statusbp.json, GO) measured "
@@ -134,6 +164,25 @@ RESIDUAL_NOTES: dict[str, str] = {
         "That cost is real and is not a reason to skip the hard veto: an "
         "advisory verdict here left 946 columns shipping a strptime transform "
         "over financial figures.",
+    "identity.medical.loinc":
+        "ZERO agreement columns in this corpus (ydf never agrees with sense "
+        "on loinc), so the sweep cannot rate it and the veto stayed advisory: "
+        "an order-number column (ORD-93810, ...) kept the label at a 0.0 pass "
+        "rate. Measured instead by a census of this corpus "
+        "(scripts/loinc_veto_census.py, docs/loinc-veto-census.json). The "
+        "false-veto side is empty: of 38 columns whose header names a LOINC "
+        "code (LOINC_NUM, LoincNumber, loinc_code, Loinc), 37 score at or "
+        "above the threshold and the one below holds the literal word LOINC "
+        "(a code-system column), not codes. The over-emission side is large: "
+        "of 1,232 columns this pass's (pre-default) sense model typed as "
+        "loinc, 1,099 fall below the "
+        "threshold and 1,079 match the pattern on no sampled value (score "
+        "ranges such as 0-99, dollar amounts, PC-1786 machine ids, plant-name "
+        "ids with a multi-digit suffix). The hard veto hands them to the shape "
+        "fallback instead of shipping a medical code. The shipped default "
+        "calls loinc far less: on the 33,054-table gate sample it typed no "
+        "column loinc, so the fast corpus-honest gate (rule off vs on) moved "
+        "nothing and read GO with no triggers.",
 }
 
 
@@ -207,7 +256,7 @@ def main() -> int:
     # TARGET_CEIL. Labels the sweep could not measure (too few agreement
     # columns) are deliberately EXCLUDED — profile treats them as
     # advisory-only, never hard-vetoed. Plus the documented exceptions
-    # (correct-veto residual a hair over the ceiling — see RESIDUAL_NOTES).
+    # (correct-veto residual over the ceiling — see RESIDUAL_NOTES).
     after_specs = after.load_validations()
     veto_safe: list[str] = []
     for label, n in counts.items():
@@ -236,13 +285,14 @@ def main() -> int:
         "# OMITTED on purpose: profile surfaces their pass_rate as advisory",
         "# only, never a hard NULL, until they become measurable.",
         "#",
-        "# Documented exceptions (correct-veto residual just over the",
+        "# Documented exceptions (correct-veto residual over the",
         f"# ceiling, validation is precise): {', '.join(VETO_SAFE_EXCEPTIONS)}.",
         "# Gate-validated exceptions (rare-starved here, but MEASURED",
         "# hard-veto-safe at corpus scale elsewhere — per-label provenance is",
         "# in RESIDUAL_NOTES in the generator; the first two are",
         "# output/corpus-honest-gate/veto_statusbp_finding.md, the third is",
-        f"# docs/compact-dmy-corpus-family.json): {', '.join(GATE_VALIDATED_EXCEPTIONS)}.",
+        "# docs/compact-dmy-corpus-family.json, the fourth is",
+        f"# docs/loinc-veto-census.json): {', '.join(GATE_VALIDATED_EXCEPTIONS)}.",
         f"# {len(veto_safe)} labels total.",
         "",
     ]

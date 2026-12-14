@@ -1,0 +1,13 @@
+stratum,true_type,predicted_type,columns
+ambiguous_day_le_12,datetime.date.dmy_dash,datetime.date.dmy_dash,10
+ambiguous_day_le_12,datetime.date.dmy_slash,datetime.date.dmy_slash,10
+ambiguous_day_le_12,datetime.date.mdy_dash,datetime.date.dmy_dash,10
+ambiguous_day_le_12,datetime.date.mdy_slash,datetime.date.dmy_slash,10
+unambiguous_dense,datetime.date.dmy_dash,datetime.date.dmy_dash,15
+unambiguous_dense,datetime.date.dmy_slash,datetime.date.dmy_slash,15
+unambiguous_dense,datetime.date.mdy_dash,datetime.date.mdy_dash,15
+unambiguous_dense,datetime.date.mdy_slash,datetime.date.mdy_slash,15
+unambiguous_sparse,datetime.date.dmy_dash,datetime.date.dmy_dash,5
+unambiguous_sparse,datetime.date.dmy_slash,datetime.date.dmy_slash,5
+unambiguous_sparse,datetime.date.mdy_dash,datetime.date.mdy_dash,5
+unambiguous_sparse,datetime.date.mdy_slash,datetime.date.mdy_slash,5

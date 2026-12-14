@@ -18,9 +18,9 @@ Catalog Error
 # Load the extension from now on.
 require finetype
 
-# Version string is well-formed.
+# Version string names finetype and reports model identity without loading weights.
 query I
-SELECT finetype_version() LIKE 'finetype %';
+SELECT finetype_version() LIKE 'finetype % (model %)';
 ----
 true
 
@@ -29,6 +29,13 @@ query I
 SELECT finetype_infer('https://example.com');
 ----
 technology.internet.url
+
+# After the first classifying call loads the model, finetype_version() reports
+# the loaded weights SHA-256 and label count.
+query I
+SELECT regexp_matches(finetype_version(), '^finetype [0-9]+\.[0-9]+\.[0-9]+ \(model sha256:[0-9a-f]{12}, [0-9]+ labels, (rev [0-9a-f]+|local)\)$');
+----
+true
 
 query I
 SELECT finetype_infer('2024-01-15');
@@ -235,7 +242,7 @@ SELECT count(*), count(*) FILTER (WHERE agree) FROM (
 
 # ── The deprecated ft_ aliases ────────────────────────────────────────────────
 # Each finetype_ function also answers to its ft_ name, the surface up to
-# 0.6.68, until 0.6.70. Each alias is the same implementation under another
+# 0.6.68, as a deprecated alias. Each alias is the same implementation under another
 # name, so every pair below returns the same value over the same input. The
 # profile pairs compare the label, DuckDB type and sample count, not the raw
 # confidence, whose low-order digits are not asserted anywhere in this file.

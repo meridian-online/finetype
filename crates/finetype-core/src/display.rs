@@ -128,11 +128,6 @@ pub enum DisplayKind {
     Time,
 }
 
-/// Keys whose kind the storage type does not give: a snowflake id is a BIGINT
-/// that encodes a moment.
-pub const KIND_OVERRIDES: &[(&str, DisplayKind)] =
-    &[("technology.identifier.snowflake_id", DisplayKind::Time)];
-
 fn fraction_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -142,15 +137,12 @@ fn fraction_re() -> &'static Regex {
 }
 
 /// Which kind of display block a definition takes, if any.
-pub fn display_kind_for(key: &str, def: &Definition) -> Option<DisplayKind> {
-    if let Some((_, kind)) = KIND_OVERRIDES.iter().find(|(k, _)| *k == key) {
-        return Some(*kind);
-    }
+pub fn display_kind_for(_key: &str, def: &Definition) -> Option<DisplayKind> {
     match def.broad_type.as_deref()?.to_ascii_uppercase().as_str() {
         "SMALLINT" | "INTEGER" | "BIGINT" | "HUGEINT" | "DECIMAL" | "DOUBLE" | "FLOAT" | "REAL" => {
             Some(DisplayKind::Number)
         }
-        "DATE" | "TIME" | "TIMESTAMP" | "TIMESTAMPTZ" => Some(DisplayKind::Time),
+        "DATE" | "TIME" | "TIMESTAMP" | "TIMESTAMPTZ" | "TIMESTAMP_NS" => Some(DisplayKind::Time),
         _ => None,
     }
 }
@@ -299,10 +291,10 @@ mod tests {
         for b in ["SMALLINT", "BIGINT", "DECIMAL", "DOUBLE"] {
             assert_eq!(kind(b, None), Some(DisplayKind::Number), "{b}");
         }
-        for b in ["DATE", "TIME", "TIMESTAMP", "TIMESTAMPTZ"] {
+        for b in ["DATE", "TIME", "TIMESTAMP", "TIMESTAMPTZ", "TIMESTAMP_NS"] {
             assert_eq!(kind(b, None), Some(DisplayKind::Time), "{b}");
         }
-        for b in ["INTERVAL", "BOOLEAN", "UUID", "JSON", "POINT"] {
+        for b in ["INTERVAL", "BOOLEAN", "UUID", "JSON", "POINT", "STRUCT"] {
             assert_eq!(kind(b, None), None, "{b}");
         }
     }
@@ -313,15 +305,6 @@ mod tests {
         // VARCHAR means the value stays text, whatever the transform.
         assert_eq!(kind("VARCHAR", Some("CAST({col} AS INTEGER)")), None);
         assert_eq!(kind("VARCHAR", None), None);
-    }
-
-    #[test]
-    fn snowflake_override() {
-        let d = def("broad_type: BIGINT");
-        assert_eq!(
-            display_kind_for("technology.identifier.snowflake_id", &d),
-            Some(DisplayKind::Time)
-        );
     }
 
     fn with(broad: &str, transform: Option<&str>, disp: Option<DisplayBlock>) -> Definition {

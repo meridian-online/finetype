@@ -31,6 +31,15 @@ WHAT IS ASSERTED
        group if the whole match is the part.
     3. A `transform` is a string, and a `decompose` is a string or a mapping of
        part name to string. Any other shape is refused rather than skipped.
+    4. Every sample of a leaf satisfies the leaf's `validation.pattern` read as
+       the registry's pages read it: DuckDB's `regexp_full_match`, so the whole
+       value must match, in RE2. finetype's own validator reads the same
+       pattern as a search in its own dialect, which is why
+       `scripts/check_sample_patterns.py` passing does not answer this. A
+       pattern RE2 rejects (lookaround, a `\\u` escape) errors here, and a
+       pattern open at its end, which a search accepts, fails here. The
+       (leaf, sample) pairs that gate quarantines in PUBLISHED_CONTRADICTIONS
+       are exempt; its ratchet keeps that list true.
 
 WHAT IS *NOT* ASSERTED
     That the value is the RIGHT value. A part that returns the wrong non-null
@@ -41,6 +50,9 @@ WHAT IS *NOT* ASSERTED
     they are skipped and the count is printed; the registry has none today.
 
     `transform_ext`, which requires an extension by definition.
+
+    `validation_by_locale` patterns, and the `minLength`, `maxLength` and
+    `enum` keywords beside a pattern: the pages match the base pattern only.
 
 USAGE
     scripts/check_registry_expressions.py                  # gate labels/
@@ -61,6 +73,10 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from check_sample_patterns import PUBLISHED_CONTRADICTIONS  # noqa: E402
 
 DEFAULT_ORACLE = "target/release/registry-expressions"
 LABELS_DIR = "labels"
@@ -103,14 +119,27 @@ def read_oracle(oracle: Path, labels: Path) -> list[dict]:
     return records
 
 
-def harvest(records: list[dict]) -> tuple[list[Expr], dict[str, list[str]], list[str]]:
-    """The expressions, each leaf's samples, and the shapes refused."""
+def harvest(
+    records: list[dict],
+) -> tuple[list[Expr], dict[str, list[str]], dict[str, str], list[str]]:
+    """The expressions, each leaf's samples and pattern, and the shapes refused."""
     exprs: list[Expr] = []
     samples: dict[str, list[str]] = {}
+    patterns: dict[str, str] = {}
     refused: list[str] = []
     for record in records:
         label = record["label"]
         samples[label] = record["samples"]
+        if "pattern" not in record:
+            raise Fatal(
+                f"oracle record for {label} has no `pattern` key; rebuild the "
+                f"oracle with `make build-extension`"
+            )
+        pattern = record["pattern"]
+        if isinstance(pattern, str):
+            patterns[label] = pattern
+        elif pattern is not None:
+            refused.append(f"{label}: validation.pattern is not a string: {pattern!r}")
         transform = record.get("transform")
         if transform is not None:
             if isinstance(transform, str):
@@ -138,7 +167,12 @@ def harvest(records: list[dict]) -> tuple[list[Expr], dict[str, list[str]], list
         for index, value in enumerate(values):
             if not isinstance(value, str):
                 refused.append(f"{label}: samples[{index}] is not a string: {value!r}")
-    return exprs, samples, refused
+    return exprs, samples, patterns, refused
+
+
+def full_match_expr(label: str, pattern: str) -> Expr:
+    """Assertion 4's expression: the pages' reading of a leaf's pattern."""
+    return Expr(label, "validation.pattern", f"regexp_full_match({{col}}, {sql_literal(pattern)})")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -321,7 +355,7 @@ def check(labels: Path, oracle: Path) -> tuple[int, list[str]]:
     if shutil.which("duckdb") is None:
         raise Fatal("duckdb CLI not on PATH")
     records = read_oracle(oracle, labels)
-    exprs, samples, problems = harvest(records)
+    exprs, samples, patterns, problems = harvest(records)
 
     skipped = [expr for expr in exprs if FT_CALL_RE.search(expr.sql)]
     runnable = [expr for expr in exprs if not FT_CALL_RE.search(expr.sql)]
@@ -335,7 +369,20 @@ def check(labels: Path, oracle: Path) -> tuple[int, list[str]]:
         for index, sample in enumerate(samples.get(expr.label, []))
         if isinstance(sample, str)
     ]
-    results = run_all(runs)
+    quarantined = {(leaf, value) for leaf, value, _ in PUBLISHED_CONTRADICTIONS}
+    pattern_runs = [
+        (full_match_expr(label, pattern), index, sample)
+        for label, pattern in patterns.items()
+        for index, sample in enumerate(samples.get(label, []))
+        if isinstance(sample, str) and (label, sample) not in quarantined
+    ]
+    exempt = sum(
+        1
+        for label in patterns
+        for sample in samples.get(label, [])
+        if isinstance(sample, str) and (label, sample) in quarantined
+    )
+    results = run_all(runs + pattern_runs)
     details = 0
     for ident, (expr, index, sample) in enumerate(runs):
         if ident not in results:
@@ -352,16 +399,38 @@ def check(labels: Path, oracle: Path) -> tuple[int, list[str]]:
                 f"{expr.label} {expr.where}: samples[{index}] {sample!r} returns NULL"
             )
 
+    for ident, (expr, index, sample) in enumerate(pattern_runs, start=len(runs)):
+        if ident not in results:
+            if details < MAX_ERROR_DETAILS:
+                why = error_detail(expr, sample)
+                details += 1
+            else:
+                why = "error (detail not fetched past the cap)"
+            problems.append(
+                f"{expr.label} validation.pattern: DuckDB cannot run it on "
+                f"samples[{index}] {sample!r}: {why}"
+            )
+        elif results[ident] != "true":
+            problems.append(
+                f"{expr.label} validation.pattern: samples[{index}] {sample!r} is "
+                f"not a whole-value match in DuckDB's regexp_full_match"
+            )
+
     report = [
         f"{len(records)} leaves, {len(exprs)} expressions, {len(runs)} runs "
-        f"on samples, {len(skipped)} skipped for calling an ft_ function"
+        f"on samples, {len(skipped)} skipped for calling an ft_ function",
+        f"{len(patterns)} patterns, {len(pattern_runs)} whole-value matches on "
+        f"samples, {exempt} quarantined pair(s) exempt",
     ]
     report += [f"  skipped: {expr.label} {expr.where}" for expr in skipped]
     if problems:
         report.append(f"✗ {len(problems)} problem(s):")
         report += [f"  {problem}" for problem in problems]
         return 1, report
-    report.append("✓ every expression returns a value on every sample of its leaf")
+    report.append(
+        "✓ every expression returns a value on every sample of its leaf, and "
+        "every sample not quarantined matches its leaf's pattern whole in DuckDB"
+    )
     return 0, report
 
 
@@ -382,6 +451,9 @@ fixture.clean.leaf:
     comma_in_quantifier: "REGEXP_EXTRACT(TRIM({col}), '([a-z]{1,9})-', 1)"
     flags: "REGEXP_EXTRACT({col}, '(?i)[A-Z]+')"
     extension_only: "ft_something({col})"
+  validation:
+    type: string
+    pattern: "^[a-z]+-[0-9]+$"
   samples:
     - "abc-1"
     - "de-22"
@@ -509,6 +581,66 @@ fixture.shape.list:
 ]
 
 
+# Assertion 4's refusals, appended to CASES below.
+PATTERN_CASES = [
+    (
+        "a pattern open at its end, which a search accepts and a whole-value match refuses",
+        """
+fixture.pattern.open:
+  title: "Open"
+  validation:
+    pattern: "^ab"
+  samples:
+    - "ab"
+    - "abc"
+""",
+        "fixture.pattern.open validation.pattern: samples[1] 'abc' is not a "
+        "whole-value match",
+    ),
+    (
+        "a pattern with lookahead, which RE2 rejects",
+        r"""
+fixture.pattern.lookahead:
+  title: "Lookahead"
+  validation:
+    pattern: "^(?!0)\\d+$"
+  samples:
+    - "12"
+""",
+        "fixture.pattern.lookahead validation.pattern: DuckDB cannot run it",
+    ),
+    (
+        "a pattern with a regex-level \\u escape, which RE2 rejects",
+        r"""
+fixture.pattern.escape:
+  title: "Escape"
+  validation:
+    pattern: "^[a\\u2013]+$"
+  samples:
+    - "a"
+""",
+        "fixture.pattern.escape validation.pattern: DuckDB cannot run it",
+    ),
+]
+CASES += PATTERN_CASES
+
+# Each case: (name, leaf YAML). Must pass on top of the clean fixture.
+PASSES = [
+    (
+        "a pair quarantined by check_sample_patterns.py is exempt",
+        """
+identity.person.weight:
+  title: "Weight"
+  validation:
+    pattern: "^[0-9]+ kg$"
+  samples:
+    - "70 kg"
+    - "170 pounds"
+""",
+    ),
+]
+
+
 def self_test(oracle: Path) -> int:
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -529,6 +661,13 @@ def self_test(oracle: Path) -> int:
         else:
             print("  ✓ clean fixture passes, its ft_ call skipped and counted")
 
+        for name, leaf in PASSES:
+            status, text = run(name, CLEAN + leaf)
+            if status != 0:
+                failures.append(f"{name}: refused, expected a pass:\n{text}")
+            else:
+                print(f"  ✓ passes: {name}")
+
         for name, leaf, fragment in CASES:
             status, text = run(name, CLEAN + leaf)
             if status == 0 or fragment not in text:
@@ -543,7 +682,10 @@ def self_test(oracle: Path) -> int:
         for failure in failures:
             print(f"  {failure}")
         return 1
-    print(f"✓ self-test: clean fixture passes and {len(CASES)} refusals fire")
+    print(
+        f"✓ self-test: clean fixture and {len(PASSES)} pass case(s) pass, "
+        f"and {len(CASES)} refusals fire"
+    )
     return 0
 
 

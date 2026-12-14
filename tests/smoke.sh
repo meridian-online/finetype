@@ -414,6 +414,30 @@ printf '"it'"'"'s",b\n1,2\n3,4\n' > "$QUOTECSV"
 QUOTE_ERR=$("$FINETYPE" profile -f "$QUOTECSV" -o json 2>&1 >/dev/null) || true
 assert_contains "a quote in a header and the path still profiles" \
     "$QUOTE_ERR" "Found 2 columns: [\"it's\", \"b\"]"
+
+# ── A one-column prose CSV whose strict sniffs both refuse (mixed LF/CRLF line
+# endings from replacing the CRLF header with an LF header, with a quoted or
+# apostrophe header). The relaxed retry must recover the file as one column
+# without splitting on semicolons or double-counting rows.
+MIXED_QUOTED="$QUOTEDIR/prose_mixed_quoted.csv"
+{ printf '"description"\n'; tail -n +2 "$PROSE"; } > "$MIXED_QUOTED"
+MIXED_QUOTED_ERR=$("$FINETYPE" profile -f "$MIXED_QUOTED" -o json 2>&1 >/dev/null) || true
+assert_contains "mixed-EOL quoted-header prose profiles as one column" \
+    "$MIXED_QUOTED_ERR" 'Found 1 columns: ["description"]'
+assert_contains "mixed-EOL quoted-header prose keeps exact row count" \
+    "$MIXED_QUOTED_ERR" 'Read 72 rows'
+MIXED_QUOTED_SCHEMA=$("$FINETYPE" profile -f "$MIXED_QUOTED" -o json-schema 2>/dev/null)
+assert_contains "mixed-EOL quoted-header prose keeps semicolon values whole" \
+    "$MIXED_QUOTED_SCHEMA" \
+    "cutting timber; transporting timber; and producing wood chips in the field"
+
+MIXED_APOS="$QUOTEDIR/prose_mixed_apostrophe.csv"
+{ printf "it's description\n"; tail -n +2 "$PROSE"; } > "$MIXED_APOS"
+MIXED_APOS_ERR=$("$FINETYPE" profile -f "$MIXED_APOS" -o json 2>&1 >/dev/null) || true
+assert_contains "mixed-EOL apostrophe-header prose profiles as one column" \
+    "$MIXED_APOS_ERR" "Found 1 columns: [\"it's description\"]"
+assert_contains "mixed-EOL apostrophe-header prose keeps exact row count" \
+    "$MIXED_APOS_ERR" 'Read 72 rows'
 rm -rf "$QUOTEDIR"
 
 

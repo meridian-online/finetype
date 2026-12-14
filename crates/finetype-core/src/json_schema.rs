@@ -195,8 +195,121 @@ pub fn emit_table_schema(
     Value::Object(schema)
 }
 
+/// Whether a DuckDB SQL type name is a numeric type.
+///
+/// Matches exact base type names (ignoring any `(p, s)` parameters) so
+/// non-numeric types whose names happen to contain `"INT"` (`INTERVAL`,
+/// `POINT`) are excluded.
+fn is_numeric_broad_type(broad_type: &str) -> bool {
+    let base = broad_type
+        .split('(')
+        .next()
+        .unwrap_or(broad_type)
+        .trim()
+        .to_ascii_uppercase();
+    matches!(
+        base.as_str(),
+        "TINYINT"
+            | "SMALLINT"
+            | "INTEGER"
+            | "INT"
+            | "BIGINT"
+            | "HUGEINT"
+            | "UTINYINT"
+            | "USMALLINT"
+            | "UINTEGER"
+            | "UBIGINT"
+            | "UHUGEINT"
+            | "FLOAT"
+            | "DOUBLE"
+            | "DECIMAL"
+            | "NUMERIC"
+    )
+}
+
+/// Whether a DuckDB transform casts raw column values directly as plain
+/// dot-decimal numbers (without stripping currency symbols, units, European
+/// decimal commas, or rescaling).
+///
+/// Text-formatted numeric labels (`finance.currency.*`, `finance.rate.*`,
+/// `representation.numeric.decimal_number_comma`, `percentage`, `si_number`,
+/// `height`, `weight`, `file_size`) rewrite formatted text into a number, so
+/// their raw CSV cells are formatted strings rather than plain numbers.
+fn is_plain_numeric_transform(transform: &str) -> bool {
+    let s = transform.trim().trim_end_matches(';').trim();
+
+    // Form 1: `{col}::<numeric_type>`
+    if let Some((lhs, rhs)) = s.split_once("::") {
+        return lhs.trim() == "{col}" && is_numeric_broad_type(rhs);
+    }
+
+    // Form 2: `CAST(<expr> AS <numeric_type>)` or `TRY_CAST(<expr> AS <numeric_type>)`
+    let inner = if s.len() >= 6
+        && s.is_char_boundary(5)
+        && s[..5].eq_ignore_ascii_case("CAST(")
+        && s.ends_with(')')
+    {
+        &s[5..s.len() - 1]
+    } else if s.len() >= 10
+        && s.is_char_boundary(9)
+        && s[..9].eq_ignore_ascii_case("TRY_CAST(")
+        && s.ends_with(')')
+    {
+        &s[9..s.len() - 1]
+    } else {
+        return false;
+    };
+
+    // Split `<expr> AS <numeric_type>` on the last ASCII whitespace-bounded `AS`.
+    let upper = inner.to_ascii_uppercase();
+    let Some(as_idx) = upper.rfind(" AS ") else {
+        return false;
+    };
+    let expr = inner[..as_idx].trim();
+    let target = inner[as_idx + 4..].trim();
+    if !is_numeric_broad_type(target) {
+        return false;
+    }
+
+    if expr == "{col}" {
+        return true;
+    }
+
+    // `REPLACE({col}, ',', '')` — plain dot-decimal with optional US thousands commas.
+    if expr.len() >= 9
+        && expr.is_char_boundary(8)
+        && expr[..8].eq_ignore_ascii_case("REPLACE(")
+        && expr.ends_with(')')
+    {
+        let args_str = &expr[8..expr.len() - 1];
+        // Split carefully: `','` itself contains a comma, so match the exact
+        // three-argument form `REPLACE({col}, ',', '')`.
+        let Some((arg0, rest)) = args_str.split_once(',') else {
+            return false;
+        };
+        let rest = rest.trim();
+        let Some(after_comma_lit) = rest.strip_prefix("','") else {
+            return false;
+        };
+        let Some(arg2) = after_comma_lit.trim().strip_prefix(',') else {
+            return false;
+        };
+        return arg0.trim() == "{col}" && arg2.trim() == "''";
+    }
+
+    false
+}
+
 /// Attach the `--stats` observed-data constraints + diagnostic extensions
 /// to a per-column property map.
+///
+/// Emits `minimum`/`maximum` only when the column's taxonomy definition has a
+/// numeric `broad_type` whose transform casts raw plain numbers directly (or
+/// has no transform) AND every observed non-null value parses directly as a
+/// finite `f64` without stripping commas. Formatted numeric labels
+/// (`finance.currency.*`, `finance.rate.*`, `decimal_number_comma`,
+/// `percentage`, etc.) and any column with unparseable raw values receive
+/// Unicode-character `minLength`/`maxLength` instead.
 fn attach_stats(
     prop: &mut serde_json::Map<String, Value>,
     col: &TableSchemaColumn<'_>,
@@ -218,32 +331,31 @@ fn attach_stats(
     let cardinality = unique.len();
     prop.insert("x-finetype-cardinality".into(), json!(cardinality));
 
-    let is_numeric = taxonomy
-        .get(col.label)
-        .and_then(|d| d.broad_type.as_ref())
-        .map(|bt| {
-            let bt_upper = bt.to_uppercase();
-            bt_upper.contains("INT")
-                || bt_upper.contains("DOUBLE")
-                || bt_upper.contains("FLOAT")
-                || bt_upper.contains("DECIMAL")
-                || bt_upper.contains("NUMERIC")
-        })
-        .unwrap_or(false);
+    let accepts_plain_numbers = taxonomy.get(col.label).is_some_and(|def| {
+        def.broad_type.as_deref().is_some_and(is_numeric_broad_type)
+            && def
+                .transform
+                .as_deref()
+                .is_none_or(is_plain_numeric_transform)
+    });
 
-    if is_numeric {
-        let mut nums: Vec<f64> = col
-            .values
+    let parsed_nums: Option<Vec<f64>> = if accepts_plain_numbers {
+        col.values
             .iter()
-            .filter_map(|v| v.replace(',', "").parse::<f64>().ok())
-            .collect();
+            .map(|v| v.trim().parse::<f64>().ok().filter(|n| n.is_finite()))
+            .collect()
+    } else {
+        None
+    };
+
+    if let Some(mut nums) = parsed_nums {
         if !nums.is_empty() {
             nums.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
             prop.insert("minimum".into(), json!(nums[0]));
             prop.insert("maximum".into(), json!(nums[nums.len() - 1]));
         }
     } else {
-        let lengths: Vec<usize> = col.values.iter().map(|v| v.len()).collect();
+        let lengths: Vec<usize> = col.values.iter().map(|v| v.chars().count()).collect();
         if let (Some(&min_len), Some(&max_len)) = (lengths.iter().min(), lengths.iter().max()) {
             prop.insert("minLength".into(), json!(min_len));
             prop.insert("maxLength".into(), json!(max_len));
@@ -760,5 +872,183 @@ identity.test.noicon:
             "an inferred property claimed to be nominated: {}",
             props["guessed"]
         );
+    }
+
+    #[test]
+    fn attach_stats_treats_formatted_numeric_labels_as_strings_not_numbers() {
+        let taxonomy = Taxonomy::from_directory(labels_path()).expect("load taxonomy");
+        let v = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        // amount_space with European decimal comma: must NOT strip ',' to 99999;
+        // must count Unicode chars (not UTF-8 bytes) so '1 234,56 €' (10 chars,
+        // 12 bytes) round-trips through validate_table.
+        let space_vals = v(&["999,99", "1 234,56 €"]);
+        // amount_comma with currency symbol and comma-decimal, plus dot-grouped thousands.
+        let comma_vals = v(&["€1.234,56", "999,99"]);
+        let comma_thousands = v(&["1.234", "2.500"]);
+        let code_prefix = v(&["USD 1,234.56", "EUR 1.234,56"]);
+        let yield_vals = v(&["+2.5%", "-1.25%"]);
+        let dec_comma = v(&["1.234", "2.500"]);
+        let file_sizes = v(&["1024", "1.5 MB", "2 GB"]);
+        let durations = v(&["PT30M", "P1Y6M"]);
+        let coords = v(&["40.7128,-74.0060", "51.5074,-0.1278"]);
+
+        let col = |name, label, values| TableSchemaColumn {
+            name,
+            label,
+            values,
+            null_count: 0,
+            unknown_reason: None,
+            nominated: false,
+        };
+        let cols = vec![
+            col("amt_space", "finance.currency.amount_space", &space_vals),
+            col("amt_comma", "finance.currency.amount_comma", &comma_vals),
+            col(
+                "amt_comma_k",
+                "finance.currency.amount_comma",
+                &comma_thousands,
+            ),
+            col(
+                "amt_code",
+                "finance.currency.amount_code_prefix",
+                &code_prefix,
+            ),
+            col("yld", "finance.rate.yield", &yield_vals),
+            col(
+                "dec_comma",
+                "representation.numeric.decimal_number_comma",
+                &dec_comma,
+            ),
+            col("size", "representation.file.file_size", &file_sizes),
+            col("dur", "datetime.duration.iso_8601", &durations),
+            col("pt", "geography.coordinate.coordinates", &coords),
+        ];
+
+        let schema = emit_table_schema(&cols, "t", "id", &taxonomy, true, 0);
+        let props = schema["properties"].as_object().expect("properties");
+
+        for (name, expected_min_len, expected_max_len) in [
+            ("amt_space", 6, 10),
+            ("amt_comma", 6, 9),
+            ("amt_comma_k", 5, 5),
+            ("amt_code", 12, 12),
+            ("yld", 5, 6),
+            ("dec_comma", 5, 5),
+            ("size", 4, 6),
+            ("dur", 5, 5),
+            ("pt", 15, 16),
+        ] {
+            let prop = props.get(name).unwrap_or_else(|| panic!("missing {name}"));
+            assert!(
+                prop.get("minimum").is_none() && prop.get("maximum").is_none(),
+                "{name} must not emit minimum/maximum: {prop}"
+            );
+            assert_eq!(
+                prop.get("minLength"),
+                Some(&json!(expected_min_len)),
+                "{name} minLength: {prop}"
+            );
+            assert_eq!(
+                prop.get("maxLength"),
+                Some(&json!(expected_max_len)),
+                "{name} maxLength: {prop}"
+            );
+        }
+
+        // Round-trip check: the Unicode-char minLength/maxLength emitted for
+        // `amt_space` must validate the very multi-byte values it was built from.
+        let headers = vec!["amt_space".to_string()];
+        let rows: Vec<Vec<Option<String>>> =
+            space_vals.iter().map(|s| vec![Some(s.clone())]).collect();
+        let single_schema = emit_table_schema(&cols[..1], "t", "id", &taxonomy, true, 0);
+        let res = crate::table_validator::validate_table(&headers, &rows, &single_schema)
+            .expect("validate_table compiles");
+        assert_eq!(
+            res.invalid_rows, 0,
+            "emitted --stats schema must accept its own multi-byte values: {:?}",
+            res.rejects
+        );
+    }
+
+    #[test]
+    fn attach_stats_emits_numeric_bounds_only_for_plain_parseable_numbers() {
+        let taxonomy = Taxonomy::from_directory(labels_path()).expect("load taxonomy");
+        let v = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+        let ints = v(&["42", "-17", "100"]);
+        let decs = v(&["3.14", "-0.5", "1000.001"]);
+        let lats = v(&["-33.8688", "51.5074"]);
+        let years = v(&["1999", "2024"]);
+        let sci = v(&["1.23e-4", "5E+6"]);
+        // Plain-numeric label whose raw cells include comma grouping or bad/non-finite cells:
+        // must fall back to minLength/maxLength rather than silently dropping or misparsing.
+        let decs_grouped = v(&["1,234.56", "999.99"]);
+        let decs_nan = v(&["1.0", "NaN"]);
+        let ints_dirty = v(&["1", "bad"]);
+        // VARCHAR label with digit strings must stay string stats.
+        let codes = v(&["001", "840"]);
+
+        let col = |name, label, values| TableSchemaColumn {
+            name,
+            label,
+            values,
+            null_count: 0,
+            unknown_reason: None,
+            nominated: false,
+        };
+        let cols = vec![
+            col("ints", "representation.numeric.integer_number", &ints),
+            col("decs", "representation.numeric.decimal_number", &decs),
+            col("lats", "geography.coordinate.latitude", &lats),
+            col("years", "datetime.component.year", &years),
+            col("sci", "representation.numeric.scientific_notation", &sci),
+            col(
+                "decs_grouped",
+                "representation.numeric.decimal_number",
+                &decs_grouped,
+            ),
+            col(
+                "decs_nan",
+                "representation.numeric.decimal_number",
+                &decs_nan,
+            ),
+            col(
+                "ints_dirty",
+                "representation.numeric.integer_number",
+                &ints_dirty,
+            ),
+            col("codes", "representation.identifier.numeric_code", &codes),
+        ];
+
+        let schema = emit_table_schema(&cols, "t", "id", &taxonomy, true, 0);
+        let props = schema["properties"].as_object().expect("properties");
+
+        for (name, expected_min, expected_max) in [
+            ("ints", -17.0, 100.0),
+            ("decs", -0.5, 1000.001),
+            ("lats", -33.8688, 51.5074),
+            ("years", 1999.0, 2024.0),
+            ("sci", 1.23e-4, 5e6),
+        ] {
+            let prop = props.get(name).unwrap_or_else(|| panic!("missing {name}"));
+            assert_eq!(prop.get("minimum"), Some(&json!(expected_min)), "{name}");
+            assert_eq!(prop.get("maximum"), Some(&json!(expected_max)), "{name}");
+        }
+
+        for (name, expected_min_len, expected_max_len) in [
+            ("decs_grouped", 6, 8),
+            ("decs_nan", 3, 3),
+            ("ints_dirty", 1, 3),
+            ("codes", 3, 3),
+        ] {
+            let prop = props.get(name).unwrap_or_else(|| panic!("missing {name}"));
+            assert!(
+                prop.get("minimum").is_none() && prop.get("maximum").is_none(),
+                "{name} must fall back to string lengths: {prop}"
+            );
+            assert_eq!(prop.get("minLength"), Some(&json!(expected_min_len)));
+            assert_eq!(prop.get("maxLength"), Some(&json!(expected_max_len)));
+        }
     }
 }

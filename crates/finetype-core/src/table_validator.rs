@@ -421,12 +421,14 @@ pub fn check_value_against_property(value: &str, property: &Value) -> ValueCheck
 // NULL DETECTION
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Returns true if the value should be treated as null.
+/// Returns true if the value should be treated as null: absent, empty, only
+/// space / tab / CR / LF, or `null` in any case. NBSP and other Unicode
+/// whitespace are data, so a cell of only NBSP is validated.
 fn is_null(value: &Option<String>) -> bool {
     match value {
         None => true,
         Some(s) => {
-            let trimmed = s.trim();
+            let trimmed = crate::fast_path::trim_sample(s);
             trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null")
         }
     }
@@ -913,6 +915,20 @@ mod tests {
         assert_eq!(age_col.valid, 0);
         assert_eq!(age_col.invalid, 0);
         assert_eq!(age_col.pass_rate, 1.0); // all null → no failures
+    }
+
+    #[test]
+    fn test_unicode_whitespace_is_not_null() {
+        let headers = vec!["age".into()];
+        let rows = vec![vec![s(" \t")], vec![s("\u{a0}")], vec![s("\u{2028}")]];
+        let schema = json!({
+            "type": "object",
+            "properties": { "age": { "type": "string", "pattern": "^[0-9]+$" } }
+        });
+        let result = validate_table(&headers, &rows, &schema).unwrap();
+        let age_col = result.columns.iter().find(|c| c.name == "age").unwrap();
+        assert_eq!(age_col.null, 1, "only the space/tab cell is null");
+        assert_eq!(age_col.invalid, 2, "NBSP and U+2028 cells are validated");
     }
 
     #[test]

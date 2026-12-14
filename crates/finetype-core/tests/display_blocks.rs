@@ -128,6 +128,9 @@ const TIME_EXCEPTIONS: &[(&str, &str)] = &[
     ("datetime.date.chinese_ymd", "%Y年%-m月%-d日"),
     ("datetime.date.korean_ymd", "%Y년 %-m월 %-d일"),
     ("datetime.period.quarter", "Q%q %Y"),
+    // DuckDB has no space-padded day, so the source reads it with `%-d`;
+    // d3's `%e` writes it space-padded as C asctime() does.
+    ("datetime.timestamp.ctime", "%a %b %e %H:%M:%S %Y"),
     ("technology.identifier.snowflake_id", "%Y-%m-%d %H:%M:%S.%L"),
 ];
 
@@ -148,6 +151,10 @@ const ROUND_TRIP_EXEMPT: &[(&str, &str)] = &[
     (
         "datetime.timestamp.iso_space_zulu",
         "source writes a literal Z; the specifier writes the offset",
+    ),
+    (
+        "datetime.timestamp.sql_utc",
+        "source writes a zone name (UTC/GMT); the specifier writes the offset",
     ),
 ];
 
@@ -255,7 +262,7 @@ fn every_temporal_definition_has_a_time_block() {
         .filter(|(k, d)| display_kind_for(k, d) == Some(DisplayKind::Time))
         .map(|(k, _)| k)
         .collect();
-    assert_eq!(temporal.len(), 80, "temporal definitions: {temporal:?}");
+    assert_eq!(temporal.len(), 85, "temporal definitions: {temporal:?}");
     let missing: Vec<&&String> = temporal
         .iter()
         .filter(|k| {
@@ -352,6 +359,31 @@ fn time_specifiers_round_trip() {
     );
     assert_eq!(
         checked,
-        80 - TIME_EXCEPTIONS.len() - ROUND_TRIP_EXEMPT.len()
+        85 - TIME_EXCEPTIONS.len() - ROUND_TRIP_EXEMPT.len()
     );
+}
+
+#[test]
+fn ctime_display_writes_every_sample_back_unchanged() {
+    let t = taxonomy();
+    let def = t
+        .definitions()
+        .find(|(k, _)| *k == "datetime.timestamp.ctime")
+        .map(|(_, d)| d)
+        .expect("ctime is defined");
+    let spec = def
+        .display
+        .as_ref()
+        .and_then(|d| d.time.as_deref())
+        .unwrap();
+    let source = duckdb_to_chrono(def.format_string.as_deref().unwrap());
+    let samples: Vec<&str> = def.samples.iter().filter_map(|v| v.as_str()).collect();
+    assert!(
+        samples.iter().any(|s| s.contains("  ")),
+        "ctime needs a single-digit-day sample: {samples:?}"
+    );
+    for sample in samples {
+        let (naive, _) = parse_moment(sample, &source).unwrap();
+        assert_eq!(naive.format(&d3_to_chrono(spec)).to_string(), sample);
+    }
 }

@@ -1,0 +1,17 @@
+stratum,true_type,predicted_type,columns
+canonical,datetime.timestamp.iso_8601,datetime.timestamp.iso_8601,30
+canonical,datetime.timestamp.iso_seconds,datetime.timestamp.iso_seconds,30
+canonical,datetime.timestamp.iso_space_zulu,datetime.timestamp.iso_space_zulu,30
+canonical,datetime.timestamp.sql_standard,datetime.timestamp.sql_standard,30
+colon_offset,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_8601_offset,15
+colon_offset,datetime.timestamp.rfc_3339,datetime.timestamp.rfc_3339,15
+compact_offset,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_8601_offset,5
+compact_offset,datetime.timestamp.rfc_3339,datetime.timestamp.rfc_3339,5
+lowercase_t,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_8601_offset,3
+lowercase_t,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_8601_millis_offset,2
+lowercase_z,datetime.timestamp.rfc_3339,representation.identifier.alphanumeric_id,3
+lowercase_z,datetime.timestamp.rfc_3339,datetime.timestamp.rfc_3339,1
+lowercase_z,datetime.timestamp.rfc_3339,unknown,1
+short_offset,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_8601_offset,3
+short_offset,datetime.timestamp.iso_8601_offset,datetime.timestamp.iso_seconds,2
+spaced_offset,datetime.timestamp.rfc_3339,datetime.timestamp.rfc_3339,5

@@ -2199,3 +2199,72 @@ fn abbreviated_month_full_name_column_is_vetoed() {
         "a column of full month names is vetoed: {veto:?}"
     );
 }
+
+/// `label_validates_sample` trims only space, tab, LF and CR before calling
+/// `passes_detector_or_rule`, so NBSP, U+2028 and form feed reach the rule and
+/// detector intact. A JSON column padded with those is neither confirmed by the
+/// sample gate nor settled by `ceded_leaf_recovery`.
+#[test]
+fn sample_gate_and_ceded_recovery_refuse_non_rfc_whitespace_padding() {
+    let tax = super::shipped_taxonomy();
+    assert!(label_validates_sample(
+        &tax,
+        "container.object.json",
+        &v(&[" \t{\"a\": 1}\r\n", " {\"b\": 2} "])
+    ));
+    for padded in [
+        "\u{a0}{\"a\": 1}\u{a0}",
+        "{\"a\": 1}\u{2028}",
+        "\x0c{\"a\": 1}\x0c",
+    ] {
+        let col: Vec<String> = vec![padded.to_string(); 40];
+        assert!(
+            !label_validates_sample(&tax, "container.object.json", &col),
+            "sample gate should reject {padded:?}"
+        );
+        let mut cc = ColumnClassifier::with_defaults(Box::new(
+            crate::inference::MockClassifier::new("unknown"),
+        ));
+        cc.set_taxonomy(super::shipped_taxonomy());
+        let r = cc
+            .compose_from_sense("payload", &col, "representation.text.plain_text", 1.0)
+            .unwrap();
+        assert_ne!(
+            r.label, "container.object.json",
+            "ceded_leaf_recovery should not settle {padded:?} as json (rule: {:?})",
+            r.disambiguation_rule
+        );
+    }
+
+    // Ordinary RFC whitespace padding still recovers as json.
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    let rfc_col: Vec<String> = vec![" \t{\"a\": 1}\r\n".to_string(); 40];
+    let r = cc
+        .compose_from_sense("payload", &rfc_col, "representation.text.plain_text", 1.0)
+        .unwrap();
+    assert_eq!(
+        r.label, "container.object.json",
+        "RFC-padded json should still recover (rule: {:?})",
+        r.disambiguation_rule
+    );
+
+    // Non-JSON anchored rules also see NBSP/U+2028 intact.
+    let triple_a = triple_a_taxonomy();
+    assert!(label_validates_sample(
+        &triple_a,
+        LEAF,
+        &v(&[" AAA ", "\tBBB\r\n"])
+    ));
+    assert!(!label_validates_sample(
+        &triple_a,
+        LEAF,
+        &v(&["\u{a0}AAA\u{a0}", "\u{a0}BBB\u{a0}"])
+    ));
+    assert!(!label_validates_sample(
+        &triple_a,
+        LEAF,
+        &v(&["AAA\u{2028}", "BBB\u{2028}"])
+    ));
+}

@@ -24,7 +24,20 @@ use std::collections::HashSet;
 use crate::discrimination::detector_for;
 use crate::discrimination::passes_detector_or_rule;
 use crate::taxonomy::Taxonomy;
-use crate::validator::{resolve_label_validator, validate_column_for_label, InvalidStrategy};
+use crate::validator::{
+    resolve_label_validator, validate_column_for_label, CompiledValidator, InvalidStrategy,
+    QuarantinedValue,
+};
+
+/// Natural-language datetime labels whose universal rule is ASCII/English-only
+/// while `validation_by_locale` holds the non-English Unicode CLDR forms.
+/// Scoped explicitly so numeric-bounded universal vetoes (notably
+/// `geography.address.postal_code`'s `maximum: 99999`) are never relaxed.
+const LOCALE_VETO_RESCUE_LABELS: &[&str] = &[
+    "datetime.date.long_full_month",
+    "datetime.component.month_name",
+    "datetime.component.day_of_week",
+];
 
 /// The canonical pass-rate veto threshold — matches `ydf_prediction_gated`
 /// (a prediction is vetoed when fewer than half its sample values pass the
@@ -53,11 +66,14 @@ pub struct ValidationVeto {
     /// evidence either way — never vetoed).
     ///
     /// This is the veto's evidence, surfaced as the profile JSON's
-    /// `validation_pass_rate`. For a type with a discrimination detector
-    /// (see `discrimination::detector_for`) it counts a value only when it passes the published
-    /// rule and that detector, which is stricter
-    /// than the published rule, so it can differ from what `finetype validate`
-    /// reports for the same column.
+    /// `validation_pass_rate`. It can differ from what `finetype validate`
+    /// reports for the same column in two cases: for a type with a
+    /// discrimination detector (see `discrimination::detector_for`), a value
+    /// counts only when it passes both the published rule and that stricter
+    /// detector; for the natural-language datetime labels listed in
+    /// `LOCALE_VETO_RESCUE_LABELS`, a value rejected by the ASCII/English
+    /// universal rule still counts when any `validation_by_locale` rule
+    /// accepts it.
     pub pass_rate: Option<f64>,
     /// HARD veto: pass-rate is below threshold AND the label is on the
     /// audited-safe allowlist, or the label has a parse format and no value
@@ -115,10 +131,14 @@ pub fn evaluate_validation_veto(
                 .count();
             (valid, result.stats.valid_count + result.stats.invalid_count)
         }
-        None => (
-            result.stats.valid_count,
-            result.stats.valid_count + result.stats.invalid_count,
-        ),
+        None => {
+            let mut valid = result.stats.valid_count;
+            let checked = result.stats.valid_count + result.stats.invalid_count;
+            if !result.quarantined.is_empty() && LOCALE_VETO_RESCUE_LABELS.contains(&label) {
+                valid += count_locale_rescued(&result.quarantined, label, taxonomy);
+            }
+            (valid, checked)
+        }
     };
     if checked == 0 {
         return ValidationVeto::inert();
@@ -144,10 +164,47 @@ pub fn evaluate_validation_veto(
     }
 }
 
+/// Count quarantined values accepted by at least one `validation_by_locale`
+/// validator for `label`. Uses the taxonomy's compiled locale cache when
+/// populated and compiles on demand only as a cold fallback.
+fn count_locale_rescued(
+    quarantined: &[QuarantinedValue],
+    label: &str,
+    taxonomy: &Taxonomy,
+) -> usize {
+    let owned: Vec<CompiledValidator>;
+    let validators: Vec<&CompiledValidator> =
+        if let Some(cached) = taxonomy.get_locale_validators(label) {
+            cached.values().collect()
+        } else if let Some(locale_map) = taxonomy
+            .get(label)
+            .and_then(|d| d.validation_by_locale.as_ref())
+        {
+            owned = locale_map
+                .values()
+                .filter_map(|v| CompiledValidator::new_for_label(v, label).ok())
+                .collect();
+            owned.iter().collect()
+        } else {
+            return 0;
+        };
+
+    if validators.is_empty() {
+        return 0;
+    }
+    quarantined
+        .iter()
+        .filter(|q| validators.iter().any(|c| c.is_valid(&q.value)))
+        .count()
+}
+
 /// Whether a column vetoed off a date or time label still reads as a date or
-/// time: at least [`VETO_THRESHOLD`] of its values pass the validation of
-/// another `datetime` label that carries a parse format. Such a column is a
-/// date in a format the prediction got wrong, not an identifier or a word, so
+/// time: either at least [`VETO_THRESHOLD`] of its values pass the validation
+/// of another `datetime` label that carries a parse format, or at least
+/// [`VETO_THRESHOLD`] of its values look like a timestamp (a valid clock time
+/// beside a delimited date or an English month name, even when no taxonomy leaf
+/// matches). Such a column is a date or timestamp in a format the prediction
+/// got wrong or the taxonomy does not carry, not an identifier or a word, so
 /// the caller keeps it `unknown` rather than apply [`veto_shape_fallback`].
 /// Always `false` for a vetoed label outside `datetime`.
 pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: &Taxonomy) -> bool {
@@ -165,7 +222,7 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
     {
         return false;
     }
-    taxonomy.definitions().any(|(label, def)| {
+    let matches_known_leaf = taxonomy.definitions().any(|(label, def)| {
         let Some(format) = def.format_string.as_deref() else {
             return false;
         };
@@ -186,7 +243,59 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
             })
             .count();
         passing as f64 / present.len() as f64 >= VETO_THRESHOLD
-    })
+    });
+    if matches_known_leaf {
+        return true;
+    }
+
+    // Also keep unrepresented timestamp shapes out of the `alphanumeric_id`
+    // fallback: a column vetoed off `datetime.*` whose values carry a valid
+    // clock time beside a date or month name (e.g. `January 31, 2015 6:30 PM`,
+    // `12/10/2020, 10:22:47.092 AM`, `04 Feb 15:00`) is an untyped timestamp,
+    // not an identifier.
+    let ts_like = present
+        .iter()
+        .filter(|v| looks_like_timestamp(v.trim()))
+        .count();
+    ts_like as f64 / present.len() as f64 >= VETO_THRESHOLD
+}
+
+/// Whether a single string carries a valid clock time (`H:MM` or `HH:MM:SS`,
+/// with optional fractional seconds) paired with either a delimited date or an
+/// English month name. Used only after a `datetime.*` prediction is hard-vetoed,
+/// to keep long-tail timestamps `unknown` instead of mislabelling them as
+/// `representation.identifier.alphanumeric_id`.
+fn looks_like_timestamp(v: &str) -> bool {
+    use std::sync::OnceLock;
+    static CLOCK_RE: OnceLock<regex::Regex> = OnceLock::new();
+    static DATE_RE: OnceLock<regex::Regex> = OnceLock::new();
+    static MONTH_RE: OnceLock<regex::Regex> = OnceLock::new();
+    let clock_re = CLOCK_RE.get_or_init(|| {
+        regex::Regex::new(
+            r"(?:^|[\sT,@|])(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:$|[\sZz+-]|[APap][Mm]\b)",
+        )
+        .expect("timestamp clock regex compiles")
+    });
+    let date_re = DATE_RE.get_or_init(|| {
+        regex::Regex::new(r"(?:^|[^\d])(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})(?:$|[^\d])")
+            .expect("timestamp date regex compiles")
+    });
+    let month_re = MONTH_RE.get_or_init(|| {
+        regex::Regex::new(
+            r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b",
+        )
+        .expect("timestamp month regex compiles")
+    });
+
+    let has_clock = clock_re.captures_iter(v).any(|c| {
+        let h = c[1].parse::<u32>().unwrap_or(u32::MAX);
+        let m = c[2].parse::<u32>().unwrap_or(u32::MAX);
+        let s = c
+            .get(3)
+            .map_or(0, |g| g.as_str().parse::<u32>().unwrap_or(u32::MAX));
+        h <= 23 && m <= 59 && s <= 60
+    });
+    has_clock && (date_re.is_match(v) || month_re.is_match(v))
 }
 
 /// Whether a value parses under a taxonomy format with every field in range: a
@@ -203,18 +312,29 @@ pub fn reads_as_other_datetime(vetoed: &str, values: &[Option<&str>], taxonomy: 
 /// A format with a `.%f` fraction also reads a whole-second value, as the
 /// transforms do (`pg_short_offset`'s rule admits `2022-01-06 18:00:00+03`, and
 /// its transform tries the fraction-less format first).
-fn parses_under(value: &str, format: &str) -> bool {
-    let parses = |format: &str| {
+pub(crate) fn parses_under(value: &str, format: &str) -> bool {
+    let parses = |val: &str, format: &str| {
         let format = format.replace("%g", "%3f").replace("%z", "%#z");
         let mut parsed = chrono::format::Parsed::new();
         chrono::format::parse(
             &mut parsed,
-            value,
+            val,
             chrono::format::StrftimeItems::new(&format),
         )
         .is_ok()
     };
-    parses(format) || (format.contains(".%f") && parses(&format.replace(".%f", "")))
+    if let Some(prefix_fmt) = format.strip_suffix(" %Z") {
+        if let Some(prefix_val) = value
+            .strip_suffix(" UTC")
+            .or_else(|| value.strip_suffix(" GMT"))
+        {
+            return parses(prefix_val, prefix_fmt)
+                || (prefix_fmt.contains(".%f")
+                    && parses(prefix_val, &prefix_fmt.replace(".%f", "")));
+        }
+        return false;
+    }
+    parses(value, format) || (format.contains(".%f") && parses(value, &format.replace(".%f", "")))
 }
 
 /// Fallback label for a HARD-vetoed column, decided from value shape alone
@@ -534,6 +654,30 @@ identity.person.gender_code:
         let mut tax = Taxonomy::from_directory(dir.join("labels")).expect("load labels");
         tax.compile_validators();
         tax
+    }
+
+    #[test]
+    fn loinc_veto_is_hard_and_order_numbers_fall_back_to_an_id() {
+        // Order numbers the model reads as LOINC match LOINC's pattern on no
+        // value. LOINC is on the allowlist (measured by a corpus census, see
+        // scripts/loinc_veto_census.py), so the label goes and the column is
+        // typed by its shape.
+        let safe = audited_safe_labels();
+        let tax = real_taxonomy();
+        let orders = opts(&["ORD-93810", "ORD-38657", "ORD-65392", "ORD-15695"]);
+        let veto = evaluate_validation_veto("identity.medical.loinc", &orders, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "loinc is audited-safe => hard veto");
+        assert_eq!(
+            veto_shape_fallback(&orders),
+            Some("representation.identifier.alphanumeric_id")
+        );
+        // Genuine LOINC codes keep the label.
+        let codes = opts(&["2951-2", "718-7", "4548-4", "14749-6"]);
+        let veto = evaluate_validation_veto("identity.medical.loinc", &codes, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(1.0));
+        assert!(!veto.vetoed);
+        assert!(!veto.advisory_low);
     }
 
     #[test]
@@ -866,5 +1010,177 @@ identity.person.gender_code:
         ];
         vals.extend_from_slice(&["a", "b", "c", "d", "e", "f", "g"]);
         assert_eq!(veto_shape_fallback(&opts(&vals)), None);
+    }
+
+    #[test]
+    fn unrepresented_timestamps_read_as_other_datetime_while_ids_do_not() {
+        let tax = real_taxonomy();
+        // Long-tail timestamps with no taxonomy leaf must stay unknown rather than
+        // falling back to alphanumeric_id after a date veto.
+        for ts_col in [
+            &["January 31, 2015 6:30 PM", "February 1, 2015 9:15 AM"][..],
+            &["12/10/2020, 10:22:47.092 AM", "12/11/2020, 11:05:12.001 PM"][..],
+            &["May 22, 2020 @ 18:44:02.398", "May 23, 2020 @ 09:12:00.100"][..],
+            &["04 Feb 15:00", "11 Feb 12:30", "18 Feb 17:30"][..],
+            &[
+                "2014-09-08T20:58:08.051000000",
+                "2014-09-09T21:00:00.000000000",
+            ][..],
+            &[
+                "Tue Mar 17 18:52:25 GMT+06:00 2020",
+                "Wed Mar 18 09:10:00 GMT+06:00 2020",
+            ][..],
+        ] {
+            assert!(
+                reads_as_other_datetime("datetime.date.short_dmy", &opts(ts_col), &tax),
+                "expected timestamp shape to stay unknown: {ts_col:?}"
+            );
+        }
+
+        // Genuine alphanumeric identifiers still fall through to alphanumeric_id.
+        for id_col in [
+            &[
+                "2012-APHIS-02330-F",
+                "2012-APHIS-02331-F",
+                "2013-APHIS-00100-F",
+            ][..],
+            &["CVE-2020-24977", "CVE-2020-24978", "CVE-2021-10001"][..],
+            &["C234793915620", "C234793915621", "C234793915622"][..],
+            &["20160209BOSMIL-0", "20160210BOSMIL-1", "20160211BOSMIL-2"][..],
+            &["NYT_ENG_20020414.0071", "NYT_ENG_20020415.0072"][..],
+        ] {
+            assert!(
+                !reads_as_other_datetime("datetime.date.short_dmy", &opts(id_col), &tax),
+                "expected id column to fall through: {id_col:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn long_full_month_accented_columns_pass_veto_via_locale_validators() {
+        let safe = audited_safe_labels();
+        let mut tax_cached = real_taxonomy();
+        tax_cached.compile_locale_validators();
+        // Also test without compile_locale_validators() to exercise the on-demand fallback.
+        let tax_uncached = real_taxonomy();
+
+        let passing_columns: &[(&str, &[&str])] = &[
+            (
+                "French accented months",
+                &["1 février 2024", "15 août 2024", "25 décembre 2024"],
+            ),
+            (
+                "French mixed accented and plain months",
+                &["15 janvier 2024", "1 février 2024", "15 août 2024"],
+            ),
+            (
+                "German umlaut months",
+                &["3. März 2024", "15. Januar 2024", "20. Dezember 2024"],
+            ),
+            (
+                "Spanish and Portuguese preposition forms",
+                &[
+                    "15 de enero de 2024",
+                    "3 de março de 2024",
+                    "5 de setiembre de 2024",
+                ],
+            ),
+            (
+                "Polish, Czech and Russian forms",
+                &["15 września 2024", "3. března 2024", "15 января 2024 г."],
+            ),
+        ];
+
+        for (desc, col) in passing_columns {
+            for (mode, tax) in [("cached", &tax_cached), ("uncached", &tax_uncached)] {
+                let veto = evaluate_validation_veto(
+                    "datetime.date.long_full_month",
+                    &opts(col),
+                    tax,
+                    &safe,
+                );
+                assert_eq!(
+                    veto.pass_rate,
+                    Some(1.0),
+                    "{desc} ({mode}) should pass at 100%"
+                );
+                assert!(!veto.vetoed, "{desc} ({mode}) must not be vetoed");
+                assert!(
+                    !veto.advisory_low,
+                    "{desc} ({mode}) must not be advisory_low"
+                );
+            }
+        }
+
+        let junk = opts(&["not a date", "foo bar", "baz qux"]);
+        let veto =
+            evaluate_validation_veto("datetime.date.long_full_month", &junk, &tax_cached, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "non-dates must still be hard-vetoed");
+    }
+
+    #[test]
+    fn day_of_week_and_month_name_locale_columns_pass_veto() {
+        let safe = audited_safe_labels();
+        let mut tax = real_taxonomy();
+        tax.compile_locale_validators();
+
+        // day_of_week is audited-safe: non-English weekdays pass via locale enums,
+        // while non-weekday strings are still hard-vetoed.
+        for col in [
+            &["lundi", "mardi", "mercredi", "jeudi"][..],
+            &["Montag", "Dienstag", "Mittwoch", "Donnerstag"][..],
+            &["понедельник", "вторник", "среда"][..],
+        ] {
+            let veto =
+                evaluate_validation_veto("datetime.component.day_of_week", &opts(col), &tax, &safe);
+            assert_eq!(veto.pass_rate, Some(1.0), "{col:?} should pass at 100%");
+            assert!(!veto.vetoed, "{col:?} must not be vetoed");
+            assert!(!veto.advisory_low, "{col:?} must not be advisory_low");
+        }
+        let junk_days = opts(&["alpha", "beta", "gamma"]);
+        let veto =
+            evaluate_validation_veto("datetime.component.day_of_week", &junk_days, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(veto.vetoed, "non-weekdays must still be hard-vetoed");
+
+        // month_name is not audited-safe: non-English months pass at 100% (no
+        // advisory_low), while non-month strings remain advisory_low.
+        for col in [
+            &["janvier", "février", "août", "décembre"][..],
+            &["Januar", "März", "Oktober", "Dezember"][..],
+        ] {
+            let veto =
+                evaluate_validation_veto("datetime.component.month_name", &opts(col), &tax, &safe);
+            assert_eq!(veto.pass_rate, Some(1.0), "{col:?} should pass at 100%");
+            assert!(!veto.vetoed);
+            assert!(!veto.advisory_low, "{col:?} must not be advisory_low");
+        }
+        let junk_months = opts(&["alpha", "beta", "gamma"]);
+        let veto =
+            evaluate_validation_veto("datetime.component.month_name", &junk_months, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(!veto.vetoed);
+        assert!(veto.advisory_low, "non-months must remain advisory_low");
+    }
+
+    #[test]
+    fn postal_code_six_digit_numbers_still_hard_veto() {
+        // postal_code's universal rule carries `maximum: 99999` to veto 6-digit
+        // numeric columns (salaries, IDs). The locale veto rescue must stay
+        // scoped to natural-language datetime labels so postal_code's audited
+        // hard veto is unchanged even with locale validators compiled.
+        let safe = audited_safe_labels();
+        let mut tax = real_taxonomy();
+        tax.compile_locale_validators();
+
+        let six_digit = opts(&["123456", "654321", "112000", "245000"]);
+        let veto =
+            evaluate_validation_veto("geography.address.postal_code", &six_digit, &tax, &safe);
+        assert_eq!(veto.pass_rate, Some(0.0));
+        assert!(
+            veto.vetoed,
+            "6-digit numeric column predicted as postal_code must still hard-veto"
+        );
     }
 }

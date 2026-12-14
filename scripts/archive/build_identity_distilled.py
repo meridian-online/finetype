@@ -3,7 +3,7 @@
 2026-06-18-identity-header-hint-fortification ac-02).
 
 Additive over the v3 distilled base — the EXACT base the shipped v19 trained on
-(overnight_v19_paired.sh: DISTILLED_FILE=output/distillation-v3/sherlock_distilled.csv.gz)
+(the v19 training script, now removed: DISTILLED_FILE=output/distillation-v3/sherlock_distilled.csv.gz)
 — so the only training delta vs v19 is the identity additions, and the drift
 proxy's drift-from-v19 isolates the identity effect rather than a base mismatch.
 

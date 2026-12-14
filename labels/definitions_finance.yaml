@@ -30,13 +30,15 @@
 finance.banking.swift_bic:
   title: "SWIFT/BIC"
   description: >
-    The SWIFT or BIC code that names a bank in international transfers, such as
-    DEUTDEFF. You'll meet it on payment instructions and supplier bank details.
+    The SWIFT or BIC code that names a bank or other business, such as DEUTDEFF.
+    You'll meet it on payment instructions and supplier bank details.
 
-    Society for Worldwide Interbank Financial Telecommunication code (also called
-    Bank Identifier Code). 8 or 11 character code identifying financial institutions.
-    Format: 4-letter bank code + 2-letter country code (ISO 3166) + 2-character
-    location code + optional 3-character branch code.
+    Society for Worldwide Interbank Financial Telecommunication code (ISO 9362
+    Business Identifier Code, formerly Bank Identifier Code). 8 or 11 character
+    code identifying financial and non-financial institutions: the 2009 update
+    of ISO 9362 broadened its scope beyond banks. Format: 4-letter institution
+    (bank) code + 2-letter country code (ISO 3166) + 2-character location code
+    + optional 3-character branch code.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -62,7 +64,9 @@ finance.banking.swift_bic:
     - "BOFAUS3N"
   icon: building-bank
   canonical: "https://www.iso.org/standard/84108.html"
-  references: null
+  references:
+    - title: "ISO 9362 (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/ISO_9362"
   notes: >
     New in v2. SWIFT/BIC codes are used for international wire transfers.
     8-character codes identify the head office; 11-character codes include a
@@ -550,13 +554,17 @@ finance.securities.isin:
 finance.securities.sedol:
   title: "SEDOL"
   description: >
-    A SEDOL, the seven-character code for a security listed in the UK or
-    Ireland, such as B0WNLY7. You'll meet it in UK fund, holdings and trade
-    data.
+    A SEDOL, the seven-character code the London Stock Exchange issues to
+    identify a security, such as B0WNLY7. You'll meet it in UK fund, holdings
+    and trade data.
 
-    Stock Exchange Daily Official List code. 7-character identifier for
-    UK and Irish securities. Format: 6 alphanumeric characters + 1 check digit
-    (weighted sum with weights 1,3,1,7,3,9 mod 10).
+    Stock Exchange Daily Official List code. 7-character identifier issued by
+    the London Stock Exchange (LSEG) for securities worldwide, not only UK
+    and Irish ones: equities, fixed income, funds, exchange-traded products,
+    indexes, structured products, warrants, certificates and digital assets.
+    One SEDOL is allocated per country, for the place of listing or, where a
+    security is not listed, the place of trade. Format: 6 alphanumeric
+    characters + 1 check digit (weighted sum with weights 1,3,1,7,3,9 mod 10).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -577,7 +585,9 @@ finance.securities.sedol:
     - "B0WNLY7"
     - "3134865"
   icon: chart-line
-  references: null
+  references:
+    - title: "SEDOL Masterfile FAQs (LSEG)"
+      link: "https://www.lseg.com/content/dam/lseg/en_us/documents/sedol/sedol-masterfile-faqs-170321.pdf"
   notes: >
     New in v2. SEDOL codes never contain vowels (to avoid forming words).
     The check digit is computed as (10 - (weighted_sum mod 10)) mod 10
@@ -777,10 +787,17 @@ finance.banking.bsb:
     An Australian BSB number, six digits written ###-###, that identifies a bank
     branch. You'll meet it beside account numbers in Australian payment data.
 
-    Australian Bank-State-Branch number. 6-digit identifier formatted as
-    ###-### that identifies a bank branch in the Australian financial system.
-    First two digits identify the bank, third digit identifies the state,
-    last three digits identify the branch.
+    Australian Bank-State-Branch number. A six-digit code, usually presented
+    as nnn-nnn, that identifies a branch in the Australian financial system.
+    In the traditional structure the first two digits identify the bank, the
+    third digit the state and the last three digits the branch, but not every
+    institution follows it. Building societies and credit unions often do not
+    follow the traditional state and branch structure: many use an
+    intermediary, so the bank part names the intermediary (80 is Cuscal) and
+    the state and branch parts name the society or credit union. Some
+    institutions use one BSB regardless of branch or state: Bendigo Bank uses
+    633-000 nationally, and Suncorp Bank uses 484-799 for all deposit
+    accounts. The third digit therefore does not reliably name a state.
   designation: locale_specific
   locales: [EN_AU]
   broad_type: VARCHAR
@@ -806,12 +823,18 @@ finance.banking.bsb:
     - "063-010"
     - "013-252"
   icon: building-bank
-  references: null
+  references:
+    - title: "Bank state branch (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Bank_state_branch"
   notes: >
     New in taxonomy expansion. BSB numbers are used in Australian
-    domestic payments (BECS). The hyphen in position 4 is always present.
-    Bank codes: 01=ANZ, 03=WBC, 06=CBA, 08=NAB, 01x=other. State: 2=NSW,
-    3=VIC, 4=QLD, 5=SA, 6=WA, 7=TAS.
+    domestic payments (BECS). The BSB is a six-digit code, usually presented
+    as nnn-nnn; the validation pattern accepts only the hyphenated form, so a
+    column of bare six-digit BSBs does not match it. Bank codes: 01=ANZ,
+    03 or 73=WBC, 06 or 76=CBA, 08 or 78=NAB. Where a bank still uses state
+    codes, the third digit is the state: 2=NSW and ACT, 3=VIC, 4=QLD, 5=SA
+    and NT, 6=WA, 7=TAS, 8 and 9=intermediary. The state_code decomposition
+    reads that digit whether or not the institution uses it as a state.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: crypto
@@ -825,8 +848,12 @@ finance.crypto.bitcoin_address:
     A Bitcoin address, the string a payment is sent to, starting with 1, 3 or
     bc1. You'll meet it in exchange exports, wallets and blockchain data.
 
-    Bitcoin wallet address. P2PKH format starts with 1, P2SH with 3, P2WPKH with bc1.
-    26-35 characters. Base58Check encoding.
+    Bitcoin wallet address. Legacy P2PKH addresses start with 1 and P2SH
+    addresses with 3; both are Base58Check-encoded and 26-35 characters long.
+    Native SegWit addresses start with bc1. Version 0 witness addresses are
+    Bech32-encoded (BIP 173) and always 42 characters (P2WPKH) or 62
+    characters (P2WSH); later witness versions, such as Taproot (bc1p), use
+    Bech32m (BIP 350).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -843,15 +870,24 @@ finance.crypto.bitcoin_address:
   tier: [VARCHAR, payment]
   aliases: null
   samples:
-    - "1A1z7agoat2GPFH7pPPPP..."
+    - "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa"
     - "3J98t1WpEZ73CNmYviecrnyiWrnqRhWNLy"
     - "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
   icon: coin
-  references: null
+  references:
+    - title: "BIP 173: Base32 address format for native v0-16 witness outputs"
+      link: "https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki"
+    - title: "BIP 350: Bech32m format for v1+ witness addresses"
+      link: "https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki"
+    - title: "Invoice address (Bitcoin Wiki)"
+      link: "https://en.bitcoin.it/wiki/Invoice_address"
   notes: >
     v1 migration: Was payment.bitcoin_address. Pattern covers P2PKH (1..),
-    P2SH (3..), P2WPKH (bc1...). Addresses are not case-sensitive but typically
-    use mixed case for checksums.
+    P2SH (3..) and bc1 witness addresses. Old-style Base58 addresses (1.. and
+    3..) are case-sensitive: their mixed case is part of the address, so
+    changing it gives a different, invalid address. bc1 addresses
+    must be all lowercase or all uppercase, never mixed; the validation
+    pattern accepts only the lowercase form.
 
 finance.crypto.ethereum_address:
   title: "Ethereum Address"
@@ -988,9 +1024,12 @@ finance.currency.amount_space:
     A money amount grouped in thousands by spaces, with a comma for decimals,
     such as 1 234,56 €. You'll meet it in French, Polish and Czech data.
 
-    European variant using thin space or regular space for thousands
-    grouping, comma for decimal, symbol as suffix. French, Polish,
-    Czech formatting convention. Watch for NBSP (U+00A0).
+    European variant using a space for thousands grouping, comma for
+    decimal, symbol as suffix. French, Polish, Czech formatting convention.
+    The grouping space may be a plain space, a no-break space (U+00A0) or a
+    narrow no-break space (U+202F): CLDR 34 changed the French grouping
+    separator from U+00A0 to U+202F, so French amounts formatted from CLDR
+    34 or later group with U+202F.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DECIMAL
@@ -1000,14 +1039,14 @@ finance.currency.amount_space:
     number: ",.2f"
     money: true
   format_string: null
-  transform: "CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[€$£¥₹₩₿\\p{Sc}]', '', 'g'), '[\\s\\x{00A0}]+', '', 'g'), ',', '.'), '\\.$', '') AS DECIMAL(18,2))"
+  transform: "CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[€$£¥₹₩₿\\p{Sc}]', '', 'g'), '[\\s\\x{00A0}\\x{202F}]+', '', 'g'), ',', '.'), '\\.$', '') AS DECIMAL(18,2))"
   transform_ext: null
   decompose:
     symbol: "REGEXP_EXTRACT({col}, '([€$£¥₹₩₿\\p{Sc}]+)', 1)"
-    numeric_value: "CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[€$£¥₹₩₿\\p{Sc}]', '', 'g'), '[\\s\\x{00A0}]+', '', 'g'), ',', '.'), '\\.$', '') AS DECIMAL(18,2))"
+    numeric_value: "CAST(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE(REGEXP_REPLACE({col}, '[€$£¥₹₩₿\\p{Sc}]', '', 'g'), '[\\s\\x{00A0}\\x{202F}]+', '', 'g'), ',', '.'), '\\.$', '') AS DECIMAL(18,2))"
   validation:
     type: string
-    pattern: "^-?[0-9]{1,3}([\\s\u00A0][0-9]{3})*(,[0-9]{1,2})?\\s?[€$£¥₹₩₿\\p{Sc}]?$"
+    pattern: "^-?[0-9]{1,3}([\\s\u00A0\u202F][0-9]{3})*(,[0-9]{1,2})?[\\s\u00A0\u202F]?[€$£¥₹₩₿\\p{Sc}]?$"
   tier: [VARCHAR, currency]
   aliases: [amount_space_sep, fr_amount]
   samples:
@@ -1016,10 +1055,14 @@ finance.currency.amount_space:
     - "-1 234,56 €"
     - "10 000,00 €"
   icon: cash
-  references: null
+  references:
+    - title: "CLDR 34 release note"
+      link: "https://cldr.unicode.org/index/downloads/cldr-34"
   notes: >
     New in format coverage expansion. French/Polish/Czech convention.
-    Must handle both regular space and NBSP (U+00A0) as grouping separator.
+    Handles a regular space, NBSP (U+00A0) and narrow NBSP (U+202F) as the
+    grouping separator and before the symbol. U+202F is spelled out in the
+    pattern and the transform because neither regex engine's \s matches it.
 
 finance.currency.amount_lakh:
   title: "Currency Amount (Indian Lakh/Crore)"
@@ -1280,9 +1323,11 @@ finance.currency.amount_neg_trailing:
     A money amount with its minus sign or CR/DR after the number, such as
     1,234.56-. You'll meet it in bank statements, SAP and mainframe exports.
 
-    Currency amount with trailing minus sign or CR/DR suffix for negative
-    values. Standard in SAP, COBOL/mainframe exports, and bank statement
-    formats. The negative indicator follows the amount.
+    Currency amount with a trailing minus sign or a CR/DR suffix after the
+    number. Standard in SAP, COBOL/mainframe exports, and bank statement
+    formats. A trailing minus always marks a negative value. CR and DR mark
+    credits and debits, which do not map to a fixed sign: which side counts
+    as negative depends on the normal balance of the account.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DECIMAL
@@ -1307,10 +1352,17 @@ finance.currency.amount_neg_trailing:
     - "$999.99-"
     - "10,000.00 DR"
   icon: cash
-  references: null
+  references:
+    - title: "Debits and credits (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Debits_and_credits"
   notes: >
     New in format coverage expansion. SAP, COBOL/mainframe, bank statements.
-    CR = credit (negative in expense context), DR = debit.
+    The transform follows the one-column bookkeeping convention: a debit is
+    written plain or with DR and stays positive, and a credit is written with
+    CR or a minus sign and becomes negative. An account whose normal balance
+    is a credit (a liability, income, or a bank statement read from the
+    customer's side) reads the other way, so flip the sign of CR and DR
+    values for such a column.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: rate

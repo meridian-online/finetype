@@ -251,7 +251,7 @@ container.object.yaml:
   decompose: null
   validation:
     type: string
-    pattern: "^(---[ \\t]*\\r?\\n)?(#[^\\n]*\\n)*([A-Za-z_][A-Za-z0-9_.-]*:\\s*.*|-[ \\t]+[^\\n]+\\r?\\n([ \\t]+[^\\n]*\\n)*[ \\t]*-[ \\t]+[\\s\\S]*)"
+    pattern: "^(---[ \\t]*\\r?\\n)?(#[^\\n]*\\n)*([A-Za-z_][A-Za-z0-9_.-]*:\\s*.*|-[ \\t]+[^\\n]+\\r?\\n([ \\t]+[^\\n]*\\n)*[ \\t]*-[ \\t]+[\\s\\S]*)[\\s\\S]*$"
   tier: [VARCHAR, object]
   aliases: [yaml]
   samples:

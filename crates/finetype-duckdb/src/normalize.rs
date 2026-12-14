@@ -15,12 +15,15 @@ pub fn normalize(value: &str, label: &str) -> Option<String> {
         ("datetime", "date") => normalize_date(value, label),
         ("datetime", "time") => normalize_time(value, label),
         ("datetime", "timestamp") => normalize_timestamp(value, label),
-        ("datetime", "epoch") => normalize_epoch(value),
+        ("datetime", "epoch") => normalize_epoch(value, label),
         ("datetime", "duration") => Some(value.to_string()), // ISO 8601 durations pass through
         ("datetime", "component") => Some(value.to_string()),
         ("datetime", "offset") => Some(value.to_string()),
         ("technology", "development") if label == "technology.development.boolean" => {
             normalize_boolean(value)
+        }
+        ("technology", "identifier") if label == "technology.identifier.snowflake_id" => {
+            normalize_snowflake_id(value)
         }
         ("representation", "boolean") => normalize_boolean(value),
         ("representation", "identifier") if label == "representation.identifier.uuid" => {
@@ -322,7 +325,10 @@ fn normalize_12h_time(value: &str) -> Option<String> {
 // ─── Timestamp Normalization ─────────────────────────────────────────────────
 
 /// Normalize a timestamp value. Most timestamp formats are already close to ISO 8601.
-fn normalize_timestamp(value: &str, _label: &str) -> Option<String> {
+fn normalize_timestamp(value: &str, label: &str) -> Option<String> {
+    if label == "datetime.timestamp.epoch_nanoseconds" {
+        return normalize_epoch(value, label);
+    }
     // Timestamps are complex; pass through as-is since DuckDB's TRY_CAST
     // handles many timestamp formats natively.
     let v = value.trim();
@@ -332,16 +338,77 @@ fn normalize_timestamp(value: &str, _label: &str) -> Option<String> {
     Some(v.to_string())
 }
 
-// ─── Epoch Normalization ─────────────────────────────────────────────────────
+// ─── Epoch & Snowflake Normalization ─────────────────────────────────────────
 
-/// Validate epoch values are numeric.
-fn normalize_epoch(value: &str) -> Option<String> {
-    let v = value.trim();
-    if v.parse::<i64>().is_ok() {
-        Some(v.to_string())
-    } else {
-        None
+/// Format a UTC instant (seconds since 1970-01-01T00:00:00Z, optional fractional
+/// part with fixed width, and optional trailing timezone suffix such as `"Z"`)
+/// as an ISO 8601 string accepted by DuckDB's `TRY_CAST` to `TIMESTAMP`,
+/// `TIMESTAMPTZ` or `TIMESTAMP_NS`.
+fn format_utc_timestamp(secs: i64, frac: Option<(u32, usize)>, suffix: &str) -> Option<String> {
+    // Keep years within 0001..=9999 so the formatted ISO string always parses in DuckDB.
+    if !(-62_135_596_800..=253_402_300_799).contains(&secs) {
+        return None;
     }
+    // Howard Hinnant's civil-from-days algorithm (exact over the Gregorian calendar).
+    let z = secs.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+
+    let rem = secs.rem_euclid(86_400) as u32;
+    let hour = rem / 3_600;
+    let min = (rem % 3_600) / 60;
+    let sec = rem % 60;
+    Some(match frac {
+        Some((f, width)) => {
+            format!("{y:04}-{m:02}-{d:02}T{hour:02}:{min:02}:{sec:02}.{f:0width$}{suffix}")
+        }
+        None => format!("{y:04}-{m:02}-{d:02}T{hour:02}:{min:02}:{sec:02}{suffix}"),
+    })
+}
+
+/// Normalize Unix epoch values to ISO 8601 timestamps matching each label's
+/// `to_duckdb_type` target (`TIMESTAMPTZ` for seconds/ms/us, `TIMESTAMP_NS` for ns).
+fn normalize_epoch(value: &str, label: &str) -> Option<String> {
+    let raw: i64 = value.trim().parse().ok()?;
+    match label {
+        "datetime.epoch.unix_seconds" => format_utc_timestamp(raw, None, "Z"),
+        "datetime.epoch.unix_milliseconds" => {
+            let secs = raw.div_euclid(1_000);
+            let frac = raw.rem_euclid(1_000) as u32;
+            format_utc_timestamp(secs, Some((frac, 3)), "Z")
+        }
+        "datetime.epoch.unix_microseconds" => {
+            let secs = raw.div_euclid(1_000_000);
+            let frac = raw.rem_euclid(1_000_000) as u32;
+            format_utc_timestamp(secs, Some((frac, 6)), "Z")
+        }
+        "datetime.timestamp.epoch_nanoseconds" => {
+            let secs = raw.div_euclid(1_000_000_000);
+            let frac = raw.rem_euclid(1_000_000_000) as u32;
+            format_utc_timestamp(secs, Some((frac, 9)), "")
+        }
+        _ => None,
+    }
+}
+
+/// Normalize a Twitter/Discord snowflake ID to its creation timestamp, matching
+/// the taxonomy transform `epoch_ms(({col}::BIGINT >> 22) + 1288834974657)`.
+fn normalize_snowflake_id(value: &str) -> Option<String> {
+    let id: i64 = value.trim().parse().ok()?;
+    if id < 0 {
+        return None;
+    }
+    let ms = (id >> 22).checked_add(1_288_834_974_657)?;
+    let secs = ms.div_euclid(1_000);
+    let frac = ms.rem_euclid(1_000) as u32;
+    format_utc_timestamp(secs, Some((frac, 3)), "")
 }
 
 // ─── Boolean Normalization ───────────────────────────────────────────────────
@@ -772,6 +839,52 @@ mod tests {
     #[test]
     fn test_json_invalid() {
         assert_eq!(normalize("{bad json}", "container.object.json"), None);
+    }
+
+    // ── Epoch & Snowflake Tests ──────────────────────────────────────────
+
+    #[test]
+    fn test_epoch_and_snowflake_normalization() {
+        assert_eq!(
+            normalize("1705312200", "datetime.epoch.unix_seconds"),
+            Some("2024-01-15T09:50:00Z".to_string())
+        );
+        assert_eq!(
+            normalize("0", "datetime.epoch.unix_seconds"),
+            Some("1970-01-01T00:00:00Z".to_string())
+        );
+        assert_eq!(
+            normalize("1709164800", "datetime.epoch.unix_seconds"),
+            Some("2024-02-29T00:00:00Z".to_string())
+        );
+        assert_eq!(
+            normalize("1705312200123", "datetime.epoch.unix_milliseconds"),
+            Some("2024-01-15T09:50:00.123Z".to_string())
+        );
+        assert_eq!(
+            normalize("-1", "datetime.epoch.unix_milliseconds"),
+            Some("1969-12-31T23:59:59.999Z".to_string())
+        );
+        assert_eq!(
+            normalize("1705312200123456", "datetime.epoch.unix_microseconds"),
+            Some("2024-01-15T09:50:00.123456Z".to_string())
+        );
+        assert_eq!(
+            normalize(
+                "1705325400123456789",
+                "datetime.timestamp.epoch_nanoseconds"
+            ),
+            Some("2024-01-15T13:30:00.123456789".to_string())
+        );
+        assert_eq!(
+            normalize("175928847299117063", "technology.identifier.snowflake_id"),
+            Some("2012-03-03T13:01:20.453".to_string())
+        );
+        assert_eq!(
+            normalize("not-an-epoch", "datetime.epoch.unix_seconds"),
+            None
+        );
+        assert_eq!(normalize("-1", "technology.identifier.snowflake_id"), None);
     }
 
     // ── Passthrough Tests ────────────────────────────────────────────────

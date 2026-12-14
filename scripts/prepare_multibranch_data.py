@@ -3159,7 +3159,7 @@ def main():
     # Note: Sherlock distilled data doesn't carry source-file metadata, so
     # no header-level contamination check is applied here. The authoritative
     # firewall is the row-hash filter below (ac-07, MADR 0056); the legacy
-    # overnight-script check remains for dataset-name matching at a different
+    # research-run script check remains for dataset-name matching at a different
     # granularity.
 
     # ─── Generate synthetic data ───────────────────────────────────
@@ -3385,7 +3385,7 @@ def main():
         if len(low_distilled_types) > 30:
             print(f"\n  PAUSE: >30 types below 20% distilled threshold.")
             print(f"  Review blend_ratio_stats in manifest before proceeding.")
-            # Don't halt automatically — the overnight script checks the manifest
+            # Don't halt automatically — the research-run script checks the manifest
 
     # ─── The table-grouped build reads ordered_distilled ────────
     # Every step above that changed `distilled` must have changed

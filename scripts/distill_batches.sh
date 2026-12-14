@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Overnight distillation runner — launches Claude Code sessions in a loop.
+# Distillation batch runner — launches Claude Code sessions in a loop.
 #
 # Each session: checks status, commits completed batches, launches 5 new waves.
 # Resume-safe via .done markers. Safe to kill (Ctrl+C) at any time.
 #
 # Usage:
-#   ./scripts/distill_overnight.sh              # Run until all Sherlock batches done
-#   ./scripts/distill_overnight.sh --waves 3    # Run 3 waves per session (default: 5)
-#   ./scripts/distill_overnight.sh --dry-run    # Show what would run without executing
+#   ./scripts/distill_batches.sh              # Run until all Sherlock batches done
+#   ./scripts/distill_batches.sh --waves 3    # Run 3 waves per session (default: 5)
+#   ./scripts/distill_batches.sh --dry-run    # Show what would run without executing
 #
 # Requires: claude CLI on PATH
 # Weekly budget: check with `claude usage` before starting
@@ -114,7 +114,7 @@ cd "$REPO_DIR"
 START_DONE=$(python3 scripts/distill_run.py status 2>/dev/null | awk '/^TOTAL/ {gsub(/,/,"",$3); print $3}')
 START_DONE="${START_DONE:-0}"
 
-log "Distillation overnight runner starting"
+log "Distillation batch runner starting"
 log "Waves per session: $WAVES_PER_SESSION"
 log "Pause between sessions: ${PAUSE_BETWEEN_SESSIONS}s"
 log "Max sessions: $MAX_SESSIONS"
@@ -163,5 +163,5 @@ for ((session=1; session<=MAX_SESSIONS; session++)); do
     sleep "$PAUSE_BETWEEN_SESSIONS"
 done
 
-log "Overnight runner finished after $session sessions."
+log "Distillation batch runner finished after $session sessions."
 progress_bar

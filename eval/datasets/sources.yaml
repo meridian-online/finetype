@@ -598,3 +598,15 @@ sources:
   local_path: repo://eval/datasets/gold_external/gleif_entities.csv
   snapshot: eval/datasets/snapshots/gold-gleif-entities-2026-04-21.json
   dataset_version: '2026-04-21'
+- source_url: https://data.ct.gov/api/views/tids-7w95/rows.csv?accessType=DOWNLOAD
+  role: gold
+  licence: US-PD
+  fetched_date: '2026-12-10'
+  attribution: Connecticut Department of Labor, Office of Research, Occupational Employment
+    and Wages (OES) 2022-Q1 (data.ct.gov tids-7w95, public domain); BLS federal-state
+    cooperative OEWS survey, aggregate statistics only (no PII)
+  datasets:
+  - gold-ct-oes-2022
+  local_path: repo://eval/datasets/gold_external/ct_oes_2022.csv
+  snapshot: eval/datasets/snapshots/gold-ct-oes-2022-2026-12-10.json
+  dataset_version: '2026-12-10'

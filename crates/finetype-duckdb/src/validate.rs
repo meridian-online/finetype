@@ -77,8 +77,9 @@ fn note_text(note: &Note) -> String {
 ///     `x-finetype-canonical` / `x-finetype-historic` extensions give the value
 ///     (the same matcher `finetype validate` uses), or `fails`.
 ///
-/// Null semantics match `finetype validate`: a value that is empty / whitespace
-/// / `"null"` (case-insensitive) is *skipped*, not rejected → `(true, …)`.
+/// Null semantics match `finetype validate`: a value that is empty, only space /
+/// tab / CR / LF, or `"null"` (case-insensitive) is *skipped*, not rejected →
+/// `(true, …)`. NBSP or other Unicode whitespace is data and is validated.
 /// A null / empty / non-object schema means "no constraint for this column"
 /// (e.g. a column absent from `$.properties`) → `(true, …)`, so the table macro
 /// reports zero rejects for unconstrained columns rather than rejecting every
@@ -88,7 +89,7 @@ pub fn validate_value_detail(value: Option<&str>, schema: Option<&str>) -> Value
     let val = match value {
         None => return ValueDetail::skipped(),
         Some(s) => {
-            let t = s.trim();
+            let t = finetype_core::fast_path::trim_sample(s);
             if t.is_empty() || t.eq_ignore_ascii_case("null") {
                 return ValueDetail::skipped();
             }
@@ -186,6 +187,17 @@ mod tests {
             Some(r#"{"type":"string","pattern":"^[0-9]+$"}"#),
         );
         assert_eq!(d2.constraint.as_deref(), Some("pattern"));
+    }
+
+    /// A value of only NBSP is data, not a null: it is validated and rejected.
+    #[test]
+    fn test_detail_nbsp_value_is_validated() {
+        let d = validate_value_detail(
+            Some("\u{a0}"),
+            Some(r#"{"type":"string","pattern":"^[0-9]+$"}"#),
+        );
+        assert!(!d.valid, "NBSP-only value must not be skipped as null");
+        assert_eq!(d.constraint.as_deref(), Some("pattern"));
     }
 
     /// ac-04: CLI null semantics — an empty / "null" value is skipped (valid),

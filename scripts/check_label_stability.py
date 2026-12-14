@@ -498,9 +498,10 @@ def remeasure(path: Path, baseline: Baseline, measurements: dict[str, Measuremen
         )
 
     text = path.read_text(encoding="utf-8")
-    version = subprocess.run(
+    version_out = subprocess.run(
         [str(binary), "--version"], capture_output=True, text=True, check=True
     ).stdout.strip()
+    version = version_out.splitlines()[0] if version_out else ""
     described = subprocess.run(
         ["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
         capture_output=True,

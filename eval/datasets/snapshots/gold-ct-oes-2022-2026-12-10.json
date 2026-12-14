@@ -1,0 +1,16 @@
+{
+  "dataset": "gold-ct-oes-2022",
+  "dataset_version": "2026-12-10",
+  "snapshot_date": "2026-12-10",
+  "snapshot_mode": "full",
+  "registered_by": "scripts/dataset_register.py@f11589536283",
+  "local_path": "repo://eval/datasets/gold_external/ct_oes_2022.csv",
+  "total_size_bytes": 722133,
+  "file_count": 1,
+  "files": {
+    "ct_oes_2022.csv": {
+      "size_bytes": 722133,
+      "sha256": "2a60f02128ee2a1183714ce11afd1660994d90c11ea8f963d57932d074f77795"
+    }
+  }
+}

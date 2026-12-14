@@ -153,7 +153,7 @@ if [ -n "$RELEASED_BIN" ] && [ -x "$RELEASED_BIN" ] \
       && "$RELEASED_BIN" profile -f "$f.csv" -o json > "$WD/shipped_release/$f.json" 2>>"$WD/shipped_release.log" )
   done
   printf '%s\t%s\t%s\t%s\t%s\n' shipped_release "$RELEASED_BIN" \
-    "$("$RELEASED_BIN" --version 2>/dev/null | tr -d '\n')" \
+    "$("$RELEASED_BIN" --version 2>/dev/null | head -1)" \
     "(embedded)" "(embedded)" >> "$WD/side_provenance.tsv"
   SIDES=(shipped_release "${SIDES[@]}")
 else
@@ -194,7 +194,7 @@ for _ in $(seq "$REPEATS"); do
     >> "$WD/locale_control.txt"
 done
 
-BIN_VERSION="$("$BIN" --version 2>/dev/null | tr -d '\n')"
+BIN_VERSION="$("$BIN" --version 2>/dev/null | head -1)"
 TAXONOMY_VERSION="$(python3 scripts/evidence.py taxonomy-version 2>/dev/null | tr -d '\n' || echo unknown)"
 
 {

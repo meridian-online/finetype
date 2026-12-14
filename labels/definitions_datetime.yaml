@@ -124,8 +124,8 @@ datetime.timestamp.iso_8601_microseconds:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$"
-    minLength: 27
+    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,6}Z$"
+    minLength: 22
     maxLength: 27
   tier: [TIMESTAMP, timestamp]
   aliases: [iso_8601_ext]
@@ -137,7 +137,10 @@ datetime.timestamp.iso_8601_microseconds:
   references:
     - title: "ISO 8601-1:2019"
       link: "https://www.iso.org/standard/70907.html"
-  notes: "v1 name: datetime.iso_8601_ext"
+  notes: >
+    v1 name: datetime.iso_8601_ext. Accepts 1 to 6 fractional digits, matching
+    DuckDB's %f specifier; exact 3-digit millisecond columns route to
+    iso_8601_milliseconds first.
 
 datetime.timestamp.iso_8601_offset:
   title: ISO 8601 with Timezone Offset
@@ -197,7 +200,11 @@ datetime.timestamp.rfc_2822:
     +0000. You'll meet it in email, HTTP headers and RSS feeds.
 
     Email header datetime format. Used in SMTP, HTTP headers,
-    and RSS feeds. Includes abbreviated weekday and month names.
+    and RSS feeds. Includes abbreviated weekday and month names. HTTP
+    senders must generate dates in the IMF-fixdate form, which ends in GMT
+    rather than a numeric offset. RFC 9110 gives Sun, 06 Nov 1994 08:49:37
+    GMT as an example of an IMF-fixdate. This type's cast reads a numeric
+    offset only, so a date ending in GMT does not convert through it.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMPTZ
@@ -223,6 +230,8 @@ datetime.timestamp.rfc_2822:
   references:
     - title: "RFC 2822 - Internet Message Format"
       link: "https://www.rfc-editor.org/rfc/rfc2822"
+    - title: "RFC 9110 - HTTP Semantics (Section 5.6.7, Date/Time Formats)"
+      link: "https://www.rfc-editor.org/rfc/rfc9110.txt"
   notes: null
 
 datetime.timestamp.rfc_3339:
@@ -388,7 +397,7 @@ datetime.timestamp.mdy_12h:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2} [AP]M$"
+    pattern: "^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])/\\d{4} (?:0?[1-9]|1[0-2]):[0-5]\\d [APap][Mm]$"
   tier: [TIMESTAMP, timestamp]
   aliases: [middle_endian]
   samples:
@@ -398,7 +407,46 @@ datetime.timestamp.mdy_12h:
   references:
     - title: "Date format by country - United States"
       link: "https://en.wikipedia.org/wiki/Date_format_by_country#United_States"
-  notes: null
+  notes: "Accepts unpadded single-digit month, day or hour and case-insensitive AM/PM, matching DuckDB strptime."
+
+datetime.timestamp.mdy_12h_seconds:
+  title: MDY 12-Hour Datetime with Seconds
+  description: >
+    A US-style date with a 12-hour time to the second, month first, such as
+    01/15/2024 10:30:45 AM. You'll meet it in US business and portal exports.
+
+    Month/Day/Year datetime with 12-hour clock, seconds and AM/PM indicator.
+    The seconds sibling of mdy_12h and 12-hour sibling of mdy_24h. Accepts
+    single-digit month, day or hour and case-insensitive AM/PM.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: TIMESTAMP
+  frictionless:
+    type: datetime
+    format: "%m/%d/%Y %I:%M:%S %p"
+  display:
+    time: "%m/%d/%Y %I:%M:%S %p"
+  format_string: "%m/%d/%Y %I:%M:%S %p"
+  transform: "strptime({col}, '%m/%d/%Y %I:%M:%S %p')"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])/\\d{4} (?:0?[1-9]|1[0-2]):[0-5]\\d:[0-5]\\d [APap][Mm]$"
+  tier: [TIMESTAMP, timestamp]
+  aliases: []
+  samples:
+    - "01/15/2024 10:30:45 AM"
+    - "12/31/2019 11:59:59 PM"
+    - "7/15/2023 2:53:55 PM"
+  icon: clock
+  references:
+    - title: "Date format by country - United States"
+      link: "https://en.wikipedia.org/wiki/Date_format_by_country#United_States"
+  notes: >
+    Seconds sibling of mdy_12h and 12-hour sibling of mdy_24h. Recovered
+    deterministically by datetime_format_refinement when month/day ranges
+    are consistent with month-first order.
 
 datetime.timestamp.mdy_24h:
   title: MDY 24-Hour Datetime
@@ -422,7 +470,7 @@ datetime.timestamp.mdy_24h:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2}$"
+    pattern: "^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])/\\d{4} (?:[01]?\\d|2[0-3]):[0-5]\\d:[0-5]\\d$"
   tier: [TIMESTAMP, timestamp]
   aliases: [formatted_datetime]
   samples:
@@ -430,7 +478,7 @@ datetime.timestamp.mdy_24h:
     - "12/31/2019 23:59:59"
   icon: clock
   references: null
-  notes: "v1 name: datetime.formatted_datetime"
+  notes: "v1 name: datetime.formatted_datetime. Accepts unpadded single-digit month, day or hour, matching DuckDB strptime."
 
 datetime.timestamp.dmy_hm:
   title: DMY Hour-Minute Datetime
@@ -454,7 +502,7 @@ datetime.timestamp.dmy_hm:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}$"
+    pattern: "^(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/\\d{4} (?:[01]?\\d|2[0-3]):[0-5]\\d$"
   tier: [TIMESTAMP, timestamp]
   aliases: [little_endian]
   samples:
@@ -464,7 +512,52 @@ datetime.timestamp.dmy_hm:
   references:
     - title: "Date format by country - Europe"
       link: "https://en.wikipedia.org/wiki/Date_format_by_country#Europe"
-  notes: null
+  notes: "Accepts unpadded single-digit day, month or hour, matching DuckDB strptime."
+
+datetime.timestamp.dmy_dash_24h:
+  title: DMY Dash Timestamp (24h)
+  description: >
+    A day-first date with hyphens and a 24-hour time, such as 15-05-2024
+    16:00. You'll meet it in European, Commonwealth and event log exports.
+
+    Dash-separated Day-Month-Year with space and 24-hour time to the minute
+    or second. Accepts single-digit day, month or hour.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: TIMESTAMP
+  frictionless:
+    type: datetime
+    format: "%d-%m-%Y %H:%M"
+  display:
+    time: "%d-%m-%Y %H:%M"
+  format_string: "%d-%m-%Y %H:%M"
+  format_string_alt: "%d-%m-%Y %H:%M:%S"
+  transform: "strptime({col}, ['%d-%m-%Y %H:%M:%S', '%d-%m-%Y %H:%M'])"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^(?:0?[1-9]|[12]\\d|3[01])-(?:0?[1-9]|1[0-2])-\\d{4} (?:[01]?\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$"
+  tier: [TIMESTAMP, timestamp]
+  aliases: []
+  samples:
+    - "15-05-2024 16:00"
+    - "31-12-2019 23:59"
+    - "28-11-2024 07:29:32"
+  icon: clock
+  references:
+    - title: "Date format by country - Europe"
+      link: "https://en.wikipedia.org/wiki/Date_format_by_country#Europe"
+  notes: >
+    Dash-separated sibling of dmy_hm and dot_dmy_24h. Accepts minute or
+    second precision; recovered deterministically by
+    datetime_format_refinement when column-wide field ranges prove day-first
+    order. frictionless.format fixes day-first %d-%m-%Y %H:%M on minute-only
+    columns, profile -o datapackage selects format_string_alt
+    (%d-%m-%Y %H:%M:%S) on second-only columns, and mixed-precision columns
+    fall back to string with the fitted pattern constraint so no row is
+    rejected and Frictionless readers never fall back to month-first dateutil
+    parsing.
 
 datetime.timestamp.iso_microseconds:
   title: ISO Datetime with Microseconds (no timezone)
@@ -488,8 +581,8 @@ datetime.timestamp.iso_microseconds:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}$"
-    minLength: 26
+    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,6}$"
+    minLength: 21
     maxLength: 26
   tier: [TIMESTAMP, timestamp]
   aliases: []
@@ -499,7 +592,11 @@ datetime.timestamp.iso_microseconds:
   icon: clock
   canonical: "https://www.iso.org/standard/70907.html"
   references: null
-  notes: "v1 name: datetime.datetime. Distinct from iso_8601_microseconds (has no trailing Z)."
+  notes: >
+    v1 name: datetime.datetime. Distinct from iso_8601_microseconds (has no
+    trailing Z). Accepts 1 to 6 fractional digits, matching DuckDB's %f
+    specifier; exact 3-digit millisecond columns route to iso_milliseconds
+    first.
 
 datetime.timestamp.iso_seconds:
   title: ISO Datetime, second precision (no timezone)
@@ -1147,7 +1244,11 @@ datetime.date.long_full_month:
     it in documents, reports and exports meant for people to read.
 
     Date with full month name. Locale-specific because month names
-    vary by language (January vs janvier vs Januar).
+    vary by language (January vs janvier vs Januar), and so does the
+    order. In the Unicode CLDR locale data, the long date pattern for
+    English (en) is MMMM d, y (January 15, 2024), for French (fr) it is
+    d MMMM y (15 janvier 2024), and for German (de) it is d. MMMM y, with
+    a full stop after the day (15. Januar 2024).
   designation: locale_specific
   locales:
     - EN
@@ -1176,6 +1277,53 @@ datetime.date.long_full_month:
   validation:
     type: string
     pattern: "^(?:[A-Za-z]+ \\d{1,2},? \\d{4}|\\d{1,2}\\.? [A-Za-z]+ \\d{4})$"
+  validation_by_locale:
+    # Source: Unicode CLDR (cldr-dates-full, long date patterns and wide month names)
+    # License: Unicode License (permissive, attribution)
+    # Each locale pairs its CLDR long date layout with its exact month names.
+    # Slavic locales (PL, CS, RU) include both CLDR format-wide (genitive) and
+    # stand-alone (nominative) month names; RU admits the optional trailing `г.`
+    # with regular or narrow no-break space (single-backslash \u202f decoded by
+    # YAML into the literal character so RE2 and JSON Schema both accept it).
+    EN:
+      type: string
+      pattern: "^(?:(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:0?[1-9]|[12]\\d|3[01]),? \\d{4}|(?:0?[1-9]|[12]\\d|3[01]) (?:January|February|March|April|May|June|July|August|September|October|November|December) \\d{4})$"
+    FR:
+      type: string
+      pattern: "^(?:1er|0?[1-9]|[12]\\d|3[01]) (?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) \\d{4}$"
+    DE:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:Januar|Jänner|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \\d{4}$"
+    ES:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) de (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre) de \\d{4}$"
+    IT:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre) \\d{4}$"
+    PT:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro) de \\d{4}$"
+    NL:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december) \\d{4}$"
+    SV:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:januari|februari|mars|april|maj|juni|juli|augusti|september|oktober|november|december) \\d{4}$"
+    DA:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:januar|februar|marts|april|maj|juni|juli|august|september|oktober|november|december) \\d{4}$"
+    "NO":
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:januar|februar|mars|april|mai|juni|juli|august|september|oktober|november|desember) \\d{4}$"
+    PL:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:stycznia|styczeń|lutego|luty|marca|marzec|kwietnia|kwiecień|maja|maj|czerwca|czerwiec|lipca|lipiec|sierpnia|sierpień|września|wrzesień|października|październik|listopada|listopad|grudnia|grudzień) \\d{4}$"
+    CS:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01])\\. (?:ledna|leden|února|únor|března|březen|dubna|duben|května|květen|června|červen|července|červenec|srpna|srpen|září|října|říjen|listopadu|listopad|prosince|prosinec) \\d{4}$"
+    RU:
+      type: string
+      pattern: "^(?:0?[1-9]|[12]\\d|3[01]) (?:января|январь|февраля|февраль|марта|март|апреля|апрель|мая|май|июня|июнь|июля|июль|августа|август|сентября|сентябрь|октября|октябрь|ноября|ноябрь|декабря|декабрь) \\d{4}(?:[ \u202f]г\\.?)?$"
   tier: [DATE, date]
   aliases: [long_full_month_name]
   samples:
@@ -1183,7 +1331,13 @@ datetime.date.long_full_month:
     - "June 1, 2000"
     - "December 31, 2019"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en/ca-gregorian.json"
+    - title: "Unicode CLDR French Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/fr/ca-gregorian.json"
+    - title: "Unicode CLDR German Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/de/ca-gregorian.json"
   notes: "v1 name: date.long_full_month_name"
 
 datetime.date.weekday_abbreviated_month:
@@ -1315,7 +1469,7 @@ datetime.date.julian:
   display:
     time: "%y-%j"
   format_string: null
-  transform: "strptime(concat('20', {col}), '%Y-%j')::DATE"
+  transform: "strptime({col}, '%y-%j')::DATE"
   transform_ext: null
   decompose: null
   validation:
@@ -1330,11 +1484,15 @@ datetime.date.julian:
     - "23-365"
   icon: calendar
   references:
-    - title: "Julian Day Number"
-      link: "https://en.wikipedia.org/wiki/Julian_day"
+    - title: "Ordinal date"
+      link: "https://en.wikipedia.org/wiki/Ordinal_date"
   notes: >
-    No direct strptime support for 2-digit year + day-of-year.
-    Transform prepends '20' to get 4-digit year, then parses with %Y-%j.
+    Not a Julian Day Number: "Julian date" here is the ordinal-date usage, a
+    year plus the day of the year, which the U.S. military calls the "Julian
+    date format" (11 December 1999 written as 1999345 or 99345). The
+    transform parses the two-digit year with DuckDB's %y, which reads 00 to
+    68 as 2000 to 2068 and 69 to 99 as 1969 to 1999, so 99-345 is
+    1999-12-11, as the ordinal-date source gives it, not 2099-12-11.
 
 datetime.date.iso_week:
   title: ISO Week Date
@@ -1568,7 +1726,7 @@ datetime.time.hm_12h:
 # CATEGORY: epoch
 #
 # Numeric timestamp representations. Input is an integer string,
-# output is TIMESTAMP via arithmetic conversion (not strptime).
+# output is TIMESTAMPTZ via arithmetic conversion (not strptime).
 # ═════════════════════════════════════════════════════════════════════
 
 datetime.epoch.unix_seconds:
@@ -1581,7 +1739,7 @@ datetime.epoch.unix_seconds:
     representation used in most programming languages and systems.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -1609,7 +1767,7 @@ datetime.epoch.unix_seconds:
   notes: >
     v1 names: datetime.unix_timestamp, datetime.timestamp.
     Tier 0 is BIGINT (looks like a number) but broad_type output
-    is TIMESTAMP after transformation.
+    is TIMESTAMPTZ after transformation.
 
 datetime.epoch.unix_milliseconds:
   title: Unix Timestamp (milliseconds)
@@ -1621,7 +1779,7 @@ datetime.epoch.unix_milliseconds:
     Java (System.currentTimeMillis()), and many APIs.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -1658,7 +1816,7 @@ datetime.epoch.unix_microseconds:
     distributed tracing (Jaeger, Zipkin), and InfluxDB.
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMPTZ
   frictionless:
     type: integer
   display:
@@ -1853,7 +2011,7 @@ datetime.duration.iso_8601:
   decompose: null
   validation:
     type: string
-    pattern: "^(?:-?P(?=\\d|T\\d)(?!.*[.,]\\d+[A-Z]T?\\d)(?:(\\d+(?:[.,]\\d+)?)Y)?(?:(\\d+(?:[.,]\\d+)?)M)?(?:(\\d+(?:[.,]\\d+)?)[DW])?(?:T(?:(\\d+(?:[.,]\\d+)?)H)?(?:(\\d+(?:[.,]\\d+)?)M)?(?:(\\d+(?:[.,]\\d+)?)S)?)?|P\\d{4}-(?:0\\d|1[0-2])-(?:[0-2]\\d|30)T(?:[01]\\d|2[0-4]):[0-5]\\d:[0-5]\\d)$"
+    pattern: "^(?:-?P(?:(?:\\d+(?:[.,]\\d+)?Y|(?:\\d+Y)?\\d+(?:[.,]\\d+)?M|(?:\\d+Y)?(?:\\d+M)?\\d+(?:[.,]\\d+)?[DW])T?|(?:\\d+Y)?(?:\\d+M)?(?:\\d+[DW])?T(?:\\d+(?:[.,]\\d+)?H|(?:\\d+H)?\\d+(?:[.,]\\d+)?M|(?:\\d+H)?(?:\\d+M)?\\d+(?:[.,]\\d+)?S))|P\\d{4}-(?:0\\d|1[0-2])-(?:[0-2]\\d|30)T(?:[01]\\d|2[0-4]):[0-5]\\d:[0-5]\\d)$"
   tier: [INTERVAL, duration]
   aliases: [duration, iso_8601_verbose]
   samples:
@@ -2300,9 +2458,20 @@ datetime.timestamp.sql_microseconds:
     2024-01-15 14:30:00.123456. You'll meet it in Python output and PostgreSQL
     exports.
 
-    Space-separated date and time with 6-digit microsecond precision.
-    Default output of Python str(datetime.now()) and PostgreSQL TIMESTAMP.
-    Distinct from iso_8601_microseconds by space (not T) separator.
+    Space-separated date and time with 1 to 6 fractional digits (up to
+    microsecond precision) and no time zone or offset. Uses a space separator
+    rather than T (unlike iso_microseconds, which uses T, and
+    iso_8601_microseconds, which uses T and a trailing Z). In Python, str(d)
+    for a datetime instance d is equivalent to d.isoformat(' '). With its
+    default timespec='auto', Python's isoformat writes
+    YYYY-MM-DDTHH:MM:SS.ffffff (or space-separated with sep=' ') when
+    microsecond is not 0, and YYYY-MM-DDTHH:MM:SS (or space-separated) when
+    microsecond is 0; pass timespec='microseconds' to always include the full
+    time in HH:MM:SS.ffffff form. PostgreSQL's timestamp type has
+    1-microsecond resolution (0 to 6 fractional digits) and writes a space
+    separator in its default ISO output style. This type requires a fractional
+    part; whole-second timestamps without fractional seconds belong to
+    sql_standard.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2317,8 +2486,8 @@ datetime.timestamp.sql_microseconds:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{6}$"
-    minLength: 26
+    pattern: "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{1,6}$"
+    minLength: 21
     maxLength: 26
   tier: [TIMESTAMP, timestamp]
   aliases: [sql_micro]
@@ -2328,9 +2497,18 @@ datetime.timestamp.sql_microseconds:
     - "2023-06-01 08:15:30.789012"
   icon: clock
   canonical: "https://www.iso.org/standard/76583.html"
-  references: null
+  references:
+    - title: "Python datetime - Basic date and time types"
+      link: "https://docs.python.org/3/library/datetime.html"
+    - title: "PostgreSQL Documentation: 8.5. Date/Time Types"
+      link: "https://www.postgresql.org/docs/current/datatype-datetime.html"
   notes: >
-    New in format coverage expansion. High prevalence — Python str(datetime.now()) default.
+    New in format coverage expansion. High prevalence: Python str(d)
+    (equivalent to d.isoformat(' ')) writes this form when microsecond is not
+    0, and omits fractional seconds when microsecond is 0 unless
+    timespec='microseconds' is passed. Accepts 1 to 6 fractional digits (such
+    as 2012-07-26 00:28:16.0), matching DuckDB's %f specifier; exact 3-digit
+    millisecond columns route to sql_milliseconds first.
 
 datetime.timestamp.sql_milliseconds:
   title: SQL Timestamp with Milliseconds
@@ -2434,9 +2612,12 @@ datetime.timestamp.iso_8601_millis_offset:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}[+-]\\d{2}:\\d{2}$"
-    minLength: 29
-    maxLength: 29
+    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}[+-]\\d{2}(?::?\\d{2})?$"
+  validation_notes:
+    canonical:
+      kind: nonstandard
+      name: extended-format offset
+      pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}[+-]\\d{2}(?::\\d{2})?$"
   tier: [TIMESTAMPTZ, timestamp]
   aliases: []
   samples:
@@ -2448,6 +2629,9 @@ datetime.timestamp.iso_8601_millis_offset:
   references: null
   notes: >
     New in format coverage expansion. Java OffsetDateTime with ms precision.
+    Accepts colon (+05:30), hour-only (+06) and colonless (+0530) offsets,
+    matching DuckDB's %z specifier and iso_8601_offset; colonless offsets
+    are graded with a nonstandard note.
 
 datetime.timestamp.iso_8601_micros_offset:
   title: ISO 8601 with Microseconds and Offset
@@ -2464,7 +2648,7 @@ datetime.timestamp.iso_8601_micros_offset:
   broad_type: TIMESTAMPTZ
   frictionless:
     type: datetime
-    format: "%Y-%m-%dT%H:%M:%S.%f%z"
+    format: any
   display:
     time: "%Y-%m-%dT%H:%M:%S.%f%Z"
   format_string: "%Y-%m-%dT%H:%M:%S.%f%z"
@@ -2473,9 +2657,12 @@ datetime.timestamp.iso_8601_micros_offset:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}[+-]\\d{2}:\\d{2}$"
-    minLength: 32
-    maxLength: 32
+    pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,6}[+-]\\d{2}(?::?\\d{2})?$"
+  validation_notes:
+    canonical:
+      kind: nonstandard
+      name: extended-format offset
+      pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,6}[+-]\\d{2}(?::\\d{2})?$"
   tier: [TIMESTAMPTZ, timestamp]
   aliases: [rfc_5424_micro]
   samples:
@@ -2488,8 +2675,13 @@ datetime.timestamp.iso_8601_micros_offset:
     - title: "RFC 5424 — The Syslog Protocol"
       link: "https://datatracker.ietf.org/doc/html/rfc5424"
   notes: >
-    New in format coverage expansion. High prevalence — Python isoformat() with tz,
-    RFC 5424 syslog. Fills the gap between iso_8601_microseconds and iso_8601_offset.
+    New in format coverage expansion. High prevalence — Python isoformat() with
+    tz, RFC 5424 syslog. Fills the gap between iso_8601_microseconds and
+    iso_8601_offset. Accepts 1 to 6 fractional digits (such as four-digit
+    fractions) and colon (+05:30), hour-only (+06) or colonless (+0530)
+    offsets, matching DuckDB's %f%z specifiers; exact 3-digit millisecond
+    columns route to iso_8601_millis_offset first, and colonless offsets carry
+    a nonstandard note.
 
 datetime.timestamp.clf:
   title: Common Log Format (Apache/Nginx)
@@ -2710,8 +2902,13 @@ datetime.timestamp.slash_ymd_24h:
     A year-first date with slashes and a 24-hour time, such as 2024/01/15
     14:30:00. You'll meet it in Japanese system logs and exports.
 
-    Slash-separated Year/Month/Day with space and 24-hour time. Standard
-    in Japanese system logs and .NET ja-JP culture default.
+    Slash-separated Year/Month/Day with space and zero-padded 24-hour time
+    (YYYY/MM/DD HH:MM:SS, always 19 characters). Common in Japanese system
+    logs and exports. It differs from .NET's ja-JP culture format: .NET's
+    general date long time (G) format specifier combines the culture's short
+    date pattern (yyyy/MM/dd) and long time pattern (H:mm:ss), separated by
+    a space, so hours before 10:00 have no leading zero. This type requires
+    a two-digit hour and does not match unpadded hours.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2736,9 +2933,18 @@ datetime.timestamp.slash_ymd_24h:
     - "2023/12/31 23:59:59"
     - "2024/06/01 08:15:30"
   icon: clock
-  references: null
+  references:
+    - title: "DateTimeFormatInfo.LongTimePattern Property (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/api/system.globalization.datetimeformatinfo.longtimepattern"
+    - title: "DateTimeFormatInfo.ShortDatePattern Property (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/api/system.globalization.datetimeformatinfo.shortdatepattern"
+    - title: "Standard date and time format strings (.NET)"
+      link: "https://learn.microsoft.com/en-us/dotnet/standard/base-types/standard-date-and-time-format-strings"
   notes: >
-    New in format coverage expansion. Japanese system logs, .NET ja-JP culture.
+    New in format coverage expansion. Japanese system logs and exports.
+    Differs from .NET's ja-JP general date long time (G) pattern
+    (yyyy/MM/dd H:mm:ss), which leaves single-digit hours unpadded; this
+    type requires a zero-padded two-digit hour (%Y/%m/%d %H:%M:%S).
 
 datetime.timestamp.ctime:
   title: C ctime / asctime Format
@@ -2746,9 +2952,13 @@ datetime.timestamp.ctime:
     A date and time in the C ctime form, such as Mon Jan 15 14:30:00 2024.
     You'll meet it in Unix tools, program output and older logs.
 
-    Output of C ctime() and asctime() functions, Python datetime.ctime(),
-    Ruby Time#to_s. Day-of-week abbreviation, month abbreviation,
-    space-padded day, 24-hour time, then 4-digit year.
+    Output of C ctime() and asctime() functions, Python datetime.ctime()
+    and time.asctime(), and Ruby Time#ctime. Day-of-week abbreviation,
+    month abbreviation, day, 24-hour time, then 4-digit year. Every field
+    has a fixed width, so the string is always 24 characters (C adds a
+    newline). The algorithm POSIX gives for asctime() prints the day with
+    %3d, so a single-digit day is padded with a space and follows the month
+    after two spaces, as in Python's example Wed Jun  9 04:26:40 1993.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2756,7 +2966,7 @@ datetime.timestamp.ctime:
     type: datetime
     format: "any"
   display:
-    time: "%a %b %-d %H:%M:%S %Y"
+    time: "%a %b %e %H:%M:%S %Y"
   format_string: "%a %b %-d %H:%M:%S %Y"
   transform: "strptime({col}, '%a %b %-d %H:%M:%S %Y')"
   transform_ext: null
@@ -2773,10 +2983,94 @@ datetime.timestamp.ctime:
     - "Tue Dec 31 23:59:59 2019"
     - "Sat Jun  1 08:15:30 2024"
   icon: clock
+  references:
+    - title: "POSIX asctime()"
+      link: "https://pubs.opengroup.org/onlinepubs/9799919799/functions/asctime.html"
+    - title: "Python time.asctime()"
+      link: "https://docs.python.org/3/library/time.html#time.asctime"
+  notes: >
+    New in format coverage expansion. Unix tradition format. The source
+    pads a single-digit day with a space (%3d). DuckDB's strptime has no
+    space-padded day directive, so format_string uses %-d, which reads
+    the padded day because the extra space is skipped. The display block
+    uses d3's %e, which writes the day space-padded as the source does.
+
+datetime.timestamp.ctime_offset:
+  title: C ctime with Numeric Offset
+  description: >
+    A ctime-style date and time with a numeric UTC offset before the year, such
+    as Sat Apr 11 00:42:07 +0000 2009. You'll meet it in Twitter v1 and Ruby
+    exports.
+
+    Abbreviated weekday, abbreviated month, day, 24-hour time, numeric UTC
+    offset (+HHMM or +HH:MM) and 4-digit year. Emitted by Twitter API v1
+    created_at fields and Ruby Time#to_s variants.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: TIMESTAMPTZ
+  frictionless:
+    type: datetime
+    format: "%a %b %d %H:%M:%S %z %Y"
+  display:
+    time: "%a %b %-d %H:%M:%S %Z %Y"
+  format_string: "%a %b %-d %H:%M:%S %z %Y"
+  transform: "strptime({col}, '%a %b %-d %H:%M:%S %z %Y')"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [\\s\\d]?\\d \\d{2}:\\d{2}:\\d{2} [+-]\\d{2}:?\\d{2} \\d{4}$"
+  tier: [TIMESTAMPTZ, timestamp]
+  aliases: []
+  samples:
+    - "Sat Apr 11 00:42:07 +0000 2009"
+    - "Mon Jan 15 14:30:00 -0500 2024"
+    - "Sat Jun  1 08:15:30 +0200 2024"
+  icon: clock
   references: null
   notes: >
-    New in format coverage expansion. Unix tradition format. Day may be
-    space-padded. Python datetime.ctime(), C ctime()/asctime().
+    Numeric-offset sibling of ctime. Day may be two digits, space-padded or
+    unpadded. Recovered deterministically by datetime_format_refinement.
+
+datetime.timestamp.ctime_tz:
+  title: C ctime with Timezone Abbreviation
+  description: >
+    A ctime date and time with a timezone name before the year, such as Sun Aug
+    17 13:12:39 EDT 2019. You'll meet it in Java Date.toString() and Unix date
+    output.
+
+    Abbreviated weekday, abbreviated month, day, 24-hour time, uppercase
+    timezone abbreviation and 4-digit year. Emitted by POSIX date(1), Java
+    Date.toString() and Mechanical Turk exports. broad_type stays VARCHAR
+    because DuckDB strptime returns NULL on daylight-saving abbreviations such
+    as PDT, EDT and CEST, and abbreviations such as CST, EST and IST are
+    ambiguous across regions.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: VARCHAR
+  frictionless:
+    type: datetime
+    format: "any"
+  format_string: null
+  transform: "CAST({col} AS VARCHAR)"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) [\\s\\d]?\\d \\d{2}:\\d{2}:\\d{2} [A-Z]{2,5} \\d{4}$"
+  tier: [VARCHAR, timestamp]
+  aliases: []
+  samples:
+    - "Sun Aug 17 13:12:39 EDT 2019"
+    - "Fri Feb 17 17:12:43 CET 2017"
+    - "Mon Jan  5 08:15:30 UTC 2024"
+  icon: clock
+  references: null
+  notes: >
+    Zone-abbreviation sibling of ctime and ctime_offset. Stays VARCHAR so
+    values are preserved rather than turned into NULL on PDT/EDT/CEST or
+    guessed on ambiguous abbreviations. Recovered deterministically by
+    datetime_format_refinement.
 
 datetime.timestamp.epoch_nanoseconds:
   title: Unix Epoch Nanoseconds
@@ -2790,7 +3084,7 @@ datetime.timestamp.epoch_nanoseconds:
     epoch formats by digit count (19 vs 10/13/16).
   designation: universal
   locales: [UNIVERSAL]
-  broad_type: TIMESTAMP
+  broad_type: TIMESTAMP_NS
   frictionless:
     type: integer
   display:
@@ -2896,6 +3190,82 @@ datetime.timestamp.dot_ymd_24h:
   references: null
   notes: >
     New in format coverage expansion. Low prevalence. East Asian/Baltic niche.
+
+datetime.timestamp.sql_utc:
+  title: SQL Timestamp with UTC Zone
+  description: >
+    A SQL date and time followed by UTC or GMT, such as 2019-10-23 03:57:33
+    UTC. You'll meet it in BigQuery, Rails and cloud database exports.
+
+    Space-separated ISO date and 24-hour time with an optional 1 to 6 digit
+    fraction and a trailing UTC or GMT zone name. Distinct from iso_space_zulu
+    (which uses a trailing Z) and rfc_3339 (which uses a numeric offset).
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: TIMESTAMPTZ
+  frictionless:
+    type: datetime
+    format: any
+  display:
+    time: "%Y-%m-%d %H:%M:%S %Z"
+  format_string: "%Y-%m-%d %H:%M:%S %Z"
+  format_string_alt: "%Y-%m-%d %H:%M:%S.%f %Z"
+  transform: "strptime({col}, ['%Y-%m-%d %H:%M:%S %Z', '%Y-%m-%d %H:%M:%S.%f %Z'])"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})? (?:UTC|GMT)$"
+  tier: [TIMESTAMPTZ, timestamp]
+  aliases: []
+  samples:
+    - "2019-10-23 03:57:33 UTC"
+    - "2024-01-15 14:30:00.123 UTC"
+    - "2023-12-31 23:59:59 GMT"
+  icon: clock
+  canonical: "https://www.iso.org/standard/76583.html"
+  references: null
+  notes: >
+    UTC/GMT-suffixed sibling of sql_standard and iso_space_zulu. Scoped to
+    unambiguous UTC and GMT suffixes that DuckDB parses cleanly via %Z.
+    Recovered deterministically by datetime_format_refinement.
+
+datetime.timestamp.ymd_12h:
+  title: YMD 12-Hour Datetime
+  description: >
+    A year-first date with a 12-hour time and AM or PM, such as 2024-01-15
+    10:30 AM. You'll meet it in spreadsheet and reporting exports.
+
+    ISO year-month-day date separated by a space from a 12-hour clock time
+    (minute or second precision) with AM/PM indicator. Accepts single-digit
+    hours and case-insensitive AM/PM.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: TIMESTAMP
+  frictionless:
+    type: datetime
+    format: any
+  display:
+    time: "%Y-%m-%d %I:%M %p"
+  format_string: "%Y-%m-%d %I:%M %p"
+  format_string_alt: "%Y-%m-%d %I:%M:%S %p"
+  transform: "strptime({col}, ['%Y-%m-%d %I:%M:%S %p', '%Y-%m-%d %I:%M %p'])"
+  transform_ext: null
+  decompose: null
+  validation:
+    type: string
+    pattern: "^\\d{4}-\\d{2}-\\d{2} (?:0?[1-9]|1[0-2]):[0-5]\\d(?::[0-5]\\d)? [APap][Mm]$"
+  tier: [TIMESTAMP, timestamp]
+  aliases: []
+  samples:
+    - "2024-01-15 10:30 AM"
+    - "2019-12-31 11:59:59 PM"
+    - "2023-06-01 6:05 PM"
+  icon: clock
+  references: null
+  notes: >
+    12-hour sibling of sql_minutes and sql_standard. Accepts minute or second
+    precision; recovered deterministically by datetime_format_refinement.
 
 # ═════════════════════════════════════════════════════════════════════
 # NEW DATE FORMATS (Format Coverage Expansion)
@@ -3209,9 +3579,9 @@ datetime.date.dmy_dash_abbrev:
     A day-first date with a short month name and dashes, such as 15-Jan-2024.
     You'll meet it in Oracle, banking and financial exports.
 
-    Day-MonthAbbr-Year with dash separators. The Oracle NLS_DATE_FORMAT
-    default. Extremely common in banking and financial data exports.
-    Unambiguous due to named month.
+    Day-MonthAbbr-Year with dash separators, the four-digit-year form of
+    Oracle's DD-MON-YYYY format mask. Common in banking and financial data
+    exports. Unambiguous due to named month.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3236,10 +3606,17 @@ datetime.date.dmy_dash_abbrev:
     - "31-Dec-2023"
     - "01-Jun-2000"
   icon: calendar
-  references: null
+  references:
+    - title: "Setting Up a Globalization Support Environment (Oracle Database 21)"
+      link: "https://docs.oracle.com/en/database/oracle/oracle-database/21/nlspg/setting-up-globalization-support-environment.html"
   notes: >
-    New in format coverage expansion. Oracle NLS_DATE_FORMAT default (DD-MON-YYYY).
-    High prevalence in enterprise database exports.
+    New in format coverage expansion. Not Oracle's default date format:
+    Oracle derives NLS_DATE_FORMAT from NLS_TERRITORY, and its Globalization
+    Support Guide lists dd-mon-rr for both the UK and the US, with the
+    example 28-Feb-03, which is the two-digit-year sibling
+    datetime.date.dmy_dash_abbrev_short. This four-digit form appears where
+    an export sets DD-MON-YYYY explicitly. High prevalence in enterprise
+    database exports.
 
 datetime.date.dmy_dash_abbrev_short:
   title: DMY Date with Abbreviated Month (dash, 2-digit year)
@@ -3274,9 +3651,14 @@ datetime.date.dmy_dash_abbrev_short:
     - "31-Dec-99"
     - "01-Jun-00"
   icon: calendar
-  references: null
+  references:
+    - title: "Setting Up a Globalization Support Environment (Oracle Database 21)"
+      link: "https://docs.oracle.com/en/database/oracle/oracle-database/21/nlspg/setting-up-globalization-support-environment.html"
   notes: >
     New in format coverage expansion. Oracle classic DD-MON-RR format.
+    Oracle derives NLS_DATE_FORMAT from NLS_TERRITORY, and its Globalization
+    Support Guide lists dd-mon-rr as the date format for both the UK and the
+    US, with the example 28-Feb-03.
 
 datetime.date.mdy_short_slash:
   title: MDY Short Date (slash, 2-digit year)
@@ -3358,8 +3740,9 @@ datetime.date.dmy_short_dot:
     A day-first date with dots and a two-digit year, such as 15.01.24. You'll
     meet it in German and Central European data.
 
-    Day.Month.ShortYear with dot separators and 2-digit year.
-    CLDR de-DE short format (d.M.yy). Dot convention is nearly always DMY.
+    Day.Month.ShortYear with dot separators and 2-digit year. In the Unicode
+    CLDR locale data, the short date format for German (de) is dd.MM.yy, with
+    day and month zero-padded. Dot convention is nearly always DMY.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3384,9 +3767,11 @@ datetime.date.dmy_short_dot:
     - "31.12.23"
     - "01.06.00"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR German Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/de/ca-gregorian.json"
   notes: >
-    New in format coverage expansion. CLDR de-DE short format.
+    New in format coverage expansion. CLDR German (de) short format, dd.MM.yy.
 
 datetime.date.year_month:
   title: Year-Month (ISO truncated)
@@ -3667,13 +4052,18 @@ datetime.date.chinese_ymd:
     ISO-like; the parse accepts padded and unpadded fields alike.
 
 datetime.date.korean_ymd:
-  title: Korean Standard Date
+  title: Korean Character Date
   description: >
     A date written with the Korean characters for year, month and day, such as
-    2024년 1월 15일. You'll meet it in Korean government and institutional data.
+    2024년 1월 15일. You'll meet it in Korean-language data.
 
-    Year-Month-Day with Korean character delimiters and spaces.
-    Standard in Korean government and institutional data.
+    Year-Month-Day with Korean character delimiters and spaces. It is not
+    the official-document form: South Korea's Regulation on the Operation
+    and Innovation of Administrative Affairs has dates in official documents
+    written in numerals, with the characters for year, month and day left out
+    and a period in their place, as in 2001. 11. 29., where the trailing
+    period and the spaces are part of the form. This type does not cover
+    that dotted form.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: DATE
@@ -3695,9 +4085,13 @@ datetime.date.korean_ymd:
     - "2023\uB144 12\uC6D4 25\uC77C"
     - "2022\uB144 6\uC6D4 1\uC77C"
   icon: calendar
-  references: null
+  references:
+    - title: "Regulation on the Operation and Innovation of Administrative Affairs (South Korea)"
+      link: "https://www.nepla.ai/law/%ED%96%89%EC%A0%95%EC%97%85%EB%AC%B4%EC%9D%98-%EC%9A%B4%EC%98%81-%EB%B0%8F-%ED%98%81%EC%8B%A0%EC%97%90-%EA%B4%80%ED%95%9C-%EA%B7%9C%EC%A0%95"
+    - title: "Date and time notation in South Korea (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Date_and_time_notation_in_South_Korea"
   notes: >
-    New in format coverage expansion. Korean standard date with Unicode
+    New in format coverage expansion. Korean date with Unicode
     delimiters. Transform strips Korean characters and parses as ISO-like.
 
 datetime.date.jp_era_short:

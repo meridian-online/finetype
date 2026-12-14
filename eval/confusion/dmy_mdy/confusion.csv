@@ -1,0 +1,7 @@
+true_type,predicted_type,columns,share_of_true_type
+datetime.date.dmy_dash,datetime.date.dmy_dash,30,1.0
+datetime.date.dmy_slash,datetime.date.dmy_slash,30,1.0
+datetime.date.mdy_dash,datetime.date.mdy_dash,20,0.6667
+datetime.date.mdy_dash,datetime.date.dmy_dash,10,0.3333
+datetime.date.mdy_slash,datetime.date.mdy_slash,20,0.6667
+datetime.date.mdy_slash,datetime.date.dmy_slash,10,0.3333

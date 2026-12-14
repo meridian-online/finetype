@@ -678,7 +678,8 @@ impl Generator {
                     .collect();
                 let fourth = holder_types[self.rng.gen_range(0..holder_types.len())] as char;
                 let fifth = (b'A' + self.rng.gen_range(0..26)) as char;
-                let digits = self.rng.gen_range(0..10000u32);
+                // Sequential number 0001-9999: 0000 is never issued.
+                let digits = self.rng.gen_range(1..10000u32);
                 let last = (b'A' + self.rng.gen_range(0..26)) as char;
                 Ok(format!(
                     "{}{}{}{:04}{}",

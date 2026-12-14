@@ -11,7 +11,7 @@
 # needing a per-type recovery rule, and 8 bare-number epoch/compact leaves whose only recovery
 # anchor is the model itself (KEEP). See output/model-label-space-reshape/ac0_partition.md.
 #
-# Provenance: workflow wf_9a28f0ad-47a. Count: 136. One leaf per line; # comments ignored.
+# Provenance: workflow wf_9a28f0ad-47a. Count: 142. One leaf per line; # comments ignored.
 container.key_value.query_string
 container.object.html
 container.object.json
@@ -66,6 +66,9 @@ datetime.time.hms_24h
 datetime.time.iso
 datetime.timestamp.clf
 datetime.timestamp.ctime
+datetime.timestamp.ctime_offset
+datetime.timestamp.ctime_tz
+datetime.timestamp.dmy_dash_24h
 datetime.timestamp.dmy_hm
 datetime.timestamp.dot_dmy_24h
 datetime.timestamp.dot_ymd_24h
@@ -82,6 +85,7 @@ datetime.timestamp.iso_minutes
 datetime.timestamp.iso_seconds
 datetime.timestamp.iso_space_zulu
 datetime.timestamp.mdy_12h
+datetime.timestamp.mdy_12h_seconds
 datetime.timestamp.mdy_24h
 datetime.timestamp.pg_short_offset
 datetime.timestamp.rfc_2822
@@ -93,7 +97,9 @@ datetime.timestamp.sql_microseconds_offset
 datetime.timestamp.sql_milliseconds
 datetime.timestamp.sql_minutes
 datetime.timestamp.sql_standard
+datetime.timestamp.sql_utc
 datetime.timestamp.syslog_bsd
+datetime.timestamp.ymd_12h
 finance.banking.iban
 finance.crypto.bitcoin_address
 finance.crypto.ethereum_address

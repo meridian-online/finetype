@@ -133,7 +133,7 @@ architecture**. It should be revisited if:
 
 ## Current Locale Coverage
 
-`validation_by_locale` patterns exist for 6 types:
+`validation_by_locale` patterns exist for 7 types:
 
 The locale count is the number of keys under that type's `validation_by_locale`
 block; the parenthesised locales are the first few of them, not the whole list.
@@ -147,6 +147,7 @@ block; the parenthesised locales are the first few of them, not the whole list.
 | calling_code | 47 (EN, EN_US, EN_CA, EN_GB, EN_AU, …) | ITU-T E.164 (public domain) |
 | month_name | 27 (EN, FR, DE, ES, IT, …) | Unicode CLDR (Unicode License) |
 | day_of_week | 27 (EN, FR, DE, ES, IT, …) | Unicode CLDR (Unicode License) |
+| long_full_month | 13 (EN, FR, DE, ES, IT, …) | Unicode CLDR (Unicode License) |
 | state_code | 3 (EN_US, EN_CA, EN_AU) | subdivision enums inline in `labels/definitions_geography.yaml` |
 
 The old prototype supported 36 Mimesis locales. The full locale list serves as a
@@ -154,11 +155,11 @@ roadmap for expanding validation coverage to more types and locales.
 
 ### Expansion Roadmap
 
-28 types are designated `locale_specific` in the taxonomy. Of these, 6 now have
+28 types are designated `locale_specific` in the taxonomy. Of these, 7 now have
 `validation_by_locale` patterns. Priority candidates for future expansion:
 
 - **Addresses** (full_address, street_name) — complex, locale-specific ordering
-- **Date formats with month names** (abbreviated_month, long_full_month) — CLDR abbreviated month names
+- **Date formats with month names** (abbreviated_month) — CLDR abbreviated month names
 - **Names** (full_name, first_name, last_name) — requires name databases, not structural patterns
 
 ## References

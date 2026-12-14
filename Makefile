@@ -185,9 +185,10 @@ test-paired-gate:
 # Taxonomy examples round-trip: a column of each type's own `examples` array must
 # profile back to that type. Regression-gated against
 # output/taxonomy-examples/baseline.json (exit 1 on a regression or a new
-# unacknowledged fail). Needs the model artifact (models/default), so it is a
-# standalone target, not wired into `ci`. Refresh the baseline after an
-# intentional taxonomy/example change: append `-- --update-baseline`.
+# unacknowledged fail). Runs in CI's `Taxonomy Check` job against the release
+# build and pinned model; kept out of local `make ci` because it needs the model
+# artifact (`models/default`) and a release build. Refresh the baseline after an
+# intentional taxonomy/example change: `make test-examples ARGS=--update-baseline`.
 test-examples: build-release
 	FINETYPE_BIN=target/release/finetype python3 scripts/test_taxonomy_examples.py $(ARGS)
 
