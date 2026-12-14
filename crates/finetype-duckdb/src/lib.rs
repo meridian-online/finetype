@@ -93,9 +93,12 @@ include!(concat!(env!("OUT_DIR"), "/pinned_model.rs"));
 
 mod capi;
 mod column_fn;
+mod detail_json;
+mod native_format;
 mod normalize;
 mod profile_agg;
 mod type_mapping;
+mod type_tree;
 mod unpack;
 mod validate;
 
