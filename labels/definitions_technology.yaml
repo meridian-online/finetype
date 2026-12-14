@@ -551,10 +551,12 @@ technology.code.doi:
     of "10" followed by a full stop and a registrant code (for example,
     10.1000/182). The 2022 edition removed the requirement for the directory
     indicator to be "10" and also allows prefixes without a registrant code,
-    while keeping all 2012-edition DOI names conformant. This type's pattern
-    and decomposition match only bare 10.<registrant>/<suffix> names with a
-    4- to 9-digit numeric registrant code and no whitespace, excluding doi:
-    labels, resolver URLs and non-10 prefixes.
+    while keeping all 2012-edition DOI names conformant. This type's
+    validation pattern matches only bare 10.<registrant>/<suffix> names with
+    a 4- to 9-digit numeric registrant code and no whitespace, excluding doi:
+    labels, resolver URLs and non-10 prefixes; the decompose expressions
+    likewise require a leading 10.<digits>/ prefix (without enforcing the
+    4- to 9-digit length or no-whitespace limits).
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -591,12 +593,14 @@ technology.code.doi:
     prefixes without a registrant code (for example, 15434), while keeping
     2012-edition DOI names conformant. In practice, prefixes have been
     restricted to digits and dots, though ISO 26324 does not formally
-    require numeric registrant codes. This type's pattern and decompose
-    rules match only the traditional 10.<registrant>/<suffix> form with a
-    4- to 9-digit registrant code (excluding doi: prefixes, https://doi.org/
-    URLs and non-10 prefixes). Common registrants include 10.1038 (Nature),
-    10.1016 (Elsevier), 10.1126 (Science), 10.1145 (ACM), 10.48550 (arXiv).
-    Suffix may contain dots, hyphens, slashes.
+    require numeric registrant codes. This type's validation pattern matches
+    only the traditional 10.<registrant>/<suffix> form with a 4- to 9-digit
+    registrant code and no whitespace (excluding doi: prefixes,
+    https://doi.org/ URLs and non-10 prefixes); the decompose expressions
+    likewise require a leading 10.<digits>/ prefix without enforcing those
+    registrant-length or whitespace limits. Common registrants include
+    10.1038 (Nature), 10.1016 (Elsevier), 10.1126 (Science), 10.1145 (ACM),
+    10.48550 (arXiv). Suffix may contain dots, hyphens, slashes.
 
 technology.code.locale_code:
   title: "Locale Code"
