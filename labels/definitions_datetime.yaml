@@ -2458,9 +2458,20 @@ datetime.timestamp.sql_microseconds:
     2024-01-15 14:30:00.123456. You'll meet it in Python output and PostgreSQL
     exports.
 
-    Space-separated date and time with 6-digit microsecond precision.
-    Default output of Python str(datetime.now()) and PostgreSQL TIMESTAMP.
-    Distinct from iso_8601_microseconds by space (not T) separator.
+    Space-separated date and time with 1 to 6 fractional digits (up to
+    microsecond precision) and no time zone or offset. Uses a space separator
+    rather than T (unlike iso_microseconds, which uses T, and
+    iso_8601_microseconds, which uses T and a trailing Z). In Python, str(d)
+    for a datetime instance d is equivalent to d.isoformat(' '). With its
+    default timespec='auto', Python's isoformat writes
+    YYYY-MM-DDTHH:MM:SS.ffffff (or space-separated with sep=' ') when
+    microsecond is not 0, and YYYY-MM-DDTHH:MM:SS (or space-separated) when
+    microsecond is 0; pass timespec='microseconds' to always include the full
+    time in HH:MM:SS.ffffff form. PostgreSQL's timestamp type has
+    1-microsecond resolution (0 to 6 fractional digits) and writes a space
+    separator in its default ISO output style. This type requires a fractional
+    part; whole-second timestamps without fractional seconds belong to
+    sql_standard.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: TIMESTAMP
@@ -2486,11 +2497,17 @@ datetime.timestamp.sql_microseconds:
     - "2023-06-01 08:15:30.789012"
   icon: clock
   canonical: "https://www.iso.org/standard/76583.html"
-  references: null
+  references:
+    - title: "Python datetime - Basic date and time types"
+      link: "https://docs.python.org/3/library/datetime.html"
+    - title: "PostgreSQL Documentation: 8.5. Date/Time Types"
+      link: "https://www.postgresql.org/docs/current/datatype-datetime.html"
   notes: >
-    New in format coverage expansion. High prevalence — Python
-    str(datetime.now()) default. Accepts 1 to 6 fractional digits (such as
-    2012-07-26 00:28:16.0), matching DuckDB's %f specifier; exact 3-digit
+    New in format coverage expansion. High prevalence: Python str(d)
+    (equivalent to d.isoformat(' ')) writes this form when microsecond is not
+    0, and omits fractional seconds when microsecond is 0 unless
+    timespec='microseconds' is passed. Accepts 1 to 6 fractional digits (such
+    as 2012-07-26 00:28:16.0), matching DuckDB's %f specifier; exact 3-digit
     millisecond columns route to sql_milliseconds first.
 
 datetime.timestamp.sql_milliseconds:
