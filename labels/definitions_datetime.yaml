@@ -2733,9 +2733,19 @@ datetime.timestamp.syslog_bsd:
     A classic syslog timestamp with no year, such as Jan 15 14:30:00. You'll
     meet it at the start of lines in Linux and BSD system logs.
 
-    Legacy syslog format from RFC 3164. No year component — year must
-    be inferred from context. Day is space-padded. Extremely widespread
-    in /var/log/syslog on Linux/BSD systems.
+    Legacy syslog format from RFC 3164 (Section 4.1.2), always 15 characters
+    with no year component (year must be inferred from context). RFC 3164
+    requires a day of the month below 10 to be written as a space and then
+    the number, so the 7th of August is "Aug  7" with two spaces between the
+    month and the day. Some writers zero-pad single-digit days instead:
+    rsyslog's property replacer offers a date-rfc3164-buggyday option that
+    writes a leading zero to emulate a common coding error (which syslog-ng
+    appears to use, though strict RFC 3164 parsers may reject it). This
+    type's 15-character pattern accepts both space-padded and zero-padded
+    single-digit days and rejects unpadded 14-character strings. DuckDB's
+    strptime has no space-padded day directive, so the parse format uses
+    %-d, which reads both forms by skipping the extra space. Extremely
+    widespread in /var/log/syslog on Linux and BSD systems.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -2760,12 +2770,20 @@ datetime.timestamp.syslog_bsd:
   icon: clock
   canonical: "https://datatracker.ietf.org/doc/html/rfc3164"
   references:
-    - title: "RFC 3164 — The BSD syslog Protocol"
-      link: "https://datatracker.ietf.org/doc/html/rfc3164"
+    - title: "RFC 3164 - The BSD syslog Protocol"
+      link: "https://www.rfc-editor.org/rfc/rfc3164.txt"
+    - title: "rsyslog Property Replacer (date-rfc3164 and date-rfc3164-buggyday)"
+      link: "https://docs.rsyslog.com/doc/configuration/property_replacer.html"
   notes: >
-    New in format coverage expansion. No year in format — transform prepends
-    current year. Day may be space-padded (e.g., " 1" for first of month).
-    broad_type is VARCHAR because year inference makes DATE unreliable.
+    New in format coverage expansion. No year in format: transform prepends
+    current year. RFC 3164 requires a single-digit day to be space-padded
+    (two spaces after the month, as in "Aug  7" or "Jun  1"), while some
+    implementations such as syslog-ng and rsyslog's date-rfc3164-buggyday
+    option write a leading zero instead. DuckDB's strptime has no
+    space-padded day directive (%e is rejected), so format_string and
+    transform use %-d, which reads both space-padded days (skipping the
+    extra space) and zero-padded days. broad_type is VARCHAR because year
+    inference makes DATE unreliable.
 
 datetime.timestamp.sql_microseconds_offset:
   title: SQL Timestamp with Microseconds and Offset
