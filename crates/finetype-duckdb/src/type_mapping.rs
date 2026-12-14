@@ -112,6 +112,9 @@ pub fn to_duckdb_type(label: &str) -> &'static str {
         "technology.code.imei" | "technology.code.locale_code" | "technology.code.pin" => "VARCHAR",
         "technology.identifier.snowflake_id" => "TIMESTAMP",
 
+        // ── geography.format ───────────────────────────────────────────
+        "geography.format.geometry" => "GEOMETRY",
+
         // ── geography.coordinate ───────────────────────────────────────
         "geography.coordinate.latitude" | "geography.coordinate.longitude" => "DOUBLE",
         "geography.coordinate.coordinates" => "STRUCT",
@@ -206,15 +209,20 @@ pub fn to_duckdb_type(label: &str) -> &'static str {
 
         // ── container.object ───────────────────────────────────────────
         "container.object.json" | "container.object.json_array" => "JSON",
+        "container.object.struct" => "STRUCT",
+        "container.object.variant" => "VARIANT",
+        "container.object.union" => "UNION",
         "container.object.xml" | "container.object.yaml" | "container.object.csv" => "VARCHAR",
 
         // ── container.array ────────────────────────────────────────────
+        "container.array.list" => "LIST",
         "container.array.comma_separated"
         | "container.array.pipe_separated"
         | "container.array.semicolon_separated"
         | "container.array.whitespace_separated" => "VARCHAR",
 
         // ── container.key_value ────────────────────────────────────────
+        "container.key_value.map" => "MAP",
         "container.key_value.query_string" => "VARCHAR",
 
         // ── Fallback ───────────────────────────────────────────────────
@@ -262,6 +270,12 @@ mod tests {
             "TIMESTAMP_NS"
         );
         assert_eq!(to_duckdb_type("geography.coordinate.coordinates"), "STRUCT");
+        assert_eq!(to_duckdb_type("container.object.struct"), "STRUCT");
+        assert_eq!(to_duckdb_type("container.array.list"), "LIST");
+        assert_eq!(to_duckdb_type("container.key_value.map"), "MAP");
+        assert_eq!(to_duckdb_type("container.object.variant"), "VARIANT");
+        assert_eq!(to_duckdb_type("container.object.union"), "UNION");
+        assert_eq!(to_duckdb_type("geography.format.geometry"), "GEOMETRY");
     }
 
     #[test]

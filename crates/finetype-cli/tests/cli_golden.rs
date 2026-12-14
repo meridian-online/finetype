@@ -668,8 +668,8 @@ fn golden_taxonomy_structure() {
         .as_array()
         .expect("taxonomy should be a JSON array");
 
-    // Should have 259 types
-    assert_eq!(entries.len(), 259, "taxonomy should have 259 types");
+    // Should have 265 types
+    assert_eq!(entries.len(), 265, "taxonomy should have 265 types");
 
     // Each entry should have key, broad_type, title
     for entry in entries {

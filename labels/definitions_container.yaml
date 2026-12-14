@@ -372,6 +372,99 @@ container.object.s_expression:
     recovers it, so its synthetic values exist for the training set's label
     coverage and not for the default output.
 
+container.object.struct:
+  title: "Native Struct"
+  description: >
+    A structured record with named or positional fields, such as a DuckDB STRUCT
+    or TUPLE. You'll meet it in nested Parquet, JSON and XML tables.
+
+    Native DuckDB STRUCT and unnamed TUPLE columns with typed child fields.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: STRUCT
+  frictionless:
+    type: object
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [STRUCT, object]
+  generate: on_request
+  aliases: [duckdb_struct, tuple]
+  samples:
+    - "{'id': 1, 'email': 'alice@example.com'}"
+    - "{'name': 'Bob', 'active': true}"
+    - "(1, 'alice@example.com')"
+  icon: braces
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB's logical type (STRUCT or TUPLE)
+    rather than a text regex. Generated on request only so default text
+    training datasets do not receive DuckDB display-text strings.
+
+container.object.variant:
+  title: "Native Variant"
+  description: >
+    A semi-structured column whose rows can hold different types or shapes.
+    You'll meet it in DuckDB 2.0 VARIANT columns from heterogeneous feeds.
+
+    Native DuckDB 2.0 VARIANT columns carrying per-row dynamic types.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: VARIANT
+  frictionless:
+    type: any
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [VARIANT, object]
+  generate: on_request
+  aliases: [duckdb_variant]
+  samples:
+    - "{'user': {'id': 42}}"
+    - "[1, 'two', true]"
+    - "42"
+  icon: package
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB's VARIANT logical type rather than
+    a text regex. Generated on request only so default text training datasets
+    do not receive synthetic display strings.
+
+container.object.union:
+  title: "Native Union"
+  description: >
+    A tagged union where each row holds one of several named member types.
+    You'll meet it in DuckDB UNION columns storing alternative shapes per row.
+
+    Native DuckDB UNION columns with tagged per-row member types.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: UNION
+  frictionless:
+    type: any
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [UNION, object]
+  generate: on_request
+  aliases: [duckdb_union]
+  samples:
+    - "42"
+    - "alice@example.com"
+    - "2024-01-15"
+  icon: git-branch
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB's UNION logical type rather than a
+    text regex. Generated on request only so default text training datasets do
+    not receive synthetic display strings.
+
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: array
 #
@@ -522,6 +615,38 @@ container.array.whitespace_separated:
     v1 migration: New for v2. Whitespace separator common in
     plain-text logs and Unix tools. Regex split on whitespace.
 
+container.array.list:
+  title: "Native List"
+  description: >
+    An ordered list or fixed-size array of elements, such as a DuckDB LIST or
+    ARRAY column. You'll meet it where each cell holds a typed collection.
+
+    Native DuckDB LIST (T[]) and fixed-size ARRAY (T[N]) columns.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: LIST
+  frictionless:
+    type: array
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [LIST, array]
+  generate: on_request
+  aliases: [duckdb_list, duckdb_array]
+  samples:
+    - "ARRAY[1, 2, 3]"
+    - "LIST_VALUE('alice@example.com', 'bob@example.com')"
+    - "LIST_VALUE({'id': 1}, {'id': 2})"
+  icon: list
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB's LIST or ARRAY logical type
+    rather than a text regex; duckdb_type preserves T[] vs T[N]. Generated on
+    request only so default text training datasets do not receive synthetic
+    display strings.
+
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: key_value
 #
@@ -567,6 +692,37 @@ container.key_value.query_string:
     sequence appears, names may not hold whitespace and a value may not
     start with `=`, so expression text such as `a == 1 && b == 2` is not a
     query string.
+
+container.key_value.map:
+  title: "Native Map"
+  description: >
+    A key-value map pairing typed keys with typed values, such as a DuckDB
+    MAP(K, V). You'll meet it in Parquet, event metadata and tag bags.
+
+    Native DuckDB MAP(K, V) columns where keys vary from row to row.
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: MAP
+  frictionless:
+    type: object
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [MAP, key_value]
+  generate: on_request
+  aliases: [duckdb_map]
+  samples:
+    - "MAP {'env': 'prod', 'region': 'ap-southeast-2'}"
+    - "MAP {'tier': 'gold', 'status': 'active'}"
+    - "MAP {'owner': 'alice', 'cost_center': '42'}"
+  icon: key
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB's MAP logical type rather than a
+    text regex. Generated on request only so default text training datasets do
+    not receive synthetic display strings.
 
 # ═════════════════════════════════════════════════════════════════════
 # Recursive inference notes:

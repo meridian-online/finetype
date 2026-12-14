@@ -1503,6 +1503,39 @@ geography.format.wkt:
     "Triangle (equilateral)" does not; conforming-only forms are not counted
     for discrimination.
 
+geography.format.geometry:
+  title: "Native Geometry"
+  description: >
+    A native geospatial geometry column, such as DuckDB 2.0's core GEOMETRY
+    type. You'll meet it in GeoParquet, GeoJSON and spatial tables.
+
+    Native DuckDB 2.0 core GEOMETRY columns, including CRS-parameterised forms
+    such as GEOMETRY('OGC:CRS84').
+  designation: universal
+  locales: [UNIVERSAL]
+  broad_type: GEOMETRY
+  frictionless:
+    type: geojson
+  format_string: null
+  transform: "{col}"
+  transform_ext: null
+  decompose: null
+  validation: null
+  tier: [GEOMETRY, format]
+  generate: on_request
+  aliases: [duckdb_geometry, spatial_geometry]
+  samples:
+    - "SRID=4326;POINT (151.2093 -33.8688)"
+    - "SRID=4326;LINESTRING (0 0, 10 10, 20 25)"
+    - "SRID=4326;POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"
+  icon: map-pin
+  references: null
+  notes: >
+    Recognised deterministically from DuckDB 2.0's core GEOMETRY logical type
+    (including CRS-parameterised forms such as GEOMETRY('OGC:CRS84')) rather
+    than a text regex. Generated on request only so default text training
+    datasets do not collide with geography.format.wkt.
+
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: index
 #

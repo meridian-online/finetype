@@ -641,6 +641,7 @@ impl DdlInfo {
             "INTERVAL" => "INTERVAL".to_string(),
             // Spatial
             "POINT" => "POINT".to_string(),
+            "GEOMETRY" => "GEOMETRY".to_string(),
             // Boolean
             "BOOLEAN" => "BOOLEAN".to_string(),
             // Identifiers
@@ -649,6 +650,9 @@ impl DdlInfo {
             "JSON" => "JSON".to_string(),
             "STRUCT" => "STRUCT".to_string(),
             "LIST" => "LIST".to_string(),
+            "MAP" => "MAP".to_string(),
+            "UNION" => "UNION".to_string(),
+            "VARIANT" => "VARIANT".to_string(),
             // ENUM — requires CREATE TYPE at DDL time; falls back to VARCHAR
             // in contexts that don't handle ENUM specially (schema export, etc.)
             "ENUM" => "VARCHAR".to_string(),
@@ -2075,11 +2079,10 @@ representation.discrete.categorical:
     #[cfg(feature = "embedded-taxonomy")]
     #[test]
     fn test_embedded_taxonomy_and_frictionless_for() {
-        // Embedded taxonomy loads all 259 definitions without a labels/ dir
-        // (253 prior + 6 timestamp coverage leaves: mdy_12h_seconds, dmy_dash_24h,
-        // sql_utc, ymd_12h, ctime_offset, ctime_tz).
+        // Embedded taxonomy loads all 265 definitions without a labels/ dir
+        // (259 prior + 6 DuckDB-native container/geometry leaves).
         let tax = Taxonomy::embedded().expect("embedded taxonomy parses");
-        assert_eq!(tax.len(), 259, "expected 259 embedded definitions");
+        assert_eq!(tax.len(), 265, "expected 265 embedded definitions");
 
         // The accessor returns the authoritative map for known labels…
         let email = super::frictionless_for("identity.person.email").unwrap();
@@ -2441,6 +2444,10 @@ geography.address.postal_code:
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("JSON"), "JSON");
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("STRUCT"), "STRUCT");
         assert_eq!(DdlInfo::duckdb_type_from_broad_type("LIST"), "LIST");
+        assert_eq!(DdlInfo::duckdb_type_from_broad_type("MAP"), "MAP");
+        assert_eq!(DdlInfo::duckdb_type_from_broad_type("UNION"), "UNION");
+        assert_eq!(DdlInfo::duckdb_type_from_broad_type("VARIANT"), "VARIANT");
+        assert_eq!(DdlInfo::duckdb_type_from_broad_type("GEOMETRY"), "GEOMETRY");
         // Unknown types should default to VARCHAR
         assert_eq!(
             DdlInfo::duckdb_type_from_broad_type("UNKNOWN_TYPE"),
