@@ -143,8 +143,19 @@ technology.internet.mac_address:
     that names a network device. You'll meet it in network and device
     inventories.
 
-    Media Access Control (MAC) address in standard colon-separated hex format
-    (e.g., 00:1a:2b:3c:4d:5e). Also accepts hyphen-separated format.
+    Media Access Control (MAC) address (EUI-48), a six-octet hardware
+    identifier. IEEE Standard 802-2001 specifies the hyphen-separated form as
+    the canonical form for MAC addresses and the colon-separated form as used
+    with bit-reversed, MSB-first notation (relevant only to obsolete network
+    protocols such as Token Ring). The IEEE Registration Authority guidelines
+    likewise call the hyphen-separated octet form the hexadecimal (hex)
+    representation (for example, AC-DE-48-23-45-67, alongside the unseparated
+    base-16 form ACDE48234567). In modern practice, colon-separated pairs
+    (such as 00:1a:2b:3c:4d:5e) are widely used alongside hyphen-separated
+    ones in canonical LSB order without bit reversal. This type's pattern
+    accepts six case-insensitive pairs of hexadecimal digits separated by
+    hyphens or colons, and does not match unseparated base-16 or
+    dot-separated forms.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -164,10 +175,20 @@ technology.internet.mac_address:
     - "08-00-27-00-00-00"
     - "a0:b1:c2:d3:e4:f5"
   icon: world
-  references: null
+  references:
+    - title: "IEEE Registration Authority - Guidelines for Use of Extended Unique Identifier (EUI), Organizationally Unique Identifier (OUI), and Company ID (CID)"
+      link: "https://standards-support.ieee.org/hc/en-us/articles/4888705676564-Guidelines-for-Use-of-Extended-Unique-Identifier-EUI-Organizationally-Unique-Identifier-OUI-and-Company-ID-CID"
+    - title: "PostgreSQL Documentation - Network Address Types (macaddr)"
+      link: "https://www.postgresql.org/docs/current/datatype-net-types.html#DATATYPE-MACADDR"
   notes: >
-    v1 migration: Was internet.mac_address. Pattern accepts both colon and hyphen
-    separators. Data typically uppercase, but pattern is case-insensitive.
+    v1 migration: Was internet.mac_address. IEEE Standard 802-2001 specifies
+    hyphens as the canonical form (which the IEEE Registration Authority
+    calls the hexadecimal representation, e.g. AC-DE-48-23-45-67) and colons
+    for bit-reversed, MSB-first notation (widely ignored today, with
+    colon-separated addresses written in canonical LSB order). Pattern
+    accepts case-insensitive colon- or hyphen-separated hex pairs, and does
+    not match unseparated 12-digit base-16 strings, dot-separated forms (such
+    as 0800.2b01.0203), or 8-octet EUI-64 addresses.
 
 technology.internet.url:
   title: "URL"
