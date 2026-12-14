@@ -589,55 +589,108 @@ const VALIDATE_BODY: &str = r#"WITH
 
 /// `finetype_profile(tbl) → TABLE{column_name, type, confidence, duckdb_type}` — the
 /// table-in form of profile, symmetric with `finetype_validate(tbl, schema)`. Mirrors
-/// the CLI `profile`: one row per column with its semantic type.
+/// the CLI `profile`: one row per top-level column with its semantic type.
 ///
 /// A table macro, so it reads the table through `query_table(tbl)`, which a
-/// Rust table function cannot. It melts every
-/// column to VARCHAR (`COLUMNS(*)::VARCHAR` + `UNPIVOT`) and groups by column
-/// name, feeding each group's values — plus the column name as the header hint
-/// — to the two-argument `finetype_profile` *aggregate*. DuckDB routes by call
-/// position: `FROM finetype_profile('t')` binds this macro; `finetype_profile(c)` in a
-/// projection binds the aggregate. The two coexist under one name.
+/// Rust table function cannot. Nested containers (`STRUCT`, `TUPLE`, `LIST`,
+/// `ARRAY`, `MAP`, `UNION`, `VARIANT`) and direct-mapped native scalar types
+/// (`DATE`, `TIME*`, `TIMESTAMP*`, `INTERVAL`, `UUID`, `BOOLEAN`, `GEOMETRY`,
+/// `BLOB`, `BIT`, `"NULL"`) are short-circuited directly from `typeof(COLUMNS(*))`
+/// to match single-column `finetype_profile(col)` without text-casting them.
 ///
-/// The header argument is a grouping key, so it is constant within each group
-/// and varies between them; the aggregate captures the first non-empty one it
-/// sees and its `combine` carries that across partial states.
-///
-/// `USING SAMPLE 100 ROWS` bounds the scan. The aggregate caps its own sample,
-/// so this is no longer what stands between a wide table and an out-of-memory
-/// scan — it is what keeps the macro reading a bounded number of rows rather
-/// than the whole table. Profiling is a sample-based heuristic, so the random
-/// sample is acceptable.
-///
-/// Nested columns are guarded exactly as in `finetype_validate`: `typeof(COLUMNS(*))`
-/// flags STRUCT / LIST / MAP / UNION / ARRAY columns, surfaced as an explicit
-/// row instructing the analyst to unnest / to_json / extract first rather than
-/// profiling their flattened display text.
+/// Model-classified columns (`VARCHAR`, `JSON`, `ENUM`, numeric types) are
+/// melted (`COLUMNS(*)::VARCHAR` + `UNPIVOT`) over `USING SAMPLE 100 ROWS` and
+/// grouped by column name, feeding each group's values plus the column name as
+/// header hint to the `finetype_profile` aggregate. `LEFT JOIN`ing `profiled`
+/// back onto `types` ensures that an all-NULL model-classified column on a
+/// non-empty table does not vanish (`JSON` falls back to
+/// `('container.object.json', 1.0, 'JSON')`; all other model-classified columns
+/// fall back to `('unknown', 0.0, tp.column_type)`). A 0-row table produces 0
+/// rows because `types` reads `LIMIT 1`.
 const PROFILE_BODY: &str = r#"WITH
   types AS (
-    SELECT col AS column_name, ty AS column_type,
-           (ty LIKE 'STRUCT%' OR ty LIKE 'MAP%' OR ty LIKE 'UNION%' OR ty LIKE '%]') AS nested
+    SELECT col AS column_name,
+           ty AS column_type,
+           (ty LIKE 'STRUCT%' OR ty LIKE 'TUPLE%' OR ty LIKE 'MAP%'
+            OR ty LIKE 'UNION%' OR ty LIKE '%]' OR ty = 'VARIANT'
+            OR ty LIKE 'GEOMETRY%'
+            OR ty IN (
+              'DATE', 'TIME', 'TIME_NS', 'TIMETZ', 'TIME WITH TIME ZONE',
+              'TIMESTAMP', 'TIMESTAMP_S', 'TIMESTAMP_MS', 'TIMESTAMP_NS',
+              'TIMESTAMPTZ', 'TIMESTAMP WITH TIME ZONE', 'TIMESTAMP_TZ_NS',
+              'INTERVAL', 'UUID', 'BOOLEAN', 'BLOB', 'BIT', '"NULL"'
+            )) AS short_circuit,
+           CASE
+             WHEN ty LIKE 'STRUCT%' OR ty LIKE 'TUPLE%' THEN 'container.object.struct'
+             WHEN ty LIKE 'MAP%' THEN 'container.key_value.map'
+             WHEN ty LIKE 'UNION%' THEN 'container.object.union'
+             WHEN ty LIKE '%]' THEN 'container.array.list'
+             WHEN ty = 'VARIANT' THEN 'container.object.variant'
+             WHEN ty LIKE 'GEOMETRY%' THEN 'geography.format.geometry'
+             WHEN ty = 'DATE' THEN 'datetime.date.iso'
+             WHEN ty IN ('TIME', 'TIMETZ', 'TIME WITH TIME ZONE') THEN 'datetime.time.hms_24h'
+             WHEN ty = 'TIME_NS' THEN 'datetime.time.iso'
+             WHEN ty IN ('TIMESTAMP', 'TIMESTAMP_S') THEN 'datetime.timestamp.sql_standard'
+             WHEN ty = 'TIMESTAMP_MS' THEN 'datetime.timestamp.sql_milliseconds'
+             WHEN ty = 'TIMESTAMP_NS' THEN 'datetime.timestamp.sql_microseconds'
+             WHEN ty IN ('TIMESTAMPTZ', 'TIMESTAMP WITH TIME ZONE', 'TIMESTAMP_TZ_NS') THEN 'datetime.timestamp.pg_short_offset'
+             WHEN ty = 'INTERVAL' THEN 'datetime.duration.iso_8601'
+             WHEN ty = 'UUID' THEN 'representation.identifier.uuid'
+             WHEN ty = 'BOOLEAN' THEN 'representation.boolean.terms'
+             ELSE 'unknown'
+           END AS direct_type,
+           CASE
+             WHEN ty IN ('BLOB', 'BIT', '"NULL"') THEN 0.0::DOUBLE
+             ELSE 1.0::DOUBLE
+           END AS direct_confidence,
+           CASE
+             WHEN ty = '"NULL"' THEN 'VARCHAR'
+             ELSE ty
+           END AS direct_duckdb_type
     FROM (SELECT typeof(COLUMNS(*)) FROM query_table(tbl) LIMIT 1)
     UNPIVOT (ty FOR col IN (COLUMNS(*)))
   ),
   melted AS (
     SELECT col AS column_name, val
-    FROM (SELECT COLUMNS(*)::VARCHAR FROM query_table(tbl) USING SAMPLE 100 ROWS)
+    FROM (
+      SELECT CASE
+               WHEN typeof(COLUMNS(*)) LIKE 'STRUCT%' OR typeof(COLUMNS(*)) LIKE 'TUPLE%'
+                 OR typeof(COLUMNS(*)) LIKE 'MAP%' OR typeof(COLUMNS(*)) LIKE 'UNION%'
+                 OR typeof(COLUMNS(*)) LIKE '%]' OR typeof(COLUMNS(*)) = 'VARIANT'
+                 OR typeof(COLUMNS(*)) LIKE 'GEOMETRY%'
+                 OR typeof(COLUMNS(*)) IN (
+                   'DATE', 'TIME', 'TIME_NS', 'TIMETZ', 'TIME WITH TIME ZONE',
+                   'TIMESTAMP', 'TIMESTAMP_S', 'TIMESTAMP_MS', 'TIMESTAMP_NS',
+                   'TIMESTAMPTZ', 'TIMESTAMP WITH TIME ZONE', 'TIMESTAMP_TZ_NS',
+                   'INTERVAL', 'UUID', 'BOOLEAN', 'BLOB', 'BIT', '"NULL"'
+                 )
+               THEN NULL::VARCHAR
+               ELSE COLUMNS(*)::VARCHAR
+             END
+      FROM query_table(tbl) USING SAMPLE 100 ROWS
+    )
     UNPIVOT (val FOR col IN (COLUMNS(*)))
   ),
   profiled AS (
     SELECT m.column_name, finetype_profile(m.val, m.column_name) AS p
     FROM melted m JOIN types tp USING (column_name)
-    WHERE NOT tp.nested
+    WHERE NOT tp.short_circuit
     GROUP BY m.column_name
   )
-  SELECT column_name, p.type AS type, p.confidence AS confidence, p.duckdb_type AS duckdb_type
-  FROM profiled
+  SELECT tp.column_name,
+         COALESCE(pr.p.type, CASE WHEN tp.column_type = 'JSON' THEN 'container.object.json' ELSE 'unknown' END) AS type,
+         COALESCE(pr.p.confidence, CASE WHEN tp.column_type = 'JSON' THEN 1.0::DOUBLE ELSE 0.0::DOUBLE END) AS confidence,
+         COALESCE(pr.p.duckdb_type, tp.column_type) AS duckdb_type
+  FROM types tp
+  LEFT JOIN profiled pr USING (column_name)
+  WHERE NOT tp.short_circuit
   UNION ALL
   SELECT tp.column_name,
-         'nested ' || tp.column_type || ' column — unnest / to_json / extract before profiling',
-         NULL::DOUBLE, NULL::VARCHAR
-  FROM types tp WHERE tp.nested
+         tp.direct_type AS type,
+         tp.direct_confidence AS confidence,
+         tp.direct_duckdb_type AS duckdb_type
+  FROM types tp
+  WHERE tp.short_circuit
   ORDER BY column_name
 "#;
 
