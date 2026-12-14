@@ -365,8 +365,16 @@ technology.internet.http_method:
     An HTTP request method, such as GET, POST or DELETE. You'll meet it in web
     server logs and API traffic data.
 
-    HTTP request method (GET, POST, PUT, DELETE, PATCH, HEAD, OPTIONS, TRACE, CONNECT).
-    Broad categorization.
+    HTTP request method. RFC 9110 defines eight methods (GET, HEAD, POST, PUT,
+    DELETE, CONNECT, OPTIONS and TRACE) and RFC 5789 defines PATCH. The IANA
+    Hypertext Transfer Protocol (HTTP) Method Registry also lists additional
+    methods beyond those nine, including QUERY (a safe and idempotent method
+    defined in RFC 10008) as well as extension methods such as WebDAV verbs
+    (for example, PROPFIND, MKCOL, COPY and MOVE). This type's validation enum
+    and pattern accept only those nine methods in uppercase, lowercase and
+    title case (27 variants), rejecting other IANA-listed methods such as
+    QUERY and WebDAV verbs as well as mixed-case spellings outside those 27
+    variants.
   designation: broad_words
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -394,7 +402,13 @@ technology.internet.http_method:
     - "Delete"
   icon: world
   canonical: "https://www.rfc-editor.org/rfc/rfc9110"
-  references: null
+  references:
+    - title: "IANA - Hypertext Transfer Protocol (HTTP) Method Registry"
+      link: "https://www.iana.org/assignments/http-methods"
+    - title: "RFC 5789 - PATCH Method for HTTP"
+      link: "https://www.rfc-editor.org/rfc/rfc5789"
+    - title: "RFC 10008 - The HTTP QUERY Method"
+      link: "https://www.rfc-editor.org/rfc/rfc10008"
   notes: >
     v1 migration: Was internet.http_method marked broad_words. Lower priority
     due to high cardinality but limited semantic information.
@@ -406,6 +420,11 @@ technology.internet.http_method:
     misclassification. Cascade: multi-branch validation-branch pass-rate
     feature becomes ~1.0 for real HTTP-method columns regardless of case
     (was ~1/3 when only UPPER variants passed). Realised only after retrain.
+    Scope: the IANA HTTP Method Registry includes additional methods beyond
+    RFC 9110's eight methods and RFC 5789's PATCH, notably QUERY (RFC 10008,
+    safe and idempotent) and WebDAV extension methods; this type's enum and
+    pattern intentionally stay limited to the 27 case variants of those nine
+    methods and reject other IANA-listed methods.
 
 # technology.internet.http_status_code: REMOVED
 # False positives on plain integer columns. Range 100-599 overlaps heavily with integer_number.
