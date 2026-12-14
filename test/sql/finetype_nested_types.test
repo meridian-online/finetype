@@ -434,3 +434,21 @@ query I
 SELECT count(*) FROM finetype_profile('empty_tbl');
 ----
 0
+
+# Parity on FLOAT across large values up to 1e16 (matching DuckDB's FLOAT::VARCHAR threshold).
+query I
+SELECT finetype_profile(f).type = finetype_profile(f::VARCHAR).type
+FROM (VALUES (1e7::FLOAT), (1e8::FLOAT), (1.5e9::FLOAT), (1e15::FLOAT), (1e16::FLOAT)) t(f);
+----
+true
+
+# finetype_validate also guards TUPLE and VARIANT columns with the nested skip row.
+query III
+SELECT column_name, total IS NULL AND rejects IS NULL,
+       sample_message LIKE 'nested % column — unnest / to_json / extract before validating'
+FROM finetype_validate('whole_tbl', '{"properties": {}}')
+WHERE column_name IN ('tup', 'vr')
+ORDER BY column_name;
+----
+tup	true	true
+vr	true	true

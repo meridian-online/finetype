@@ -348,7 +348,7 @@ It reads the file through `read_text`, as `finetype_validate` reads a schema fil
 
 Whole-table `FROM finetype_profile('tbl')` stays one row per top-level column and short-circuits nested containers (`STRUCT`, `TUPLE`, `LIST`, `ARRAY`, `MAP`, `UNION`, `VARIANT`) and direct-mapped scalars (`DATE`, `TIME*`, `TIMESTAMP*`, `INTERVAL`, `UUID`, `BOOLEAN`, `GEOMETRY`, `BLOB`, `BIT`, `"NULL"`) directly from `typeof(COLUMNS(*))` so they match single-column `finetype_profile(col)` without text-casting them. Call `finetype_detail(col)` on a nested column when you need inner leaf types.
 
-`finetype_validate(tbl, schema)` still guards nested columns (`STRUCT` / `LIST` / `ARRAY` / `MAP` / `UNION`) because `COLUMNS(*)::VARCHAR` flattens containers to DuckDB display text, surfacing them as an explicit skip row telling you to `unnest` / `to_json` / extract before validating:
+`finetype_validate(tbl, schema)` still guards nested columns (`STRUCT` / `TUPLE` / `LIST` / `ARRAY` / `MAP` / `UNION` / `VARIANT`) because `COLUMNS(*)::VARCHAR` flattens containers to DuckDB display text, surfacing them as an explicit skip row telling you to `unnest` / `to_json` / extract before validating:
 
 ```
 │ addr │ NULL │ NULL │ nested STRUCT(city VARCHAR) column — unnest / to_json / extract before validating │

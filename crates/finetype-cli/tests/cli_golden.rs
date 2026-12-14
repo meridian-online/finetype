@@ -721,10 +721,10 @@ fn golden_taxonomy_domains() {
     }
 
     // Verify expected domain counts
-    assert_eq!(domain_counts.get("container"), Some(&12));
+    assert_eq!(domain_counts.get("container"), Some(&17));
     assert_eq!(domain_counts.get("datetime"), Some(&95));
     assert_eq!(domain_counts.get("finance"), Some(&29));
-    assert_eq!(domain_counts.get("geography"), Some(&26));
+    assert_eq!(domain_counts.get("geography"), Some(&27));
     assert_eq!(domain_counts.get("identity"), Some(&35));
     assert_eq!(domain_counts.get("representation"), Some(&32));
     assert_eq!(domain_counts.get("technology"), Some(&30));

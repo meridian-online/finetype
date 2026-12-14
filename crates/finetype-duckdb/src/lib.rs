@@ -544,9 +544,10 @@ fn validate_text(call: &mut Call) -> Result<(), String> {
 /// `CASE` short-circuits, so the inline branch never touches the filesystem.
 ///
 /// Nested columns are guarded (Precision Principle): `typeof(COLUMNS(*))` flags
-/// STRUCT / LIST / MAP / UNION / ARRAY columns, which are surfaced as an explicit
-/// skip row ("unnest / to_json / extract before validating") instead of being
-/// silently FALSE-rejected on their flattened display text.
+/// STRUCT / TUPLE / LIST / MAP / UNION / ARRAY / VARIANT columns, which are
+/// surfaced as an explicit skip row ("unnest / to_json / extract before
+/// validating") instead of being silently FALSE-rejected on their flattened
+/// display text.
 const VALIDATE_BODY: &str = r#"WITH
   resolved(s) AS (
     SELECT CASE WHEN trim(schema) LIKE '{%' THEN schema
@@ -554,7 +555,8 @@ const VALIDATE_BODY: &str = r#"WITH
   ),
   types AS (
     SELECT col AS column_name, ty AS column_type,
-           (ty LIKE 'STRUCT%' OR ty LIKE 'MAP%' OR ty LIKE 'UNION%' OR ty LIKE '%]') AS nested
+           (ty LIKE 'STRUCT%' OR ty LIKE 'TUPLE%' OR ty LIKE 'MAP%'
+            OR ty LIKE 'UNION%' OR ty LIKE '%]' OR ty = 'VARIANT') AS nested
     FROM (SELECT typeof(COLUMNS(*)) FROM query_table(tbl) LIMIT 1)
     UNPIVOT (ty FOR col IN (COLUMNS(*)))
   ),

@@ -63,7 +63,7 @@ pub fn format_f32(v: f32) -> Option<String> {
         });
     }
     let abs = v.abs();
-    if !(1e-4..1e8).contains(&abs) {
+    if !(1e-4..1e16).contains(&abs) {
         Some(format_scientific(&format!("{v:e}")))
     } else {
         let mut s = v.to_string();
@@ -192,6 +192,12 @@ mod tests {
         assert_eq!(format_f32(0.0).as_deref(), Some("0.0"));
         assert_eq!(format_f32(-0.0).as_deref(), Some("-0.0"));
         assert_eq!(format_f32(100.0).as_deref(), Some("100.0"));
+        assert_eq!(format_f32(1e7).as_deref(), Some("10000000.0"));
+        assert_eq!(format_f32(1e8).as_deref(), Some("100000000.0"));
+        assert_eq!(format_f32(1.5e9).as_deref(), Some("1500000000.0"));
+        assert_eq!(format_f32(1e15).as_deref(), Some("1000000000000000.0"));
+        assert_eq!(format_f32(1e16).as_deref(), Some("1e+16"));
+        assert_eq!(format_f32(1e-4).as_deref(), Some("0.0001"));
         assert_eq!(format_f32(1e-5).as_deref(), Some("1e-05"));
         assert_eq!(format_f32(f32::NAN), None);
         assert_eq!(format_f32(f32::INFINITY), None);
