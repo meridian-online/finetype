@@ -2121,8 +2121,20 @@ geography.contact.calling_code:
     beside phone numbers, or in a column saying which country a number belongs
     to.
 
-    International dialing code for a country (e.g., +1 for USA/Canada,
-    +44 for UK, +33 for France). May include +, may not.
+    International dialling code under ITU-T Recommendation E.164 (02/2026)
+    (for example, +1 for the North American Numbering Plan, +44 for the United
+    Kingdom, +33 for France). Clauses 3.2.1 and 7.1 of E.164 define the
+    country code for Geographic Areas as a combination of one, two or three
+    digits (1 to 3 digits) identifying a specific country, countries in an
+    integrated numbering plan, or a specific geographic area; country codes
+    for Global Services and the other non-geographic E.164 categories are 3
+    digits. Values may include an optional leading + (the ITU-T E.123
+    international prefix symbol) or appear as bare digits. This type's
+    universal validation pattern (^\+?[0-9]{1,4}$) allows an optional leading
+    + followed by 1 to 4 ASCII digits (wider than E.164's 1- to 3-digit
+    country-code length and without checking whether a code is assigned),
+    while each of the 47 patterns in validation_by_locale matches an exact 1-
+    to 3-digit E.164 country code with an optional +.
   designation: locale_specific
   locales: [EN, EN_AU, EN_GB, EN_CA, EN_US, DE, FR, ES, IT, NL, PL, RU, JA, ZH, KO, AR, ZA, PT_BR, ES_MX, HI, ES_AR, ES_CL, ES_CO, ES_PE, SE, NO, DK, FI, CZ, HU, RO, GR, TR, IL, TH, MY, SG, PH, ID, TW, NZ, NG, PT, AT, CH, BE, IE]
   broad_type: VARCHAR
@@ -2291,11 +2303,25 @@ geography.contact.calling_code:
     - "1"
   icon: phone
   canonical: "https://www.itu.int/rec/T-REC-E.164"
-  references: null
+  references:
+    - title: "Recommendation ITU-T E.164 (02/2026) - The international public telecommunication numbering plan"
+      link: "https://www.itu.int/rec/dologin_pub.asp?lang=e&id=T-REC-E.164-202602-I!!PDF-E&type=items"
+    - title: "Recommendation ITU-T E.123 (02/2001) - Notation for national and international telephone numbers, e-mail addresses and Web addresses"
+      link: "https://www.itu.int/rec/T-REC-E.123"
   notes: >
     v1 migration: Was address.calling_code (also aliased to address.isd_code).
-    May include +, may not. Locale-specific for country association.
-    Range: 1-4 digits.
+    May include a leading + (the ITU-T E.123 international prefix symbol), or
+    appear as bare digits. Locale-specific for country association. Under
+    ITU-T E.164 (02/2026) clauses 3.2.1 and 7.1, the country code for
+    Geographic Areas is a combination of one, two or three digits (1 to 3
+    digits) identifying a specific country, countries in an integrated
+    numbering plan, or a specific geographic area; country codes for Global
+    Services and the other non-geographic E.164 categories are 3 digits.
+    This type's universal validation pattern (^\+?[0-9]{1,4}$) allows an
+    optional leading + followed by 1 to 4 ASCII digits (wider than E.164's 1-
+    to 3-digit country-code length and without checking code assignment),
+    while each of the 47 validation_by_locale patterns matches an exact 1- to
+    3-digit E.164 country code with an optional +.
 
 # ═════════════════════════════════════════════════════════════════════
 # Note: Country metadata (emoji flags, etc.) moved to representation domain
