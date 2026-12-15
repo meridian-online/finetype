@@ -154,11 +154,17 @@ curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/va
 ```
 Release the extension afterwards; it logs a warning when it finds no snapshot.
 
-### 3. Update Default Symlink
+### 3. Update All Five Model Pins & Revision Pin
+
+Point `models/default` at the new model and update the four companion pins to `{model_name}`:
 
 ```bash
 ln -sfn {model_name} models/default
 ```
+
+- `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml` (workflow-level `env:` blocks)
+- `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`
+- The `models/{model_name}/` line in `.gitignore`
 
 Then move the revision pin. CI, the release build and the extension's SQL tests download only
 from the HuggingFace commit `.github/model-revision` names, never `main`, so until it moves they
@@ -171,7 +177,7 @@ sed -i.bak "s/^[0-9a-f]\{40\}$/$REV/" .github/model-revision && rm .github/model
 curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/{model_name}/model.safetensors" >/dev/null && echo "pinned $REV"
 ```
 
-The pin moves in the same pull request as the symlink, `FINETYPE_CI_MODEL` and `DEFAULT_MODEL`.
+All five model pins and `.github/model-revision` move in the same pull request.
 
 ### 4. Update Card & CLAUDE.md
 
@@ -184,9 +190,10 @@ If no eval results exist, note this and skip — the eval must run before CLAUDE
 
 ### 5. Commit & Push
 
-Stage and commit:
+Verify all five pins agree before staging and committing:
 ```bash
-git add models/default .github/model-revision CLAUDE.md
+.github/scripts/check-ci-model-drift.sh
+git add models/default .github/workflows/ci.yml .github/workflows/release.yml crates/finetype-cli/build.rs .gitignore .github/model-revision CLAUDE.md
 git commit -m "Publish {model_name} to HuggingFace, update default model"
 git push
 ```
@@ -227,20 +234,18 @@ Run these and **stop on any failure** — a binary release that fails build ship
 2. **No uncommitted changes** — `git status` must be clean.
 3. **Tests pass locally** — `cargo test -p finetype-model` must pass.
 4. **Zero warnings** — `cargo build --workspace 2>&1 | grep "^warning\[" | head -1` must be empty.
-5. **Model symlink ↔ CI env agree** — `embed-models` (default feature) bakes the `models/default` target into the binary via `build.rs`, and CI only downloads the model named by `FINETYPE_CI_MODEL`. If they diverge, every platform build fails with `Flat model not found at "models/<name>"`. Assert all three match:
+5. **All five model pins agree:** `embed-models` (default feature) bakes the `models/default` target into the binary via `crates/finetype-cli/build.rs`, CI downloads the model named by `FINETYPE_CI_MODEL`, and a `cargo install` build (where no symlink ships) embeds `DEFAULT_MODEL`. If `models/default` cannot be resolved, `build.rs` panics with `Cannot resolve models/default at "<path>"`; if it points at a model CI did not download (or a directory missing `label_map.json` / `config.json`), every platform build fails with `models/default ("<path>") is not a multi-branch model (missing label_map.json / config.json)`. Run the drift check to assert all five pins (`models/default`, `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml`, `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`, and the `models/<name>/` line in `.gitignore`) agree:
 
    ```bash
-   DEFAULT=$(basename "$(readlink models/default)")
-   CI_MODEL=$(grep -h 'FINETYPE_CI_MODEL:' .github/workflows/ci.yml .github/workflows/release.yml | awk '{print $2}' | sort -u)
-   echo "models/default → $DEFAULT"
-   echo "FINETYPE_CI_MODEL → $CI_MODEL"
-   # All three values MUST be identical. If not, fix the drift before tagging
-   # (bump FINETYPE_CI_MODEL in both workflows, or revert the symlink).
+   .github/scripts/check-ci-model-drift.sh
+   # Exits non-zero and names every pin that disagrees with models/default.
+   # Fix any drift before tagging so all five pins name the same model.
    ```
 
 6. **Default model is published at the pinned commit** — bumping `FINETYPE_CI_MODEL` is useless if the weights aren't at the HuggingFace commit `.github/model-revision` pins; release.yml downloads from that commit only, so it 404s or embeds older weights. Confirm the `models/default` target is fetchable there before tagging:
 
    ```bash
+   DEFAULT=$(readlink models/default)
    REV=$(grep -E '^[0-9a-f]{40}$' .github/model-revision)
    curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/$DEFAULT/model.safetensors" >/dev/null \
      && echo "$DEFAULT published at $REV" || echo "MISSING at $REV — run /release model first, or move the pin"
@@ -478,7 +483,7 @@ finetype-core` before you push the tag; the workflow's `--no-verify` publish doe
 ### Rollback
 
 **Model rollback:**
-1. Revert the `models/default` symlink to the previous model
+1. Revert all five model pins (`models/default`, `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml`, `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`, and `.gitignore`) to the previous model and verify with `.github/scripts/check-ci-model-drift.sh`
 2. Commit and push — CI and DuckDB extension will revert on next download
 3. HuggingFace files can stay (old versions are still available by path)
 
