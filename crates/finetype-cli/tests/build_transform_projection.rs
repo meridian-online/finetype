@@ -1622,3 +1622,109 @@ fn si_number_transform_preserves_sign_and_scales_every_suffix() {
         );
     }
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn full_address_decompose_extracts_city_past_leading_postcode() {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let def = tax
+        .get("geography.address.full_address")
+        .expect("known label");
+    let samples: Vec<&str> = def.samples.iter().filter_map(|v| v.as_str()).collect();
+    assert!(
+        samples.contains(&"789 Rue de Rivoli, 75004 Paris, France"),
+        "French full_address sample should place the postcode before the city: {samples:?}"
+    );
+
+    let decompose = tax
+        .ddl_info("geography.address.full_address")
+        .expect("known label")
+        .decompose
+        .clone()
+        .expect("full_address has decompose");
+    let number_expr = decompose["street_number"]
+        .as_str()
+        .expect("street_number part");
+    let street_expr = decompose["street_name"].as_str().expect("street_name part");
+    let city_expr = decompose["city"].as_str().expect("city part");
+
+    for (value, expected_number, expected_street, expected_city) in [
+        (
+            "123 Main Street, New York, NY 10001, USA",
+            "123",
+            "Main Street",
+            "New York",
+        ),
+        (
+            "456 Oxford Street, London, W1C 1AX, UK",
+            "456",
+            "Oxford Street",
+            "London",
+        ),
+        (
+            "789 Rue de Rivoli, 75004 Paris, France",
+            "789",
+            "Rue de Rivoli",
+            "Paris",
+        ),
+        (
+            "789 Rue de Rivoli, 75004 LE MANS, France",
+            "789",
+            "Rue de Rivoli",
+            "LE MANS",
+        ),
+        (
+            "42 Main Street, 29 Palms, CA 92277, USA",
+            "42",
+            "Main Street",
+            "29 Palms",
+        ),
+    ] {
+        let lit = format!("'{}'", value.replace('\'', "''"));
+        let sql = format!(
+            "SELECT {}, {}, {}",
+            number_expr.replace("{col}", &lit),
+            street_expr.replace("{col}", &lit),
+            city_expr.replace("{col}", &lit),
+        );
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            format!("{expected_number}|{expected_street}|{expected_city}"),
+            "decompose of {value:?}"
+        );
+    }
+
+    // Street-name-first European addresses also put a 4- or 5-digit postcode before the city.
+    for (value, expected_city) in [
+        ("Kärntner Straße 1, 1010 Wien, Austria", "Wien"),
+        ("Rue de la Loi 16, 1000 Bruxelles, Belgium", "Bruxelles"),
+        ("Musterstraße 42, 10117 Berlin, Germany", "Berlin"),
+    ] {
+        let lit = format!("'{}'", value.replace('\'', "''"));
+        let sql = format!("SELECT {}", city_expr.replace("{col}", &lit));
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            expected_city,
+            "decompose.city of {value:?}"
+        );
+    }
+}
