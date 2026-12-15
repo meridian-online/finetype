@@ -80,7 +80,7 @@ technology.internet.ip_v4_with_port:
   transform_ext: null
   decompose:
     ip: "REGEXP_EXTRACT({col}, '^([^:]+):', 1)"
-    port: "CAST(REGEXP_EXTRACT({col}, ':([0-9]+)$', 1) AS SMALLINT)"
+    port: "CAST(REGEXP_EXTRACT({col}, ':([0-9]+)$', 1) AS USMALLINT)"
   validation:
     type: string
     pattern: "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?):[0-9]{1,5}$"
@@ -90,11 +90,19 @@ technology.internet.ip_v4_with_port:
     - "192.168.1.1:8080"
     - "10.0.0.1:3306"
     - "127.0.0.1:5432"
+    - "10.0.0.1:49152"
   icon: world
-  references: null
+  references:
+    - title: "RFC 3986 - Uniform Resource Identifier (URI): Generic Syntax"
+      link: "https://www.rfc-editor.org/rfc/rfc3986"
+    - title: "RFC 6335 - IANA Procedures for the Management of the Service Name and Transport Protocol Port Number Registry"
+      link: "https://www.rfc-editor.org/rfc/rfc6335"
   notes: >
     v1 migration: Was internet.ip_v4_with_port. Includes decompose to split
     address and port into separate columns during transformation.
+    Port numbers are unsigned 16-bit integers (0 to 65535, RFC 6335), so
+    decompose.port casts to USMALLINT (0 to 65535) rather than signed
+    SMALLINT (-32768 to 32767), which overflows on ports above 32767.
 
 technology.internet.ip_v6:
   title: "IPv6 Address"
