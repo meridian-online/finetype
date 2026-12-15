@@ -899,8 +899,19 @@ representation.scientific.rna_sequence:
     An RNA sequence written in nucleotide letters, such as AUGCAGC. You'll meet
     it in genomics and bioinformatics data.
 
-    Ribonucleic acid sequence in IUPAC notation
-    (letters: A, U, G, C, and ambiguity codes).
+    Ribonucleic acid sequence using the RNA database convention of A, U, G, C
+    (adenine, uracil, guanine, cytosine) together with the eleven NC-IUB
+    single-letter ambiguity codes (R, Y, S, W, K, M, B, D, H, V, N). The
+    NC-IUB Recommendations 1984 that define those ambiguity codes have no
+    symbol U in their table: they specify that T is employed at all positions
+    where U might appear in RNA (while noting that T and U may generally be
+    treated as synonyms), so the T-bearing ambiguity codes (Y, K, W, H, B, D,
+    N) are defined over T (for example, D stands for G, A or T, meaning not C).
+    Substituting U for T alongside those ambiguity codes is a convention of RNA
+    databases rather than the NC-IUB table itself. This type's validation
+    pattern (^[AUGCRYSWKMBDHVN]+$) accepts only uppercase A, U, G, C and those
+    eleven ambiguity codes, rejecting T, lowercase letters, gaps and
+    modified-base symbols.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -922,11 +933,21 @@ representation.scientific.rna_sequence:
     - "GCUAGCUAGCUAG"
     - "AUGAUGAUG"
   icon: dna
-  references: null
+  references:
+    - title: "NC-IUB - Nomenclature for Incompletely Specified Bases in Nucleic Acid Sequences (Recommendations 1984)"
+      link: "https://iubmb.qmul.ac.uk/misc/naseq.html"
   notes: >
-    v1 migration: Was science.rna_sequence. Like DNA but uses U instead of T.
-    IUPAC notation: A=Adenine, U=Uracil, G=Guanine, C=Cytosine
-    Plus ambiguity codes. Transform uppercases. Decompose calculates GC content.
+    v1 migration: Was science.rna_sequence. Uses the RNA database convention of
+    A (adenine), U (uracil), G (guanine) and C (cytosine) with the eleven
+    NC-IUB Recommendations 1984 ambiguity codes (R, Y, S, W, K, M, B, D, H, V,
+    N). The NC-IUB 1984 table itself has no symbol U: it employs T at all
+    positions where U might appear in RNA and defines Y, K, W, H, B, D and N
+    over T (for example, D is G, A or T, meaning not C; V skips U to avoid
+    confusion with uracil), noting that T and U may generally be considered
+    synonyms. Validation (^[AUGCRYSWKMBDHVN]+$) accepts uppercase letters only
+    and rejects T, lowercase letters, gaps and modified-base symbols. Transform
+    uppercases. Decompose calculates length and GC content (uppercase G and C
+    count divided by length).
 
 representation.scientific.protein_sequence:
   title: "Protein Sequence"
