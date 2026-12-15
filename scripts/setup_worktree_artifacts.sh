@@ -84,10 +84,12 @@ fi
 #
 # NOTE on partially-tracked dirs: models/model2vec and models/entity-classifier
 # ship tracked metadata (tokenizer.json, label_index.json, config.json) so the
-# DIRECTORY exists in a worktree — but their *.safetensors weights are
-# gitignored and absent. build.rs include_bytes!s those weights, so a dir-level
+# DIRECTORY exists in a worktree, while their model.safetensors weights are
+# gitignored and absent. `crates/finetype-cli/build.rs` embeds
+# models/model2vec/model.safetensors and `crates/finetype-model/src/entity.rs`
+# tests read models/entity-classifier/model.safetensors, so a dir-level
 # "it's already present" check is NOT enough; the missing FILES inside must be
-# linked. So each model dir lists the exact gitignored files build.rs needs.
+# linked. Each entry below names the exact gitignored weight file needed.
 #
 # The `models/default` symlink is tracked (present in the worktree) but its
 # target dir is gitignored in full, so we link the whole resolved target dir.
@@ -99,9 +101,8 @@ default_target="$(readlink "$main_checkout/models/default" 2>/dev/null || true)"
 # weight files (not just their parent dir) covers the partially-tracked case.
 artifacts=(
   "models/$default_target"                              # multi-branch default dir (fully gitignored)
-  "models/model2vec/model.safetensors"                 # header-branch embeddings (build.rs)
-  "models/model2vec/type_embeddings.safetensors"       # header-branch type embeddings (build.rs)
-  "models/entity-classifier/model.safetensors"         # full_name demotion weights (build.rs)
+  "models/model2vec/model.safetensors"                 # header-branch embeddings (`crates/finetype-cli/build.rs`)
+  "models/entity-classifier/model.safetensors"         # full_name demotion weights (`crates/finetype-model/src/entity.rs` tests)
   "eval/gittables/.venv"                                # eval gate python env
   "eval/gittables/corpus_pass/columns.parquet"         # corpus-honest gate input
 )
