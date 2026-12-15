@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`technology.internet.ip_v4_with_port`'s `decompose.port` casts to `USMALLINT` so every 16-bit port fits.** Signed `SMALLINT` (-32768 to 32767) overflowed on ports above 32767, including the entire dynamic/ephemeral range (49152 to 65535, RFC 6335). `USMALLINT` holds 0 to 65535.
+
 ## [0.6.70] - 2026-12-14
 
 ### Added

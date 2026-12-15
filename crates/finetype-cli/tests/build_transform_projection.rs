@@ -1409,3 +1409,50 @@ fn amount_crypto_holds_large_token_counts_and_eighteen_places() {
         ],
     );
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn ip_v4_with_port_decompose_holds_every_16_bit_port() {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let decompose = tax
+        .ddl_info("technology.internet.ip_v4_with_port")
+        .expect("known label")
+        .decompose
+        .clone()
+        .expect("ip_v4_with_port has decompose");
+    let ip_expr = decompose["ip"].as_str().expect("ip part");
+    let port_expr = decompose["port"].as_str().expect("port part");
+
+    // Ports are unsigned 16-bit integers (0 to 65535); signed SMALLINT overflows above 32767.
+    for (value, expected_ip, expected_port) in [
+        ("192.168.1.1:0", "192.168.1.1", "0"),
+        ("192.168.1.1:8080", "192.168.1.1", "8080"),
+        ("10.0.0.1:32767", "10.0.0.1", "32767"),
+        ("10.0.0.1:32768", "10.0.0.1", "32768"),
+        ("10.0.0.1:49152", "10.0.0.1", "49152"),
+        ("127.0.0.1:65535", "127.0.0.1", "65535"),
+    ] {
+        let lit = format!("'{value}'");
+        let sql = format!(
+            "SELECT {}, {}, typeof({})",
+            ip_expr.replace("{col}", &lit),
+            port_expr.replace("{col}", &lit),
+            port_expr.replace("{col}", &lit),
+        );
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            format!("{expected_ip}|{expected_port}|USMALLINT"),
+            "decompose of {value:?}"
+        );
+    }
+}
