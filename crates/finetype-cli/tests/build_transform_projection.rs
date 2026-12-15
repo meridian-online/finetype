@@ -1728,3 +1728,73 @@ fn full_address_decompose_extracts_city_past_leading_postcode() {
         );
     }
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn whitespace_separated_decompose_splits_on_whitespace_regex() {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let def = tax
+        .get("container.array.whitespace_separated")
+        .expect("known label");
+    let expr = tax
+        .ddl_info("container.array.whitespace_separated")
+        .expect("known label")
+        .decompose
+        .as_ref()
+        .and_then(|v| v.as_str())
+        .expect("whitespace_separated has string decompose")
+        .to_string();
+
+    // Every published sample splits into its whitespace-delimited items.
+    let samples: Vec<&str> = def.samples.iter().filter_map(|v| v.as_str()).collect();
+    assert_eq!(
+        samples,
+        vec!["apple banana cherry", "1 2 3 4 5", "red\tgreen\tblue"],
+    );
+
+    for (value, expected_json) in [
+        ("apple banana cherry", r#"["apple","banana","cherry"]"#),
+        ("1 2 3 4 5", r#"["1","2","3","4","5"]"#),
+        ("red\tgreen\tblue", r#"["red","green","blue"]"#),
+        ("a  b c", r#"["a","b","c"]"#),
+        ("  one   two\t\tthree  ", r#"["one","two","three"]"#),
+        ("single", r#"["single"]"#),
+    ] {
+        let lit = format!("'{}'", value.replace('\'', "''"));
+        let sql = format!("SELECT to_json({})", expr.replace("{col}", &lit));
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            expected_json,
+            "decompose of {value:?}"
+        );
+    }
+
+    let null_sql = format!(
+        "SELECT ({}) IS NULL",
+        expr.replace("{col}", "CAST(NULL AS VARCHAR)")
+    );
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &null_sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(
+        out.status.success(),
+        "duckdb failed on NULL: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "true",
+        "decompose of NULL should be NULL"
+    );
+}

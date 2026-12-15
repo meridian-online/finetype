@@ -622,7 +622,7 @@ container.array.whitespace_separated:
   format_string: null
   transform: "CAST({col} AS VARCHAR)"
   transform_ext: null
-  decompose: "STRING_SPLIT(TRIM({col}), '\\s+')"
+  decompose: "STRING_SPLIT_REGEX(TRIM({col}), '\\s+')"
   validation:
     type: string
     pattern: "^[^\\s]+(\\s+[^\\s]+)*$"
@@ -633,10 +633,14 @@ container.array.whitespace_separated:
     - "1 2 3 4 5"
     - "red\tgreen\tblue"
   icon: list
-  references: null
+  references:
+    - title: "DuckDB Text Functions (string_split_regex)"
+      link: "https://duckdb.org/docs/current/sql/functions/text.html"
   notes: >
-    v1 migration: New for v2. Whitespace separator common in
-    plain-text logs and Unix tools. Regex split on whitespace.
+    v1 migration: New for v2. Whitespace separator common in plain-text logs and
+    Unix tools. Decompose uses STRING_SPLIT_REGEX (alias REGEXP_SPLIT_TO_ARRAY)
+    to split on runs of whitespace (\s+), since DuckDB's STRING_SPLIT splits on
+    a literal separator rather than a regular expression.
 
 container.array.list:
   title: "Native List"
