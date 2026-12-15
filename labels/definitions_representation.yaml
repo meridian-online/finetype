@@ -283,16 +283,15 @@ representation.numeric.si_number:
     number: "~s"
   format_string: null
   transform: >
-    CASE
-      WHEN regexp_extract(regexp_replace({col}, '^[\\$€£+-]', ''), '[KkMmBbTt]$') IN ('K','k')
-        THEN CAST(regexp_replace(regexp_replace({col}, '^[\\$€£+-]', ''), '[Kk]$', '') AS DOUBLE) * 1000
-      WHEN regexp_extract(regexp_replace({col}, '^[\\$€£+-]', ''), '[KkMmBbTt]$') IN ('M','m')
-        THEN CAST(regexp_replace(regexp_replace({col}, '^[\\$€£+-]', ''), '[Mm]$', '') AS DOUBLE) * 1000000
-      WHEN regexp_extract(regexp_replace({col}, '^[\\$€£+-]', ''), '[KkMmBbTt]$') IN ('B','b')
-        THEN CAST(regexp_replace(regexp_replace({col}, '^[\\$€£+-]', ''), '[Bb]$', '') AS DOUBLE) * 1000000000
-      WHEN regexp_extract(regexp_replace({col}, '^[\\$€£+-]', ''), '[KkMmBbTt]$') IN ('T','t')
-        THEN CAST(regexp_replace(regexp_replace({col}, '^[\\$€£+-]', ''), '[Tt]$', '') AS DOUBLE) * 1000000000000
-    END
+    CAST(
+      regexp_replace(regexp_replace({col}, '^([+-]?)[$€£]', '\1'), '[KkMmBbTt]$', '')
+      || CASE UPPER(RIGHT({col}, 1))
+        WHEN 'K' THEN 'e3'
+        WHEN 'M' THEN 'e6'
+        WHEN 'B' THEN 'e9'
+        WHEN 'T' THEN 'e12'
+      END
+    AS DOUBLE)
   transform_ext: null
   decompose: null
   validation:
@@ -312,7 +311,10 @@ representation.numeric.si_number:
     Inspired by python-ballpark library "business notation." Extremely common
     in web dashboards, financial reports, and social media metrics (e.g.,
     "1.2M followers"). The pattern requires a trailing suffix letter to
-    distinguish from plain numbers.
+    distinguish from plain numbers. The transform strips only a leading
+    currency symbol ($, €, £) so an optional + or - sign stays intact, and
+    appends the suffix exponent (e3, e6, e9, e12) before casting once to
+    DOUBLE to avoid floating-point multiplication noise.
 
 # ═════════════════════════════════════════════════════════════════════
 # CATEGORY: text

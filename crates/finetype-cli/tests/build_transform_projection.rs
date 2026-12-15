@@ -1555,3 +1555,70 @@ fn mime_type_transform_preserves_parameter_case_and_decompose_strips_ows() {
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "true");
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn si_number_transform_preserves_sign_and_scales_every_suffix() {
+    use std::process::Command;
+    assert_transform_gives(
+        "representation.numeric.si_number",
+        &[
+            ("12.2K", "12200.0"),
+            ("1.5M", "1500000.0"),
+            ("2.3B", "2300000000.0"),
+            ("$500K", "500000.0"),
+            ("-1.2M", "-1200000.0"),
+            ("+1.2M", "1200000.0"),
+            ("€500K", "500000.0"),
+            ("£500K", "500000.0"),
+            ("-$500K", "-500000.0"),
+            ("$-500K", "-500000.0"),
+            ("+$500K", "500000.0"),
+            ("12.2k", "12200.0"),
+            ("1.5m", "1500000.0"),
+            ("2.3b", "2300000000.0"),
+            ("1.5t", "1500000000000.0"),
+            ("1.07T", "1070000000000.0"),
+            ("-1.07T", "-1070000000000.0"),
+            ("12.K", "12000.0"),
+            ("0K", "0.0"),
+            ("-0.5k", "-500.0"),
+        ],
+    );
+
+    let tax = test_taxonomy();
+    let info = tax
+        .ddl_info("representation.numeric.si_number")
+        .expect("known label");
+    let transform = info.transform.as_deref().expect("si_number has transform");
+
+    // NULL and malformed inputs produce NULL under TRY(...).
+    let null_sql = format!("SELECT {} IS NULL", transform.replace("{col}", "NULL"));
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &null_sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "true");
+
+    for bad in [
+        "", "123", "1.2X", "K", "-K", "$K", "\\500K", "--1.2M", "$$500K", "infK", "NaNK", "1e2K",
+    ] {
+        let lit = format!("'{}'", bad.replace('\'', "''"));
+        let sql = format!("SELECT TRY({}) IS NULL", transform.replace("{col}", &lit));
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {bad:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "true",
+            "expected NULL for malformed si_number {bad:?}"
+        );
+    }
+}
