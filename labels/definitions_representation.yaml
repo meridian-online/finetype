@@ -977,9 +977,19 @@ representation.scientific.measurement_unit:
     A unit of measurement, as a name or symbol, such as kilogram, m or second.
     You'll meet it in a column that says what the numbers beside it measure.
 
-    Unit of measurement (meter, kilogram, second, Joule, etc.).
-    May be written as symbol (m, kg, s) or full name (meter, kilogram).
-    Broad categorization.
+    Unit of measurement (such as meter, kilogram, second, joule, gram or
+    liter), written as a symbol (m, kg, s, J, g, L) or full name. Under the
+    SI Brochure (9th edition, Section 5.3), unit names in English start with
+    a lower-case letter even when the unit symbol begins with a capital
+    letter (for example, joule / J and degree Celsius / °C). This type's
+    30-value enum covers the seven SI base units (Table 2), six coherent SI
+    derived units with special names (Table 4: hertz, newton, joule, watt,
+    pascal and degree Celsius, written degree_celsius in the enum), gram/g
+    (a decimal sub-multiple of the SI base unit kilogram, Chapter 3, rather
+    than a derived unit), and liter/L (the litre, which the SI Brochure lists
+    in Table 8 among non-SI units rather than among the SI units themselves).
+    Enum names use US spelling (meter, liter) and degree_celsius, validation
+    matches case-insensitively, and the transform lower-cases values.
   designation: broad_words
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1030,14 +1040,29 @@ representation.scientific.measurement_unit:
     - "second"
     - "m"
     - "kg"
-    - "Joule"
+    - "joule"
     - "J"
   icon: ruler
-  references: null
+  references:
+    - title: "BIPM - The International System of Units (SI), 9th edition"
+      link: "https://www.bipm.org/en/publications/si-brochure"
   notes: >
     v1 migration: Was science.measure_unit marked broad_words.
-    SI base units and common derived units. Supports both symbols
-    and full names.
+    Supports both symbols and full names across a 30-value enum (15 names
+    and 15 symbols): the seven SI base units (SI Brochure 9th edition,
+    Table 2: meter/m, kilogram/kg, second/s, ampere/A, kelvin/K, mole/mol,
+    candela/cd), six coherent SI derived units with special names (Table 4:
+    hertz/Hz, newton/N, joule/J, watt/W, pascal/Pa, degree_celsius/°C), the
+    decimal sub-multiple gram/g of the SI base unit kilogram (Chapter 3,
+    where prefixes for mass attach to gram/g; not a derived unit), and the
+    non-SI unit liter/L (listed in Table 8 among non-SI units rather than
+    among the SI units themselves; capital L was adopted alongside l by the
+    16th CGPM in 1979). Under Section 5.3 of the SI Brochure, unit names in
+    English start with a lower-case letter even when the symbol begins with
+    a capital letter (for example, joule for J, and degree Celsius for °C).
+    Enum names use US spelling (meter, liter) and degree_celsius; validation
+    matches enum entries case-insensitively (so both l and L validate),
+    while transform lower-cases values.
 
 representation.scientific.cas_number:
   title: "CAS Registry Number"
