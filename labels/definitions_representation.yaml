@@ -1076,10 +1076,16 @@ representation.scientific.cas_number:
     - "67-56-1"
     - "71-43-2"
   icon: flask
-  references: null
+  references:
+    - title: "CAS REGISTRY (CAS)"
+      link: "https://www.cas.org/cas-data/cas-registry"
+    - title: "Check Digit Verification of CAS Registry Numbers (CAS)"
+      link: "https://www.cas.org/training/documentation/chemical-substances/checkdig"
   notes: >
     New in taxonomy expansion. CAS numbers are the global standard
-    for chemical substance identification. Over 200 million substances registered.
+    for chemical substance identification. As of December 2026, CAS reports
+    over 300 million substances in the CAS REGISTRY, updated daily with
+    thousands of new substances.
     Check digit algorithm: number all digits right-to-left (excluding check),
     multiply each by its position, sum, mod 10. Water=7732-18-5, Ethanol=64-17-5.
 
