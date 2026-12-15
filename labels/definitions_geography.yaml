@@ -1894,11 +1894,29 @@ geography.coordinate.mgrs:
 geography.transportation.iata_code:
   title: "IATA Airport Code"
   description: >
-    A three-letter IATA airport code, such as JFK, LAX or CDG. You'll meet it in
-    flight bookings, schedules and travel data.
+    A three-letter IATA location code for an airport, city or intermodal station,
+    such as JFK, LAX or WAS. You'll meet it in flight bookings and travel data.
 
-    International Air Transport Association airport code (3 letters).
-    Identifies airports for flight bookings and schedules (e.g., JFK, LAX, CDG).
+    International Air Transport Association three-letter location identifier
+    (IATA Resolution 763), used in commercial airline bookings, schedules and
+    travel data. IATA assigns these codes at a commercial airline's request not
+    only to airports (for example, JFK, LAX, CDG) but also to cities and
+    metropolitan areas and to non-airport intermodal locations such as railway
+    and ferry stations that form part of an intermodal ticketed journey. Where
+    only one airport serves a metropolitan area, one code applies to both the
+    airport and the city (for example, GVA for Geneva); where several airports
+    serve a city or metropolitan area, each airport has its own code and the
+    metropolitan area may have a separate city and metropolitan area code (for
+    example, Washington, D.C. is served by DCA, BWI and IAD and uses WAS).
+    This type's validation pattern (^[A-Z]{3}$) matches any three uppercase
+    ASCII letters without checking assignment, so airport, city and intermodal
+    station codes all match the pattern. At column-profiling time, the
+    iata_airports membership guard checks columns of at least 3 non-empty
+    values against the 9,056-code OurAirports airport list (which includes
+    airports and shared airport-and-city codes such as GVA, but not separate
+    metropolitan area codes such as WAS or non-airport intermodal stations)
+    and keeps the label when at least half of non-empty values are in that
+    list.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1929,11 +1947,27 @@ geography.transportation.iata_code:
     - "LHR"
     - "NRT"
   icon: ship
-  references: null
+  references:
+    - title: "IATA - Fact Sheet: IATA Location Codes"
+      link: "https://www.iata.org/en/iata-repository/pressroom/fact-sheets/fact-sheet-iata-location-codes"
   notes: >
     v1 migration: Was address.iata_code. Transform uppercases.
-    3-letter code. Examples: JFK (New York), LAX (Los Angeles), CDG (Paris),
-    LHR (London), NRT (Tokyo).
+    Under IATA Resolution 763, three-letter IATA location codes are assigned at
+    a commercial airline's request to airports, to cities and metropolitan areas,
+    and to non-airport intermodal locations (most commonly railway and ferry
+    stations) published for intermodal ticketed journeys. Single-airport
+    metropolitan areas share one code between the airport and the city (for
+    example, GVA for Geneva); multi-airport areas give each airport its own
+    code and may assign a separate metropolitan area code (for example, WAS for
+    Washington, D.C., served by DCA, BWI and IAD). Examples: JFK (New York),
+    LAX (Los Angeles), CDG (Paris), LHR (London), NRT (Tokyo). Validation
+    pattern (^[A-Z]{3}$) is shape-only and accepts airport, city and intermodal
+    codes alike; column profiling additionally applies the iata_airports
+    membership guard against the 9,056-code OurAirports airport list (keeping
+    the label when at least half of non-empty values in a column of at least 3
+    non-empty values are in the list, which covers airports and shared codes
+    such as GVA, but not separate city codes such as WAS or non-airport
+    stations).
 
 geography.transportation.icao_code:
   title: "ICAO Airport Code"
