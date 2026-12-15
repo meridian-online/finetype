@@ -906,7 +906,10 @@ geography.address.full_address:
     country. You'll meet it in customer, property and delivery records.
 
     Complete street address (number, street, city, postal code, country).
-    Format and order locale-specific. May include apartment/suite numbers.
+    Format and order are locale-specific (for example, postal codes appear
+    before the city on the same line in Austria, Belgium, France, Germany and
+    the Netherlands, whereas they follow the state or city in the US and UK).
+    May include apartment/suite numbers.
   designation: locale_specific
   locales: [EN, EN_AU, EN_GB, EN_CA, EN_US, DE, FR, ES, IT, NL, PL, RU, JA, ZH, KO, AR]
   broad_type: VARCHAR
@@ -918,7 +921,7 @@ geography.address.full_address:
   decompose:
     street_number: "REGEXP_EXTRACT({col}, '^([0-9]+)', 1)"
     street_name: "REGEXP_EXTRACT({col}, '^[0-9]+\\s+([^,]+)', 1)"
-    city: "REGEXP_EXTRACT({col}, '^[^,]+,\\s*([^,]+)', 1)"
+    city: "REGEXP_EXTRACT({col}, '^[^,]+,\\s*(?:[0-9]{4,5}\\s+)?([^,]+)', 1)"
   validation:
     type: string
     minLength: 10
@@ -928,13 +931,19 @@ geography.address.full_address:
   samples:
     - "123 Main Street, New York, NY 10001, USA"
     - "456 Oxford Street, London, W1C 1AX, UK"
-    - "789 Rue de Rivoli, Paris, 75004, France"
+    - "789 Rue de Rivoli, 75004 Paris, France"
   icon: home
-  references: null
+  references:
+    - title: "Address (Wikipedia)"
+      link: "https://en.wikipedia.org/wiki/Address"
   notes: >
     v1 migration: Was address.address. Locale-specific for address format
-    (US format vs European format, etc.). Decompose extracts components but
-    requires more sophisticated parsing for reliability.
+    (for example, postal codes appear before the city on the same line in
+    Austria, Belgium, France, Germany and the Netherlands, such as
+    "75004 Paris", whereas they follow the state or city in the US and UK).
+    Decompose handles street-first comma-separated addresses with an optional
+    leading 4- or 5-digit postal code before the city, but full international
+    address parsing requires a dedicated parser.
   pii: true
 
 # geography.address.street_number: REMOVED in v0.5.2
