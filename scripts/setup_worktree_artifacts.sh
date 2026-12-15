@@ -10,13 +10,15 @@
 # eval/gittables/corpus_pass/columns.parquet, ...). So a fresh worktree is
 # missing every artifact the build and the eval gates depend on:
 #
-#   1. crates/finetype-cli/build.rs follows the (tracked) `models/default`
+#   1. `crates/finetype-cli/build.rs` follows the (tracked) `models/default`
 #      symlink and, for the multi-branch default, calls include_bytes! on
 #      <target>/model.safetensors + config.json + label_map.json. Those
-#      files are gitignored, so in a worktree the symlink dangles and the
-#      build PANICS ("Flat model not found" / cannot resolve models/default
-#      / include_bytes! on a missing path). It ALSO embeds models/model2vec
-#      and models/entity-classifier the same way.
+#      files are gitignored, so in a fresh worktree the target lacks them
+#      and `crates/finetype-cli/build.rs` panics ("models/default (...) is
+#      not a multi-branch model (missing label_map.json / config.json)", or
+#      "Cannot resolve models/default" when the symlink cannot be resolved,
+#      or an unwrap on a missing file before include_bytes!). The build also
+#      embeds models/model2vec, and tests read models/entity-classifier.
 #   2. The gold + corpus-honest eval gates need the Python venv
 #      (eval/gittables/.venv) and the corpus parquet
 #      (eval/gittables/corpus_pass/columns.parquet) — both gitignored.
