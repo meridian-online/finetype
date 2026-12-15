@@ -154,11 +154,17 @@ curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/va
 ```
 Release the extension afterwards; it logs a warning when it finds no snapshot.
 
-### 3. Update Default Symlink
+### 3. Update All Five Model Pins & Revision Pin
+
+Point `models/default` at the new model and update the four companion pins to `{model_name}`:
 
 ```bash
 ln -sfn {model_name} models/default
 ```
+
+- `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml` (workflow-level `env:` blocks)
+- `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`
+- The `models/{model_name}/` line in `.gitignore`
 
 Then move the revision pin. CI, the release build and the extension's SQL tests download only
 from the HuggingFace commit `.github/model-revision` names, never `main`, so until it moves they
@@ -171,7 +177,7 @@ sed -i.bak "s/^[0-9a-f]\{40\}$/$REV/" .github/model-revision && rm .github/model
 curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/$REV/{model_name}/model.safetensors" >/dev/null && echo "pinned $REV"
 ```
 
-The revision pin moves in the same pull request as all five model pins: `models/default`, `FINETYPE_CI_MODEL` in `.github/workflows/ci.yml` and `.github/workflows/release.yml`, `DEFAULT_MODEL` in `crates/finetype-cli/build.rs`, and the `models/{model_name}/` line in `.gitignore` (verify with `.github/scripts/check-ci-model-drift.sh`).
+All five model pins and `.github/model-revision` move in the same pull request.
 
 ### 4. Update Card & CLAUDE.md
 
@@ -184,8 +190,9 @@ If no eval results exist, note this and skip — the eval must run before CLAUDE
 
 ### 5. Commit & Push
 
-Stage and commit:
+Verify all five pins agree before staging and committing:
 ```bash
+.github/scripts/check-ci-model-drift.sh
 git add models/default .github/workflows/ci.yml .github/workflows/release.yml crates/finetype-cli/build.rs .gitignore .github/model-revision CLAUDE.md
 git commit -m "Publish {model_name} to HuggingFace, update default model"
 git push
