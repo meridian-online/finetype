@@ -1456,3 +1456,102 @@ fn ip_v4_with_port_decompose_holds_every_16_bit_port() {
         );
     }
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn mime_type_transform_preserves_parameter_case_and_decompose_strips_ows() {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let info = tax
+        .ddl_info("representation.file.mime_type")
+        .expect("known label");
+    let transform = info.transform.as_deref().expect("mime_type has transform");
+    let decompose = info.decompose.as_ref().expect("mime_type has decompose");
+    let type_expr = decompose["type"].as_str().expect("type part");
+    let subtype_expr = decompose["subtype"].as_str().expect("subtype part");
+    let charset_expr = decompose["charset"].as_str().expect("charset part");
+
+    // RFC 2045 §5.1: type and subtype are case-insensitive, while parameter
+    // values (such as multipart boundaries) are normally case sensitive.
+    // RFC 9110 §5.6.6 / §8.3.1: optional horizontal whitespace may precede ';'.
+    for (value, expected_transform, expected_type, expected_subtype, expected_charset) in [
+        ("TEXT/PLAIN", "text/plain", "TEXT", "PLAIN", ""),
+        (
+            "Application/Clue_Info+XML",
+            "application/clue_info+xml",
+            "Application",
+            "Clue_Info+XML",
+            "",
+        ),
+        (
+            "Multipart/Form-Data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW",
+            "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW",
+            "Multipart",
+            "Form-Data",
+            "",
+        ),
+        (
+            "TEXT/HTML ; Charset=UTF-8",
+            "text/html ; Charset=UTF-8",
+            "TEXT",
+            "HTML",
+            "UTF-8",
+        ),
+        (
+            "text/html; charset=\"utf-8\"",
+            "text/html; charset=\"utf-8\"",
+            "text",
+            "html",
+            "utf-8",
+        ),
+        (
+            "text/html; charset=UTF-8 ; format=flowed",
+            "text/html; charset=UTF-8 ; format=flowed",
+            "text",
+            "html",
+            "UTF-8",
+        ),
+        (
+            "Multipart/Mixed; Boundary=\"AbC;Def=GhI\"; CHARSET=iso-8859-1",
+            "multipart/mixed; Boundary=\"AbC;Def=GhI\"; CHARSET=iso-8859-1",
+            "Multipart",
+            "Mixed",
+            "iso-8859-1",
+        ),
+    ] {
+        let lit = format!("'{}'", value.replace('\'', "''"));
+        let sql = format!(
+            "SELECT {}, typeof({}), {}, {}, {}",
+            transform.replace("{col}", &lit),
+            transform.replace("{col}", &lit),
+            type_expr.replace("{col}", &lit),
+            subtype_expr.replace("{col}", &lit),
+            charset_expr.replace("{col}", &lit),
+        );
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            format!(
+                "{expected_transform}|VARCHAR|{expected_type}|{expected_subtype}|{expected_charset}"
+            ),
+            "transform/decompose of {value:?}"
+        );
+    }
+
+    // NULL input stays NULL under the CASE transform.
+    let null_sql = format!("SELECT {} IS NULL", transform.replace("{col}", "NULL"));
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &null_sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "true");
+}

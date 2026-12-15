@@ -686,23 +686,29 @@ representation.file.mime_type:
     A media type, such as text/plain or image/png, saying what kind of content a
     file holds. You'll meet it in web logs, uploads and API data.
 
-    MIME type (media type) for files and HTTP content
-    (e.g., text/plain, application/json, image/png).
+    MIME media type (RFC 2045, RFC 6838, RFC 9110) for files and HTTP content
+    (e.g., text/plain, application/json, image/png, text/html; charset=utf-8).
+    Type and subtype names follow RFC 6838 restricted-name syntax (starting with
+    an ASCII letter or digit, up to 127 characters of letters, digits or
+    ! # $ & ^ _ . + -) and are case-insensitive; optional semicolon-separated
+    parameters may be preceded by optional horizontal whitespace (RFC 9110).
+    Parameter names are case-insensitive, while parameter values are normally
+    case-sensitive (for example, multipart boundaries under RFC 2045).
   designation: broad_characters
   locales: [UNIVERSAL]
   broad_type: VARCHAR
   frictionless:
     type: string
   format_string: null
-  transform: "LOWER(CAST({col} AS VARCHAR))"
+  transform: "CASE WHEN STRPOS(CAST({col} AS VARCHAR), ';') > 0 THEN LOWER(SPLIT_PART(CAST({col} AS VARCHAR), ';', 1)) || SUBSTR(CAST({col} AS VARCHAR), STRPOS(CAST({col} AS VARCHAR), ';')) ELSE LOWER(CAST({col} AS VARCHAR)) END"
   transform_ext: null
   decompose:
     type: "REGEXP_EXTRACT({col}, '^([^/]+)', 1)"
-    subtype: "REGEXP_EXTRACT({col}, '/([^;]+)', 1)"
-    charset: "REGEXP_EXTRACT({col}, 'charset=([^;]+)', 1)"
+    subtype: "REGEXP_EXTRACT({col}, '/([^; \\t]+)', 1)"
+    charset: "REGEXP_EXTRACT({col}, '(?i);[ \\t]*charset=\"?([^\"; \\t]+)', 1)"
   validation:
     type: string
-    pattern: "^[a-zA-Z]+/[a-zA-Z0-9.+\\-]+(;.*)?$"
+    pattern: "^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+\\-]{0,126}/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+\\-]{0,126}([ \\t]*;.*)?$"
   tier: [VARCHAR, file]
   aliases: [content_type, media_type]
   samples:
@@ -711,13 +717,30 @@ representation.file.mime_type:
     - "image/png"
     - "text/html; charset=utf-8"
     - "application/vnd.ms-excel"
+    - "application/clue_info+xml"
+    - "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW"
   icon: file
   canonical: "https://www.iana.org/assignments/media-types/media-types.xhtml"
-  references: null
+  references:
+    - title: "RFC 2045 - Multipurpose Internet Mail Extensions (MIME) Part One: Format of Internet Message Bodies"
+      link: "https://www.rfc-editor.org/rfc/rfc2045"
+    - title: "RFC 6838 - Media Type Specifications and Registration Procedures"
+      link: "https://www.rfc-editor.org/rfc/rfc6838"
+    - title: "RFC 9110 - HTTP Semantics"
+      link: "https://www.rfc-editor.org/rfc/rfc9110"
   notes: >
     v1 migration: Was file.mime_type marked broad_characters.
-    Standard format: type/subtype[+suffix];param=value.
-    Decompose extracts type, subtype, charset.
+    Standard format: type/subtype[+suffix][ ; param=value].
+    Type and subtype names follow RFC 6838 section 4.2 restricted-name syntax
+    (leading alphanumeric plus up to 126 chars from A-Z, a-z, 0-9, !, #, $, &,
+    ^, _, ., +, -), and optional horizontal whitespace is allowed before the
+    semicolon per RFC 9110 sections 5.6.6 and 8.3.1. Transform lowercases only
+    the type/subtype portion before the first semicolon, leaving parameters
+    unchanged so case-sensitive parameter values such as multipart boundaries
+    (RFC 2045 section 5.1) are preserved (parameter names after the semicolon
+    are also left as-is rather than rewritten). Decompose extracts type,
+    subtype (excluding any horizontal whitespace before a semicolon), and
+    charset.
 
 representation.file.file_size:
   title: "File Size"

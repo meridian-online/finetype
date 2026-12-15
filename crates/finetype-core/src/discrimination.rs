@@ -41,6 +41,7 @@ pub fn detector_for(label: &str) -> Option<fn(&str) -> bool> {
         "finance.currency.currency_code" => Some(is_currency_code_discrimination_shape),
         "datetime.date.abbreviated_month" => Some(is_abbreviated_month_discrimination_shape),
         "technology.cryptographic.jwt" => Some(is_jwt_discrimination_shape),
+        "representation.file.mime_type" => Some(is_mime_type_discrimination_shape),
         "representation.scientific.protein_sequence" => {
             Some(is_protein_sequence_discrimination_shape)
         }
@@ -315,6 +316,36 @@ fn is_jwt_discrimination_shape(value: &str) -> bool {
         (Some(a), Some(b), Some(c), None) if [a, b, c].iter().all(|p| p.len() >= 10)
     );
     three_long_segments || crate::structure::is_jwt(value)
+}
+
+/// `mime_type`: requires a registered RFC 6838 top-level media type via
+/// [`crate::structure::is_mime_type`], plus the strict published-rule bounds
+/// (127-character names and horizontal whitespace only before `;`). The
+/// published rule follows RFC 6838 section 4.2 `restricted-name` for both type
+/// and subtype (allowing leading digits, underscores and token punctuation),
+/// which would otherwise confirm IANA timezones (`America/New_York`) and
+/// numeric ratios (`1/2`, `01/15`, `2024/01`) in `ceded_leaf_recovery` and
+/// validation veto. Requiring a registered top-level media type keeps those
+/// out while admitting RFC 6838 subtype characters (`application/clue_info+xml`,
+/// `audio/TETRA_ACELP`) and RFC 9110 horizontal whitespace before `;`
+/// (`text/html ; charset=utf-8`).
+fn is_mime_type_discrimination_shape(value: &str) -> bool {
+    let before_semi = value.split_once(';').map_or(value, |(head, _)| head);
+    let essence = if value.contains(';') {
+        before_semi.trim_end_matches([' ', '\t'])
+    } else {
+        before_semi
+    };
+    let Some((toplevel, subtype)) = essence.split_once('/') else {
+        return false;
+    };
+    if toplevel.is_empty() || toplevel.len() > 127 || subtype.is_empty() || subtype.len() > 127 {
+        return false;
+    }
+    if value.starts_with([' ', '\t']) || (!value.contains(';') && value.ends_with([' ', '\t'])) {
+        return false;
+    }
+    crate::structure::is_mime_type(value)
 }
 
 /// `gender_code`: the codes the type took before the ICAO filler `<` joined the
@@ -1185,6 +1216,7 @@ mod tests {
             "technology.internet.ip_v6",
             "technology.development.calver",
             "technology.cryptographic.jwt",
+            "representation.file.mime_type",
             "finance.securities.ticker",
             "finance.securities.cusip",
             "identity.government.ein",
