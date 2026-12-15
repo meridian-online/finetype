@@ -146,11 +146,12 @@ const MIME_TOPLEVEL: [&str; 10] = [
 /// RFC 6838 top-level type, `/`, a token subtype, and optional `;`-parameters.
 ///
 /// This is the substance check behind the `mime_type_substance_guard`. The
-/// taxonomy pattern `^[a-zA-Z]+/[a-zA-Z0-9.+\-]+(;.*)?$` accepts ANY word as
-/// the top-level type, so the model over-emits `mime_type` on every `word/word`
-/// string at corpus scale — slugs (`recipes/deep-mediterranean-quiche`), qualified
-/// paths (`ccs/stc2010`, `geoId/15`), namespaces. The certainty the shape lacks
-/// is the *closed* top-level-type set: `recipes`/`ccs`/`geoId` are not media types.
+/// taxonomy pattern follows RFC 6838 `restricted-name` syntax and accepts ANY
+/// token as the top-level type, so the model over-emits `mime_type` on every
+/// `word/word` string at corpus scale — slugs (`recipes/deep-mediterranean-quiche`),
+/// qualified paths (`ccs/stc2010`, `geoId/15`), namespaces. The certainty the
+/// shape lacks is the *closed* top-level-type set: `recipes`/`ccs`/`geoId` are
+/// not media types.
 /// A full IANA-registry list is deliberately NOT used — it cannot enumerate the
 /// open `x-`/`vnd.`/`prs.` subtype trees, so it would false-demote genuine MIME
 /// (`application/x-www-form-urlencoded`, `application/vnd.mycorp.thing`).
@@ -870,7 +871,11 @@ mod tests {
             "application/json",
             "image/png",
             "text/html; charset=utf-8",
+            "text/html ; charset=utf-8",
             "application/vnd.ms-excel",
+            "application/clue_info+xml",
+            "application/media_control+xml",
+            "audio/TETRA_ACELP",
             "video/3gpp",
             "audio/mpeg",
             "application/x-www-form-urlencoded", // x- tree — a registry list would miss it

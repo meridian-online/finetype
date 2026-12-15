@@ -3779,3 +3779,95 @@ fn long_full_month_locale_validators_accept_accented_and_cldr_forms() {
         declared.len()
     );
 }
+
+#[test]
+fn pvc_widening_mime_type_rfc6838_and_rfc9110_ows() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+
+    const MIME_LABEL: &str = "representation.file.mime_type";
+
+    let max_name = "a".repeat(127);
+    let over_name = "a".repeat(128);
+    let max_valid = format!("{max_name}/{max_name}");
+    let over_type = format!("{over_name}/plain");
+    let over_subtype = format!("text/{over_name}");
+
+    let accept: Vec<&str> = vec![
+        "text/plain",
+        "application/json",
+        "image/png",
+        "text/html; charset=utf-8",
+        "text/html ; charset=utf-8",
+        "text/html\t; charset=utf-8",
+        "text/html ;",
+        "application/vnd.ms-excel",
+        "application/clue_info+xml",
+        "application/media_control+xml",
+        "audio/TETRA_ACELP",
+        "application/a!#$&^_.+-b",
+        "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW",
+        "x-conference/x-cooltalk",
+        &max_valid,
+    ];
+
+    let reject: Vec<&str> = vec![
+        "",
+        "plain",
+        "text/",
+        "/plain",
+        "text/.plain",
+        "text/-plain",
+        "text/+xml",
+        ".text/plain",
+        "text /html",
+        "text/ html",
+        "text/html ",
+        "text/html\n; charset=utf-8",
+        "text/plain/extra",
+        &over_type,
+        &over_subtype,
+    ];
+
+    assert_pattern_boundary(MIME_LABEL, &accept, &reject);
+
+    // Discrimination detector keeps numeric ratios (`1/2`, `01/15`, `2024/01`)
+    // and non-alphabetic top-level tokens out of ceded_leaf_recovery while
+    // admitting underscored IANA subtypes and RFC 9110 OWS before ';'.
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(MIME_LABEL, &tax).expect("mime_type validator");
+    let detector = detector_for(MIME_LABEL);
+    assert!(detector.is_some(), "{MIME_LABEL} must have a detector");
+
+    for kept in [
+        "text/plain",
+        "application/clue_info+xml",
+        "application/media_control+xml",
+        "audio/TETRA_ACELP",
+        "text/html ; charset=utf-8",
+        "text/html\t; charset=utf-8",
+        "multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW",
+    ] {
+        assert!(
+            passes_detector_or_rule(detector, &rule, kept),
+            "{kept:?} must pass mime_type discrimination"
+        );
+    }
+
+    for excluded in [
+        "1/2",
+        "01/15",
+        "2024/01",
+        "100/200",
+        "x-conference/x-cooltalk",
+    ] {
+        assert!(
+            rule.is_valid(excluded),
+            "{excluded:?} conforms to RFC 6838 restricted-name syntax"
+        );
+        assert!(
+            !passes_detector_or_rule(detector, &rule, excluded),
+            "{excluded:?} must not pass mime_type discrimination"
+        );
+    }
+}

@@ -1173,7 +1173,7 @@ impl ColumnClassifier {
 
     /// `mime_type_substance_guard` (default ON). Demotes `representation.file.mime_type`
     /// to `unknown` when the column's values are not real media types. The taxonomy
-    /// pattern `^[a-zA-Z]+/[a-zA-Z0-9.+\-]+(;.*)?$` accepts ANY word as the
+    /// pattern follows RFC 6838 `restricted-name` syntax and accepts ANY token as the
     /// top-level type, so the model over-emits `mime_type` on every `word/word`
     /// string at corpus scale (~1,372 live of the stale snapshot's 3,214 — slugs
     /// `recipes/…`, qualified paths `ccs/stc2010`/`geoId/15`, namespaces). A genuine
