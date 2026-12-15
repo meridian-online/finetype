@@ -1104,9 +1104,9 @@ representation.scientific.inchi:
     stereochemistry, isotopes, and (in non-standard InChI) fixed-H and
     reconnected layers. This type's validation pattern (^InChI=1S?/.+$) matches
     only "InChI=1S/" and "InChI=1/" prefixes followed by at least one character
-    and rejects experimental "InChI=1B/" strings; the decompose expressions
-    likewise expect "InChI=1S/" and "InChI=1/" prefixes and do not extract the
-    "1B" flag or formula from "InChI=1B/" strings.
+    and rejects experimental "InChI=1B/" strings; for "InChI=1B/" strings, the
+    decompose expressions return "1" for version (the same as non-standard
+    InChI) and an empty string for formula.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1140,9 +1140,9 @@ representation.scientific.inchi:
     large-molecule strings generated with /LargeMolecule (InChI Software
     v1.05+) carry the flag "B" ("InChI=1B/"). This type's validation pattern
     (^InChI=1S?/.+$) intentionally stays limited to the stable "InChI=1S/" and
-    "InChI=1/" prefixes and rejects "InChI=1B/" strings; the decompose
-    expressions likewise expect "InChI=1S/" and "InChI=1/" prefixes and do not
-    extract the "1B" flag or formula from "InChI=1B/" strings. The chemical
+    "InChI=1/" prefixes and rejects "InChI=1B/" strings; for "InChI=1B/"
+    strings, the decompose expressions return "1" for version (the same as
+    non-standard InChI) and an empty string for formula. The chemical
     formula sub-layer (normally first after the version prefix, except for
     empty InChIs and bare H+/2H+/3H+ ions) gives the molecular formula. Widely
     used in cheminformatics databases (PubChem, ChEBI, ChemSpider).
