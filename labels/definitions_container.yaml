@@ -549,11 +549,22 @@ container.array.semicolon_separated:
   title: "Semicolon-Separated Values"
   description: >
     A list of values in one cell, separated by semicolons, such as
-    apple;banana;cherry. You'll meet it in European exports, where the comma
-    marks decimals.
+    apple;banana;cherry. You'll meet it in recipient lists, tags and annotation
+    columns.
 
-    List separated by semicolon: value1;value2;value3.
-    Common in European CSV exports (where comma is decimal separator).
+    List of values held within a single cell and separated by semicolons:
+    value1;value2;value3. Used where individual items may contain commas (for
+    example, comma-decimal numbers such as 1,5;2,3;4,7, names written as Last,
+    First, email recipient lists, or semicolon-delimited annotation fields).
+    This type represents an in-cell list rather than a semicolon-delimited CSV
+    file: in comma-decimal locales (such as R's read.csv2 and locale-dependent
+    spreadsheet list separators), the semicolon serves as the file-level field
+    separator between columns rather than a separator of list items inside one
+    cell, and RFC 4180 defines only the comma as the CSV field separator
+    (without mentioning semicolons or decimal marks). The validation pattern
+    (^[^;]+(;[^;]+)*$) is shape-only and matches any non-empty string without
+    leading, trailing or consecutive semicolons, including a single item with
+    no semicolon.
 
     RECURSIVE INFERENCE:
     Samples elements and infers common type, returns LIST<inferred_type>.
@@ -575,10 +586,22 @@ container.array.semicolon_separated:
     - "apple;banana;cherry"
     - "1,5;2,3;4,7"
   icon: list
-  references: null
+  references:
+    - title: "RFC 4180 - Common Format and MIME Type for Comma-Separated Values (CSV) Files"
+      link: "https://www.rfc-editor.org/rfc/rfc4180"
+    - title: "R Documentation - Data Input (read.table, read.csv2)"
+      link: "https://stat.ethz.ch/R-manual/R-devel/library/utils/html/read.table.html"
   notes: >
-    v1 migration: New for v2. Semicolon separator common in Europe
-    (RFC 4180 variant with comma as decimal). Decompose splits on semicolon.
+    v1 migration: New for v2. Represents an in-cell list of values separated by
+    semicolons (not a semicolon-delimited CSV file). Semicolon-delimited CSV
+    files used in comma-decimal locales (as in R's read.csv2 and spreadsheet
+    locale list separators) use the semicolon as a file-level field separator
+    between columns under a locale convention; RFC 4180 defines only the comma
+    (%x2C) as the CSV field separator and does not mention semicolons or
+    decimal marks. Decompose splits on semicolon (STRING_SPLIT({col}, ';')).
+    Validation (^[^;]+(;[^;]+)*$) checks only that the string is non-empty with
+    no leading, trailing or consecutive semicolons (so a single token without
+    a semicolon also matches).
 
 container.array.whitespace_separated:
   title: "Whitespace-Separated Values"
