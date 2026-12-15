@@ -318,15 +318,17 @@ fn is_jwt_discrimination_shape(value: &str) -> bool {
     three_long_segments || crate::structure::is_jwt(value)
 }
 
-/// `mime_type`: requires an ASCII-letter top-level type before `/`. The
+/// `mime_type`: requires a registered RFC 6838 top-level media type via
+/// [`crate::structure::is_mime_type`], plus the strict published-rule bounds
+/// (127-character names and horizontal whitespace only before `;`). The
 /// published rule follows RFC 6838 section 4.2 `restricted-name` for both type
-/// and subtype (allowing leading digits and token punctuation), which would
-/// otherwise confirm numeric ratios and slash dates (`1/2`, `01/15`, `2024/01`)
-/// in `ceded_leaf_recovery` and validation veto. Every registered IANA
-/// top-level media type is alphabetic, so restricting the top-level to ASCII
-/// letters keeps numeric ratios out while admitting RFC 6838 subtype characters
-/// (`application/clue_info+xml`, `audio/TETRA_ACELP`) and RFC 9110 horizontal
-/// whitespace before `;` (`text/html ; charset=utf-8`).
+/// and subtype (allowing leading digits, underscores and token punctuation),
+/// which would otherwise confirm IANA timezones (`America/New_York`) and
+/// numeric ratios (`1/2`, `01/15`, `2024/01`) in `ceded_leaf_recovery` and
+/// validation veto. Requiring a registered top-level media type keeps those
+/// out while admitting RFC 6838 subtype characters (`application/clue_info+xml`,
+/// `audio/TETRA_ACELP`) and RFC 9110 horizontal whitespace before `;`
+/// (`text/html ; charset=utf-8`).
 fn is_mime_type_discrimination_shape(value: &str) -> bool {
     let before_semi = value.split_once(';').map_or(value, |(head, _)| head);
     let essence = if value.contains(';') {
@@ -337,19 +339,13 @@ fn is_mime_type_discrimination_shape(value: &str) -> bool {
     let Some((toplevel, subtype)) = essence.split_once('/') else {
         return false;
     };
-    if toplevel.is_empty()
-        || toplevel.len() > 127
-        || !toplevel.bytes().all(|b| b.is_ascii_alphabetic())
-    {
+    if toplevel.is_empty() || toplevel.len() > 127 || subtype.is_empty() || subtype.len() > 127 {
         return false;
     }
-    let bytes = subtype.as_bytes();
-    if bytes.is_empty() || bytes.len() > 127 || !bytes[0].is_ascii_alphanumeric() {
+    if value.starts_with([' ', '\t']) || (!value.contains(';') && value.ends_with([' ', '\t'])) {
         return false;
     }
-    bytes[1..]
-        .iter()
-        .all(|&b| b.is_ascii_alphanumeric() || b"!#$&^_.+-".contains(&b))
+    crate::structure::is_mime_type(value)
 }
 
 /// `gender_code`: the codes the type took before the ICAO filler `<` joined the

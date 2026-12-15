@@ -1498,6 +1498,20 @@ fn mime_type_transform_preserves_parameter_case_and_decompose_strips_ows() {
             "UTF-8",
         ),
         (
+            "text/html; charset=\"utf-8\"",
+            "text/html; charset=\"utf-8\"",
+            "text",
+            "html",
+            "utf-8",
+        ),
+        (
+            "text/html; charset=UTF-8 ; format=flowed",
+            "text/html; charset=UTF-8 ; format=flowed",
+            "text",
+            "html",
+            "UTF-8",
+        ),
+        (
             "Multipart/Mixed; Boundary=\"AbC;Def=GhI\"; CHARSET=iso-8859-1",
             "multipart/mixed; Boundary=\"AbC;Def=GhI\"; CHARSET=iso-8859-1",
             "Multipart",

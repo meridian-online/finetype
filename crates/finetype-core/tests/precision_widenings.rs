@@ -3831,8 +3831,9 @@ fn pvc_widening_mime_type_rfc6838_and_rfc9110_ows() {
 
     assert_pattern_boundary(MIME_LABEL, &accept, &reject);
 
-    // Discrimination detector keeps numeric ratios (`1/2`, `01/15`, `2024/01`)
-    // and non-alphabetic top-level tokens out of ceded_leaf_recovery while
+    // Discrimination detector requires a registered RFC 6838 top-level media
+    // type so IANA timezones (`America/New_York`, `Europe/London`) and numeric
+    // ratios (`1/2`, `01/15`, `2024/01`) stay out of ceded_leaf_recovery while
     // admitting underscored IANA subtypes and RFC 9110 OWS before ';'.
     let tax = load_taxonomy();
     let rule = resolve_label_validator(MIME_LABEL, &tax).expect("mime_type validator");
@@ -3859,6 +3860,8 @@ fn pvc_widening_mime_type_rfc6838_and_rfc9110_ows() {
         "01/15",
         "2024/01",
         "100/200",
+        "America/New_York",
+        "Europe/London",
         "x-conference/x-cooltalk",
     ] {
         assert!(

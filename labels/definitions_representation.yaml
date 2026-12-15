@@ -705,7 +705,7 @@ representation.file.mime_type:
   decompose:
     type: "REGEXP_EXTRACT({col}, '^([^/]+)', 1)"
     subtype: "REGEXP_EXTRACT({col}, '/([^; \\t]+)', 1)"
-    charset: "REGEXP_EXTRACT({col}, '(?i);[ \\t]*charset=([^;]+)', 1)"
+    charset: "REGEXP_EXTRACT({col}, '(?i);[ \\t]*charset=\"?([^\"; \\t]+)', 1)"
   validation:
     type: string
     pattern: "^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+\\-]{0,126}/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+\\-]{0,126}([ \\t]*;.*)?$"
