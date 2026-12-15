@@ -2027,9 +2027,11 @@ geography.transportation.iso6346:
     A shipping container number, such as MSCU1234566: owner letters, U, J or Z,
     then digits. You'll meet it in freight, port and logistics data.
 
-    International shipping container identification code per ISO 6346.
-    Owner code (3 uppercase letters) + equipment category (U, J, or Z) +
-    serial number (6 digits) + check digit (1 digit). Total 11 characters.
+    International shipping container identification code defined by ISO 6346
+    (Freight containers: Coding, identification and marking). Owner code (3
+    uppercase Latin letters, registered with the Bureau International des
+    Containers) + equipment category identifier (U, J or Z) + serial number
+    (6 digits) + check digit (1 digit), for 11 characters in total.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -2053,11 +2055,22 @@ geography.transportation.iso6346:
     - "MSKU2345671"
   icon: ship
   canonical: "https://www.iso.org/standard/83558.html"
-  references: null
+  references:
+    - title: "EVS - ISO 6346:2026 (Freight containers: Coding, identification and marking)"
+      link: "https://www.evs.ee/en/iso-6346-2026"
+    - title: "EVS - ISO 6346:2022 (withdrawn edition and earlier version history)"
+      link: "https://www.evs.ee/en/iso-6346-2022"
+    - title: "Bureau International des Containers (BIC) - Container Identification Number"
+      link: "https://www.bic-code.org/identification-number/"
   notes: >
-    ISO 6346:1995 — Freight containers. U = freight container,
-    J = detachable freight container-related equipment,
-    Z = trailer/chassis. 7th digit is a check digit (mod 11).
+    ISO 6346 (Freight containers: Coding, identification and marking). Current
+    edition as of December 2026 is ISO 6346:2026 (valid from 20 November 2026),
+    which replaced ISO 6346:2022 (valid from 26 April 2022 to 20 November 2026,
+    the edition linked by this type's canonical ISO URL); earlier versions
+    include ISO 6346:1995 and its amendment ISO 6346:1995/Amd 3:2012. Equipment
+    category identifier: U = freight container, J = detachable freight
+    container-related equipment, Z = trailer or chassis. The 7th digit (11th
+    character) is a mod-11 check digit (remainder 10 written as 0).
 
 geography.transportation.hs_code:
   title: "HS Tariff Code"
