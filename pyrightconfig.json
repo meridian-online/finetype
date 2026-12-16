@@ -25,6 +25,13 @@
 // starts resolving a bar, a score or a gate verdict. Adding one that imports a
 // third party is not: install it in the workflow first, or the job reports an
 // unresolved import instead of a type error.
+//
+// WHY `exclude` IS EXPLICIT. When `exclude` is omitted or empty, pyright
+// auto-excludes `**/.*`, silently dropping `.github/scripts/gate-self-tests.py`
+// even when `include` names it. Listing `node_modules` and `__pycache__` without
+// `**/.*` keeps hidden-directory entries checked, and `scripts/check_pyright.py`
+// compares `include` against `pyright --outputjson`'s `summary.filesAnalyzed` so
+// a silently dropped entry fails CI.
 {
   "include": [
     ".github/scripts/gate-self-tests.py",
@@ -39,6 +46,7 @@
     "scripts/check_schema_catalogue.py",
     "scripts/check_label_stability.py",
     "scripts/check_model_coverage.py",
+    "scripts/check_pyright.py",
     "scripts/check_release_asset_contract.py",
     "scripts/check_extension_stamp.py",
     "scripts/encoder_dtype.py",
@@ -46,6 +54,10 @@
     "scripts/encoder_dtype_record_diff_mutations.py",
     "scripts/test_taxonomy_examples.py",
     "eval/static-embedding-map-fidelity/check_results.py"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__"
   ],
   "pythonVersion": "3.13",
   "typeCheckingMode": "standard",
