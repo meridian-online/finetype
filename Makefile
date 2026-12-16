@@ -36,7 +36,7 @@ setup:
 	@echo "✓ Rust updated, git hooks installed (pre-commit: fmt; pre-push: fmt+clippy)"
 
 # ─── CI (run locally before pushing) ─────────
-.PHONY: ci lint fmt clippy workspace-test types check-gate-routing
+.PHONY: ci lint fmt clippy workspace-clippy workspace-test types check-gate-routing
 
 ci: fmt clippy test check types check-gate-routing
 	@echo "═══ All CI checks passed ═══"
@@ -49,11 +49,16 @@ fmt:
 clippy:
 	cargo clippy -- -D warnings
 
-# The bare clippy/test above build `default-members` — three of the eight
-# workspace crates. This is the one that compiles the other five, including the
-# DuckDB extension this repo ships. Its own CI job, `workspace-test`, is separate
-# for the same reason it is separate here: it drags in candle and a bundled
-# duckdb and is much slower.
+# The bare clippy/test above build `default-members` (five of the ten workspace
+# crates). These two cover the other five as well, including the DuckDB
+# extension this repo ships, plus `finetype-cli`'s opt-in `train` feature. Their
+# CI jobs (`workspace-clippy` and `workspace-test`) are separate for the same
+# reason they are separate here: the full workspace drags in candle and a
+# bundled duckdb and is much slower.
+workspace-clippy:
+	cargo clippy --workspace --all-targets --keep-going -- -D warnings
+	cargo clippy --workspace --all-targets --features finetype-cli/train --keep-going -- -D warnings
+
 workspace-test:
 	cargo test --workspace
 

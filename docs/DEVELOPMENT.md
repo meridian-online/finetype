@@ -456,7 +456,9 @@ make setup              # Install git hooks (first time)
 cargo build             # Build core, model, cli
 cargo test              # Run test suite
 cargo run -- check      # Validate taxonomy/generator alignment
-make ci                 # fmt + clippy + test + check
+make ci                 # fmt + clippy + test + check (default-members)
+make workspace-clippy   # clippy across all workspace crates, targets, and cli train feature
+make workspace-test     # test across all workspace crates
 cargo build -p finetype_duckdb --release  # DuckDB extension
 make eval-report        # Profile eval + actionability + dashboard
 
