@@ -4393,6 +4393,91 @@ mod tests {
         );
     }
 
+    /// Reproducibility also holds when `value_attention` is enabled with
+    /// non-zero dropout: `SelfAttnBlock::maybe_dropout` draws from the same
+    /// seeded thread-local generator as the rest of `train_multi_branch`.
+    #[test]
+    fn test_value_attention_training_is_reproducible_at_one_seed() {
+        let (labels, mut train_data, mut val_data) = hier_training_fixture();
+        let va = ValueAttentionConfig {
+            value_embed_dim: 8,
+            n_values: 4,
+            n_heads: 2,
+            self_attn_layers: 1,
+            ffn_hidden: 16,
+            pool_slots: 2,
+            dropout: 0.3,
+            keep_blender_concat: true,
+        };
+
+        let attach_synthetic_values = |ds: &mut MultiBranchDataset, offset: usize| {
+            let n = va.n_values;
+            let d = va.value_embed_dim;
+            let mut embeds = vec![0.0f32; ds.n_samples * n * d];
+            let mut mask = vec![0.0f32; ds.n_samples * n];
+            for s in 0..ds.n_samples {
+                let valid = (s % n) + 1;
+                for v in 0..valid {
+                    mask[s * n + v] = 1.0;
+                    for k in 0..d {
+                        embeds[(s * n + v) * d + k] =
+                            (((s + offset + v * 3 + k) % 11) as f32 - 5.0) * 0.1;
+                    }
+                }
+            }
+            ds.value_embeds = embeds;
+            ds.value_mask = mask;
+            ds.n_values = n;
+            ds.value_embed_dim = d;
+        };
+        attach_synthetic_values(&mut train_data, 0);
+        attach_synthetic_values(&mut val_data, 100);
+
+        let config = MultiBranchConfig {
+            n_classes: labels.len(),
+            head_type: HeadType::Hierarchical,
+            value_attention: Some(va),
+            ..Default::default()
+        };
+
+        let run = |seed: u64| {
+            let tmp_dir = tempfile::tempdir().unwrap();
+            let mut train_config = hier_train_config(tmp_dir.path(), 2, 1e-3, 1e-6);
+            train_config.seed = seed;
+            let summary = train_multi_branch(
+                &train_config,
+                &config,
+                &train_data,
+                &val_data,
+                Some(&labels),
+                None,
+                None,
+            )
+            .unwrap();
+            summary
+                .epoch_metrics
+                .iter()
+                .map(|m| (m.train_loss, m.val_loss, m.val_accuracy))
+                .collect::<Vec<_>>()
+        };
+
+        let first = run(42);
+        let second = run(42);
+        let other = run(43);
+        assert_eq!(
+            first, second,
+            "same seed with value_attention on gave different numbers: {first:?} then {second:?}"
+        );
+        assert_ne!(
+            first, other,
+            "different seeds with value_attention on should not produce identical trajectories"
+        );
+        assert!(
+            first.iter().any(|(train, _, _)| *train > 0.0),
+            "no train loss was recorded: {first:?}"
+        );
+    }
+
     /// The ceiling in `test_hierarchical_training_loop_small` rejects a run whose
     /// optimizer never moves a weight — and `last < first` does not.
     ///

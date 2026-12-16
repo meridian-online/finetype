@@ -165,7 +165,7 @@ impl SelfAttnBlock {
 
     fn maybe_dropout(&self, x: &Tensor, train: bool) -> Result<Tensor> {
         if train && self.dropout > 0.0 {
-            candle_nn::ops::dropout(x, self.dropout)
+            crate::seeded_rng::dropout(x, self.dropout)
         } else {
             Ok(x.clone())
         }
@@ -388,6 +388,63 @@ mod tests {
         assert!(
             vals.iter().all(|v| v.is_finite()),
             "pool produced non-finite output"
+        );
+    }
+
+    #[test]
+    fn test_dropout_is_reproducible_under_seed_thread() {
+        let cfg = ValueAttentionConfig {
+            value_embed_dim: 16,
+            n_values: 4,
+            n_heads: 2,
+            self_attn_layers: 1,
+            ffn_hidden: 32,
+            pool_slots: 2,
+            dropout: 0.3,
+            keep_blender_concat: true,
+        };
+        let dev = Device::Cpu;
+        let pool = {
+            let _g = crate::seeded_rng::seed_thread(10);
+            let varmap = VarMap::new();
+            let vb = crate::seeded_rng::seeded_var_builder(&varmap, DType::F32, &dev);
+            ValueAttentionPool::new(&cfg, vb).unwrap()
+        };
+
+        let n = cfg.n_values;
+        let d = cfg.value_embed_dim;
+        let input_vals: Vec<f32> = (0..(2 * n * d))
+            .map(|i| ((i % 13) as f32 - 6.0) * 0.1)
+            .collect();
+        let x = Tensor::from_vec(input_vals, (2, n, d), &dev).unwrap();
+        let mask = Tensor::ones((2, n), DType::F32, &dev).unwrap();
+
+        let run = |seed: u64| -> Vec<f32> {
+            let _g = crate::seeded_rng::seed_thread(seed);
+            pool.forward(&x, &mask, true)
+                .unwrap()
+                .flatten_all()
+                .unwrap()
+                .to_vec1::<f32>()
+                .unwrap()
+        };
+
+        let a = run(42);
+        let b = run(42);
+        let c = run(43);
+        let eval = pool
+            .forward(&x, &mask, false)
+            .unwrap()
+            .flatten_all()
+            .unwrap()
+            .to_vec1::<f32>()
+            .unwrap();
+
+        assert_eq!(a, b, "same seed must produce identical pool output");
+        assert_ne!(a, c, "different seeds must produce different dropout masks");
+        assert_ne!(
+            a, eval,
+            "training forward must differ from eval forward when dropout > 0"
         );
     }
 }

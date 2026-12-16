@@ -20,6 +20,7 @@ pub mod model;
 pub mod model2vec_shared;
 pub mod multi_branch;
 pub mod rhh;
+pub mod seeded_rng;
 pub mod sense;
 pub mod sibling_context;
 pub mod training;
