@@ -1,7 +1,7 @@
 //! A seeded generator for the two draws candle makes on the training thread.
 //!
 //! candle 0.8's CPU backend takes every `Tensor::rand`/`Tensor::randn` from
-//! `rand::rng()` — a per-thread generator seeded from the OS — and its
+//! `rand::rng()` - a per-thread generator seeded from the OS - and its
 //! `set_seed` returns an error for `Device::Cpu`
 //! (`candle-core/src/cpu_backend/mod.rs`: "cannot seed the CPU rng with
 //! set_seed"). Parameter initialisation (`candle_nn::Init`) and dropout masks
@@ -9,9 +9,14 @@
 //! reached by a seed the caller supplies.
 //!
 //! [`seed_thread`] installs a `StdRng` on the calling thread and the two entry
-//! points below — [`dropout`] and [`seeded_var_builder`] — take their values
+//! points below - [`dropout`] and [`seeded_var_builder`] - take their values
 //! from it. Both fall back to candle's own behaviour when no generator is
 //! installed, so a thread that never calls [`seed_thread`] is unchanged.
+//!
+//! This module lives in `finetype-model` (and is re-exported by
+//! `finetype-train`) so shared training/inference modules such as
+//! [`crate::value_attention::ValueAttentionPool`] draw their training-time
+//! dropout masks from the same thread-local generator.
 //!
 //! The draws reproduce `candle_nn::Init::var`'s distributions, not its bytes:
 //! Kaiming normal stays Kaiming normal with the same standard deviation. What
@@ -57,7 +62,7 @@ fn with_rng<T>(f: impl FnOnce(&mut StdRng) -> T) -> Option<T> {
     TRAINING_RNG.with(|cell| cell.borrow_mut().as_mut().map(f))
 }
 
-/// Box–Muller, so the normal draws need no dependency outside `rand` 0.8.
+/// Box-Muller, so the normal draws need no dependency outside `rand` 0.8.
 fn standard_normal(rng: &mut StdRng) -> f64 {
     loop {
         let u1: f64 = rng.gen();
@@ -226,18 +231,20 @@ mod tests {
     fn dropout_mask_is_a_function_of_the_seed() {
         let device = Device::Cpu;
         let xs = Tensor::ones((4, 64), DType::F32, &device).unwrap();
+        let drop_p = 0.5f32;
+        let expected_scale = 1.0 / (1.0 - drop_p);
 
         let a = {
             let _g = seed_thread(7);
-            dropout(&xs, 0.5).unwrap().flatten_all().unwrap()
+            dropout(&xs, drop_p).unwrap().flatten_all().unwrap()
         };
         let b = {
             let _g = seed_thread(7);
-            dropout(&xs, 0.5).unwrap().flatten_all().unwrap()
+            dropout(&xs, drop_p).unwrap().flatten_all().unwrap()
         };
         let c = {
             let _g = seed_thread(8);
-            dropout(&xs, 0.5).unwrap().flatten_all().unwrap()
+            dropout(&xs, drop_p).unwrap().flatten_all().unwrap()
         };
 
         let a: Vec<f32> = a.to_vec1().unwrap();
@@ -245,9 +252,49 @@ mod tests {
         let c: Vec<f32> = c.to_vec1().unwrap();
         assert_eq!(a, b, "same seed must give the same mask");
         assert_ne!(a, c, "a different seed must give a different mask");
-        // Not a constant mask: some elements dropped, some kept and scaled.
+        // Not a constant mask: some elements dropped, some kept and rescaled.
         assert!(a.contains(&0.0), "no element was dropped");
         assert!(a.iter().any(|v| *v != 0.0), "every element was dropped");
+        for &v in &a {
+            assert!(
+                v == 0.0 || (v - expected_scale).abs() < 1e-6,
+                "survivor {v} was not rescaled by 1/(1 - {drop_p}) = {expected_scale}"
+            );
+        }
+    }
+
+    /// Inverted dropout rescales every survivor by `1 / (1 - drop_p)` and drops
+    /// roughly `drop_p` of elements (not `1 - drop_p`).
+    #[test]
+    fn dropout_rescales_survivors_by_inverse_keep_probability() {
+        let device = Device::Cpu;
+        let input_val = 3.0f32;
+        let drop_p = 0.25f32;
+        let expected_survivor = input_val / (1.0 - drop_p);
+        let xs = Tensor::from_vec(vec![input_val; 4096], (64, 64), &device).unwrap();
+
+        let out: Vec<f32> = {
+            let _g = seed_thread(19);
+            dropout(&xs, drop_p)
+                .unwrap()
+                .flatten_all()
+                .unwrap()
+                .to_vec1()
+                .unwrap()
+        };
+
+        let dropped = out.iter().filter(|&&v| v == 0.0).count();
+        let drop_rate = dropped as f64 / out.len() as f64;
+        assert!(
+            (0.20..0.30).contains(&drop_rate),
+            "drop rate {drop_rate:.4} is not near drop_p={drop_p}"
+        );
+        for &v in &out {
+            assert!(
+                v == 0.0 || (v - expected_survivor).abs() < 1e-5,
+                "survivor {v} did not match expected inverted-dropout value {expected_survivor}"
+            );
+        }
     }
 
     #[test]
@@ -351,10 +398,11 @@ mod tests {
         assert!(names.iter().any(|n| n == "l.bias"), "{names:?}");
     }
 
-    /// Kaiming-normal draws keep candle's standard deviation: gain / sqrt(fan_in),
-    /// which is sqrt(2/fan_in) for ReLU.
+    /// Kaiming-normal draws keep candle's standard deviation (sqrt(2/fan_in)
+    /// for ReLU) and normal shape (kurtosis near 3.0 and tail beyond a
+    /// same-sd uniform's hard ceiling of sqrt(3) * sd).
     #[test]
-    fn kaiming_normal_keeps_candles_standard_deviation() {
+    fn kaiming_normal_keeps_candles_distribution() {
         let device = Device::Cpu;
         let _g = seed_thread(11);
         let varmap = VarMap::new();
@@ -370,12 +418,27 @@ mod tests {
         let n = w.len() as f64;
         let mean = w.iter().map(|v| *v as f64).sum::<f64>() / n;
         let var = w.iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / n;
+        let sd = var.sqrt();
         let expected = (2.0f64 / fan_in as f64).sqrt();
-        let ratio = var.sqrt() / expected;
+        let ratio = sd / expected;
         assert!(
             (0.9..1.1).contains(&ratio),
-            "kaiming-normal sd {} is not within 10% of {expected}",
-            var.sqrt()
+            "kaiming-normal sd {sd} is not within 10% of {expected}"
+        );
+
+        let m4 = w.iter().map(|v| (*v as f64 - mean).powi(4)).sum::<f64>() / n;
+        let kurtosis = m4 / (var * var);
+        assert!(
+            (2.8..3.2).contains(&kurtosis),
+            "kaiming-normal kurtosis {kurtosis:.4} is not near a normal's 3.0 (a uniform reads 1.8)"
+        );
+
+        let max_abs = w.iter().map(|v| (*v as f64).abs()).fold(0.0f64, f64::max);
+        assert!(
+            max_abs > 2.5 * sd,
+            "kaiming-normal max |w| = {max_abs:.5} ({:.2} sd) is bounded like a uniform (<= {:.2} sd)",
+            max_abs / sd,
+            3.0f64.sqrt(),
         );
     }
 }
