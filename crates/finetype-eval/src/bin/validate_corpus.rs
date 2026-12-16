@@ -13,7 +13,8 @@
 //!   5. Compare to `validate_corpus.baseline.md` (if present) for delta.
 //!   6. Write `eval/eval_output/validate_corpus.md`.
 //!
-//! Exit code: 0 always (the harness reports — it does not gate).
+//! Exit code: 0 for the harness run (the harness reports, it does not gate);
+//! non-zero on invalid `relock` invocations or file/parse errors.
 
 use anyhow::{anyhow, Context, Result};
 use chrono::Local;
@@ -31,9 +32,13 @@ use std::process::Command;
 #[derive(Parser)]
 #[command(
     name = "validate-corpus",
-    about = "FineType profile→validate round-trip precision harness"
+    about = "FineType profile→validate round-trip precision harness",
+    args_conflicts_with_subcommands = true
 )]
 struct Args {
+    #[command(subcommand)]
+    command: Option<Subcommand>,
+
     /// Validate-corpus manifest CSV.
     #[arg(long, default_value = "eval/datasets/validate_manifest.csv")]
     manifest: PathBuf,
@@ -55,6 +60,52 @@ struct Args {
     /// the report still emits but `delta:` reads `delta: baseline-not-yet-committed`.
     #[arg(long, default_value = "eval/eval_output/validate_corpus.baseline.md")]
     baseline: PathBuf,
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum Subcommand {
+    /// Re-lock one or more fixture rows, copying each replaced
+    /// `expected_mechanism` into `superseded_mechanism` by construction.
+    Relock(RelockArgs),
+}
+
+#[derive(clap::Args, Debug)]
+struct RelockArgs {
+    /// Fixture YAML file to update.
+    #[arg(
+        long,
+        default_value = "eval/datasets/validate_corpus_expected_attributions.yaml"
+    )]
+    fixture: PathBuf,
+
+    /// Harness report Markdown file to read replacement mechanisms from.
+    /// Defaults to `eval/eval_output/validate_corpus.md`.
+    #[arg(long, conflicts_with = "mechanism")]
+    report: Option<PathBuf>,
+
+    /// Row(s) to re-lock, formatted as `DATASET:COLUMN` (repeatable).
+    #[arg(long = "row", value_name = "DATASET:COLUMN", required = true)]
+    rows: Vec<String>,
+
+    /// Explicit replacement mechanism instead of reading from `--report`.
+    /// Requires a single `--row`.
+    #[arg(long)]
+    mechanism: Option<String>,
+
+    /// Replacement rationale written as a `rationale: |` block on each
+    /// re-locked row. When omitted (and `--keep-rationale` is not set), writes
+    /// a default re-lock rationale naming the date, replaced and new
+    /// mechanisms, and report trigger.
+    #[arg(long)]
+    rationale: Option<String>,
+
+    /// Keep each re-locked row's existing rationale instead of rewriting it.
+    #[arg(long, conflicts_with = "rationale")]
+    keep_rationale: bool,
+
+    /// Print the planned re-lock changes without writing the fixture file.
+    #[arg(long)]
+    dry_run: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -288,6 +339,15 @@ mod attribute {
     }
 
     impl Mechanism {
+        pub const ALL: [Mechanism; 6] = [
+            Mechanism::EnumOverfit,
+            Mechanism::FormatDiversity,
+            Mechanism::Misclassification,
+            Mechanism::CodeVsCanonical,
+            Mechanism::Unknown,
+            Mechanism::NoGt,
+        ];
+
         pub fn label(&self) -> &'static str {
             match self {
                 Mechanism::EnumOverfit => "enum_overfit",
@@ -297,6 +357,10 @@ mod attribute {
                 Mechanism::Unknown => "unknown",
                 Mechanism::NoGt => "no_gt",
             }
+        }
+
+        pub fn from_label(label: &str) -> Option<Self> {
+            Self::ALL.into_iter().find(|m| m.label() == label)
         }
     }
 
@@ -942,6 +1006,10 @@ fn default_finetype_bin() -> PathBuf {
 
 fn main() -> Result<()> {
     let args = Args::parse();
+    if let Some(Subcommand::Relock(relock_args)) = args.command {
+        return relock::run(&relock_args);
+    }
+
     let finetype_bin = args.finetype_bin.unwrap_or_else(default_finetype_bin);
     if !finetype_bin.exists() {
         eprintln!(
@@ -1046,20 +1114,23 @@ fn main() -> Result<()> {
 // `superseded_mechanism` is the `expected_mechanism` a row held before it was
 // re-locked to a later harness report, kept beside the value that replaced it so
 // the move is readable in the fixture rather than only in git history. It feeds
-// no comparison. `vci3_fixture_superseded_mechanism_recorded` requires a
-// re-locked row to carry one, and requires it to be well-formed and to differ
-// from the value that replaced it; whether it names the value the row held is
-// not something that test can see.
+// no comparison. `validate-corpus relock` performs the edit and copies the
+// row's previous `expected_mechanism` into `superseded_mechanism` by
+// construction, so the caller cannot supply a hand-typed value.
+// `vci3_fixture_superseded_mechanism_recorded` checks the current fixture for
+// presence, known-mechanism validity, and inequality with `expected_mechanism`;
+// it does not read git history, so a hand-edited fixture carrying a wrong
+// record still passes that test.
 //
-// The loader is exposed at module level so both unit tests and any future
-// CI script can resolve and parse it via the same code path.
+// The loader is exposed at module level so both unit tests and `relock` parse
+// the fixture through the same schema.
 
-#[cfg(test)]
 mod fixture {
     use serde::Deserialize;
+    #[cfg(test)]
     use std::path::PathBuf;
 
-    #[derive(Debug, Clone, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
     pub struct FixtureRow {
         pub dataset: String,
         pub column: String,
@@ -1076,6 +1147,7 @@ mod fixture {
     /// Resolve the fixture path relative to the crate's manifest dir
     /// (`crates/finetype-eval`). Walking two levels up lands at the
     /// workspace root; `eval/datasets/...` is then unambiguous.
+    #[cfg(test)]
     pub fn fixture_path() -> PathBuf {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         manifest_dir
@@ -1087,6 +1159,7 @@ mod fixture {
 
     /// Load and parse the fixture YAML. Panics with a helpful message if
     /// the file is missing or malformed (test failure mode).
+    #[cfg(test)]
     pub fn load() -> Vec<FixtureRow> {
         let path = fixture_path();
         let content = std::fs::read_to_string(&path)
@@ -1100,16 +1173,19 @@ mod fixture {
 // Harness-report reading, parsing and vacuity checking
 //
 // Split out of `vci3_fixture_attribution_regression_match` so each step can be
-// driven from an in-memory `&str` and from a path that need not exist. `mod
-// report_tests` below drives them against reports built by `render_report` and
-// then mutated, which keeps those tests independent of the state of the
+// driven from an in-memory `&str` and from a path that need not exist, and so
+// `mod relock` reads harness reports through the same parser and vacuity check.
+// `mod report_tests` below drives them against reports built by `render_report`
+// and then mutated, which keeps those tests independent of the state of the
 // corpus.
 // ---------------------------------------------------------------------------
 
-#[cfg(test)]
 mod report {
+    #[cfg(test)]
     use super::fixture::FixtureRow;
+    #[cfg(test)]
     use std::collections::BTreeMap;
+    #[cfg(test)]
     use std::path::{Path, PathBuf};
 
     /// The `## Per-column attributions` table's header cells, in order.
@@ -1155,6 +1231,7 @@ mod report {
 
     /// Resolve the harness report path relative to the crate's manifest dir
     /// (`crates/finetype-eval`), matching `fixture::fixture_path`.
+    #[cfg(test)]
     pub fn report_path() -> PathBuf {
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         manifest_dir
@@ -1172,6 +1249,7 @@ mod report {
     ///
     /// Private to this module, with `compare_to_fixture`. See
     /// `compare_report_file` for what that privacy does and does not stop.
+    #[cfg(test)]
     fn read_harness_report(path: &Path) -> Result<String, String> {
         std::fs::read_to_string(path).map_err(|e| {
             format!(
@@ -1365,6 +1443,7 @@ mod report {
     /// the fixture tests stay green. `vci3_report_file_is_present` is what
     /// fails then, and it is what holds the report's presence against a
     /// rewritten call site in general.
+    #[cfg(test)]
     pub fn compare_report_file(path: &Path, fixture: &[FixtureRow]) -> (usize, Vec<String>) {
         let report = read_harness_report(path).unwrap_or_else(|e| panic!("{e}"));
         let parsed = parse_report(&report);
@@ -1375,10 +1454,12 @@ mod report {
     /// The phrase every dead-carve-out message carries. Tests filter on this
     /// constant rather than on a copy of the wording, so re-wording the message
     /// cannot leave a filter matching nothing and reading as a pass.
+    #[cfg(test)]
     pub const DEAD_CARVE_OUT: &str = "carves out a column the report does not attribute";
 
     /// The phrase every returned-column message carries. Same reason as
     /// `DEAD_CARVE_OUT`.
+    #[cfg(test)]
     pub const RESOLVED_COLUMN_RETURNED: &str = "is pinned as a column that stopped failing";
 
     /// Compare parsed attribution rows against the fixture. Returns the number
@@ -1394,6 +1475,7 @@ mod report {
     ///
     /// Private to this module, with `read_harness_report`. See
     /// `compare_report_file`.
+    #[cfg(test)]
     fn compare_to_fixture(rows: &[AttributionRow], fixture: &[FixtureRow]) -> (usize, Vec<String>) {
         let by_key: BTreeMap<(&str, &str), &FixtureRow> = fixture
             .iter()
@@ -1462,6 +1544,790 @@ mod report {
 }
 
 // ---------------------------------------------------------------------------
+// Fixture re-lock tool (`validate-corpus relock`)
+//
+// Moves one or more fixture rows onto a new `expected_mechanism` (read from
+// the harness report by default, or supplied explicitly for a single row) and
+// copies each row's previous `expected_mechanism` into `superseded_mechanism`
+// by construction. There is no flag to pass `superseded_mechanism` by hand.
+//
+// Edits are performed surgically on the YAML text so comments, section
+// dividers, blank lines, quoting, and every untouched row stay byte-for-byte
+// identical. Both the input and the rewritten output are verified through
+// `serde_yaml::from_str::<Vec<FixtureRow>>` before writing to disk.
+// ---------------------------------------------------------------------------
+
+mod relock {
+    use super::attribute::Mechanism;
+    use super::fixture::FixtureRow;
+    use super::report::{check_not_vacuous, parse_report, AttributionRow};
+    use super::RelockArgs;
+    use anyhow::{anyhow, bail, Context, Result};
+    use chrono::Local;
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::fs;
+    use std::path::Path;
+
+    const DEFAULT_REPORT_PATH: &str = "eval/eval_output/validate_corpus.md";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum RationalePolicy<'a> {
+        /// Replace each re-locked row's rationale with a summary naming the
+        /// date, replaced and new mechanisms, and (when present) the report
+        /// trigger.
+        Default { date: &'a str },
+        /// Replace each re-locked row's rationale with caller-supplied prose.
+        Replace(&'a str),
+        /// Keep each row's existing rationale untouched.
+        Keep,
+    }
+
+    fn default_rationale(
+        date: &str,
+        old_mechanism: &str,
+        new_mechanism: &str,
+        trigger: Option<&str>,
+    ) -> String {
+        match trigger {
+            Some(t) => format!(
+                "Re-locked {date} from {old_mechanism} to {new_mechanism} (report trigger: {t})."
+            ),
+            None => format!("Re-locked {date} from {old_mechanism} to {new_mechanism}."),
+        }
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RelockTarget {
+        pub dataset: String,
+        pub column: String,
+        pub new_mechanism: String,
+        pub trigger: Option<String>,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct RelockOutcome {
+        pub dataset: String,
+        pub column: String,
+        pub old_mechanism: String,
+        pub new_mechanism: String,
+        pub trigger: Option<String>,
+    }
+
+    pub fn run(args: &RelockArgs) -> Result<()> {
+        let targets = if let Some(ref mech) = args.mechanism {
+            if args.rows.len() != 1 {
+                bail!(
+                    "`--mechanism` requires a single `--row`; to re-lock multiple rows, \
+                     omit `--mechanism` and read target mechanisms from `--report`"
+                );
+            }
+            validate_mechanism(mech, "target mechanism")?;
+            let (dataset, column) = parse_row_spec(&args.rows[0])?;
+            vec![RelockTarget {
+                dataset,
+                column,
+                new_mechanism: mech.clone(),
+                trigger: None,
+            }]
+        } else {
+            let report_path = args
+                .report
+                .as_deref()
+                .unwrap_or_else(|| Path::new(DEFAULT_REPORT_PATH));
+            let report_text = fs::read_to_string(report_path)
+                .with_context(|| format!("reading harness report {}", report_path.display()))?;
+            resolve_targets_from_report(&report_text, &args.rows).with_context(|| {
+                format!("resolving re-lock targets from {}", report_path.display())
+            })?
+        };
+
+        let fixture_text = fs::read_to_string(&args.fixture)
+            .with_context(|| format!("reading fixture {}", args.fixture.display()))?;
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let rationale_policy = if let Some(ref text) = args.rationale {
+            RationalePolicy::Replace(text.as_str())
+        } else if args.keep_rationale {
+            RationalePolicy::Keep
+        } else {
+            RationalePolicy::Default { date: &today }
+        };
+        let (updated, outcomes) = relock_yaml(&fixture_text, &targets, rationale_policy)
+            .with_context(|| format!("re-locking fixture {}", args.fixture.display()))?;
+
+        let prefix = if args.dry_run { "[dry-run] " } else { "" };
+        for outcome in &outcomes {
+            match outcome.trigger.as_deref() {
+                Some(trigger) => println!(
+                    "{prefix}{} / {}: {} -> {} (superseded_mechanism: {}, trigger: {})",
+                    outcome.dataset,
+                    outcome.column,
+                    outcome.old_mechanism,
+                    outcome.new_mechanism,
+                    outcome.old_mechanism,
+                    trigger,
+                ),
+                None => println!(
+                    "{prefix}{} / {}: {} -> {} (superseded_mechanism: {})",
+                    outcome.dataset,
+                    outcome.column,
+                    outcome.old_mechanism,
+                    outcome.new_mechanism,
+                    outcome.old_mechanism,
+                ),
+            }
+        }
+
+        if !args.dry_run {
+            fs::write(&args.fixture, &updated)
+                .with_context(|| format!("writing fixture {}", args.fixture.display()))?;
+        }
+
+        Ok(())
+    }
+
+    pub fn parse_row_spec(spec: &str) -> Result<(String, String)> {
+        let Some((dataset, column)) = spec.split_once(':') else {
+            bail!(
+                "invalid `--row` value {:?}: expected `DATASET:COLUMN`",
+                spec
+            );
+        };
+        if dataset.trim().is_empty() || column.trim().is_empty() {
+            bail!(
+                "invalid `--row` value {:?}: both dataset and column must be non-empty",
+                spec
+            );
+        }
+        Ok((dataset.to_string(), column.to_string()))
+    }
+
+    fn validate_mechanism(label: &str, role: &str) -> Result<()> {
+        if Mechanism::from_label(label).is_none() {
+            let known: Vec<&str> = Mechanism::ALL.iter().map(|m| m.label()).collect();
+            bail!(
+                "unknown {role} {:?}; expected one of: {}",
+                label,
+                known.join(", ")
+            );
+        }
+        Ok(())
+    }
+
+    pub fn resolve_targets_from_report(
+        report_text: &str,
+        row_specs: &[String],
+    ) -> Result<Vec<RelockTarget>> {
+        if row_specs.is_empty() {
+            bail!("at least one `--row DATASET:COLUMN` is required");
+        }
+
+        let parsed = parse_report(report_text);
+        check_not_vacuous(&parsed).map_err(|e| anyhow!("{e}"))?;
+
+        let mut by_key: BTreeMap<(&str, &str), &AttributionRow> = BTreeMap::new();
+        for row in &parsed.rows {
+            let key = (row.dataset.as_str(), row.column.as_str());
+            if by_key.insert(key, row).is_some() {
+                bail!(
+                    "harness report contains duplicate attribution rows for ({}, {})",
+                    row.dataset,
+                    row.column
+                );
+            }
+        }
+
+        let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut targets = Vec::with_capacity(row_specs.len());
+        for spec in row_specs {
+            let (dataset, column) = parse_row_spec(spec)?;
+            if !seen.insert((dataset.clone(), column.clone())) {
+                bail!("duplicate `--row` target ({}, {})", dataset, column);
+            }
+            let (new_mechanism, trigger) = {
+                let attr = by_key
+                    .get(&(dataset.as_str(), column.as_str()))
+                    .ok_or_else(|| {
+                        anyhow!(
+                            "row ({}, {}) is not attributed in the harness report",
+                            dataset,
+                            column
+                        )
+                    })?;
+                validate_mechanism(&attr.mechanism, "report mechanism")?;
+                (attr.mechanism.clone(), attr.trigger.clone())
+            };
+            targets.push(RelockTarget {
+                dataset,
+                column,
+                new_mechanism,
+                trigger: Some(trigger),
+            });
+        }
+
+        Ok(targets)
+    }
+
+    pub fn relock_yaml(
+        fixture_yaml: &str,
+        targets: &[RelockTarget],
+        rationale_policy: RationalePolicy<'_>,
+    ) -> Result<(String, Vec<RelockOutcome>)> {
+        if targets.is_empty() {
+            bail!("at least one re-lock target is required");
+        }
+        if let RationalePolicy::Replace(text) = rationale_policy {
+            if text.trim().is_empty() {
+                bail!("`--rationale` must not be empty");
+            }
+        }
+
+        let mut seen_targets: BTreeSet<(&str, &str)> = BTreeSet::new();
+        for t in targets {
+            if !seen_targets.insert((t.dataset.as_str(), t.column.as_str())) {
+                bail!("duplicate re-lock target ({}, {})", t.dataset, t.column);
+            }
+        }
+
+        let all_rows: Vec<FixtureRow> =
+            serde_yaml::from_str(fixture_yaml).context("parsing fixture YAML")?;
+        let (preamble, mut blocks) = split_and_verify_blocks(fixture_yaml, &all_rows)?;
+
+        let mut index_by_key: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+        for (idx, row) in all_rows.iter().enumerate() {
+            let key = (row.dataset.as_str(), row.column.as_str());
+            if index_by_key.insert(key, idx).is_some() {
+                bail!(
+                    "fixture contains duplicate rows for ({}, {})",
+                    row.dataset,
+                    row.column
+                );
+            }
+        }
+
+        // Validate every target before rewriting any block (all-or-nothing).
+        let mut plan: Vec<(usize, &RelockTarget, String)> = Vec::with_capacity(targets.len());
+        for target in targets {
+            let &idx = index_by_key
+                .get(&(target.dataset.as_str(), target.column.as_str()))
+                .ok_or_else(|| {
+                    anyhow!(
+                        "row ({}, {}) not found in fixture",
+                        target.dataset,
+                        target.column
+                    )
+                })?;
+            let row = &all_rows[idx];
+            if row.pending_escalation {
+                bail!(
+                    "row ({}, {}) is carved out (`pending_escalation: true`); resolve \
+                     the carve-out explicitly rather than re-locking mechanically",
+                    row.dataset,
+                    row.column
+                );
+            }
+            if row.expect_no_attribution {
+                bail!(
+                    "row ({}, {}) is pinned as not failing (`expect_no_attribution: true`); \
+                     re-locking it would contradict that pin",
+                    row.dataset,
+                    row.column
+                );
+            }
+            validate_mechanism(&row.expected_mechanism, "existing expected_mechanism")?;
+            validate_mechanism(&target.new_mechanism, "target mechanism")?;
+            if row.expected_mechanism == target.new_mechanism {
+                bail!(
+                    "row ({}, {}) already has `expected_mechanism: {}`; nothing to re-lock",
+                    row.dataset,
+                    row.column,
+                    row.expected_mechanism
+                );
+            }
+            plan.push((idx, target, row.expected_mechanism.clone()));
+        }
+
+        let mut outcomes = Vec::with_capacity(plan.len());
+        let mut planned_by_idx: BTreeMap<usize, (&RelockTarget, String, Option<String>)> =
+            BTreeMap::new();
+        for (idx, target, old_mechanism) in plan {
+            let row_rationale: Option<String> = match rationale_policy {
+                RationalePolicy::Default { date } => Some(default_rationale(
+                    date,
+                    &old_mechanism,
+                    &target.new_mechanism,
+                    target.trigger.as_deref(),
+                )),
+                RationalePolicy::Replace(text) => Some(text.to_string()),
+                RationalePolicy::Keep => None,
+            };
+            blocks[idx] = rewrite_item_block(
+                &blocks[idx],
+                &old_mechanism,
+                &target.new_mechanism,
+                row_rationale.as_deref(),
+            )
+            .with_context(|| {
+                format!(
+                    "rewriting fixture row ({}, {})",
+                    target.dataset, target.column
+                )
+            })?;
+            outcomes.push(RelockOutcome {
+                dataset: target.dataset.clone(),
+                column: target.column.clone(),
+                old_mechanism: old_mechanism.clone(),
+                new_mechanism: target.new_mechanism.clone(),
+                trigger: target.trigger.clone(),
+            });
+            planned_by_idx.insert(idx, (target, old_mechanism, row_rationale));
+        }
+
+        let mut updated = String::with_capacity(fixture_yaml.len() + outcomes.len() * 48);
+        updated.push_str(preamble);
+        for block in &blocks {
+            updated.push_str(block);
+        }
+
+        // Verify the rewritten YAML parses cleanly and matches every invariant
+        // before returning it to the caller.
+        let after_rows: Vec<FixtureRow> =
+            serde_yaml::from_str(&updated).context("re-parsing rewritten fixture YAML")?;
+        if after_rows.len() != all_rows.len() {
+            bail!(
+                "internal error: rewritten fixture row count changed ({} -> {})",
+                all_rows.len(),
+                after_rows.len()
+            );
+        }
+        for (idx, (before, after)) in all_rows.iter().zip(after_rows.iter()).enumerate() {
+            if let Some((target, old_mech, expected_rationale)) = planned_by_idx.get(&idx) {
+                if after.dataset != before.dataset || after.column != before.column {
+                    bail!(
+                        "internal error: row {} identity shifted during re-lock",
+                        idx
+                    );
+                }
+                if after.expected_mechanism != target.new_mechanism {
+                    bail!(
+                        "internal error: row ({}, {}) expected_mechanism is {:?}, want {:?}",
+                        before.dataset,
+                        before.column,
+                        after.expected_mechanism,
+                        target.new_mechanism
+                    );
+                }
+                if after.superseded_mechanism.as_deref() != Some(old_mech.as_str()) {
+                    bail!(
+                        "internal error: row ({}, {}) superseded_mechanism is {:?}, want Some({:?})",
+                        before.dataset,
+                        before.column,
+                        after.superseded_mechanism,
+                        old_mech
+                    );
+                }
+                if after.pending_escalation != before.pending_escalation
+                    || after.expect_no_attribution != before.expect_no_attribution
+                {
+                    bail!(
+                        "internal error: row ({}, {}) flags changed unexpectedly during re-lock",
+                        before.dataset,
+                        before.column
+                    );
+                }
+                match expected_rationale {
+                    Some(want) => {
+                        let want_norm = want.replace("\r\n", "\n");
+                        if after.rationale.trim_end_matches('\n')
+                            != want_norm.trim_end_matches('\n')
+                        {
+                            bail!(
+                                "internal error: row ({}, {}) rationale parsed as {:?}, want {:?}",
+                                before.dataset,
+                                before.column,
+                                after.rationale.trim_end_matches('\n'),
+                                want_norm.trim_end_matches('\n')
+                            );
+                        }
+                    }
+                    None => {
+                        if after.rationale != before.rationale {
+                            bail!(
+                                "internal error: row ({}, {}) rationale changed unexpectedly during re-lock",
+                                before.dataset,
+                                before.column
+                            );
+                        }
+                    }
+                }
+            } else if after != before {
+                bail!(
+                    "internal error: untouched row ({}, {}) changed during re-lock",
+                    before.dataset,
+                    before.column
+                );
+            }
+        }
+
+        Ok((updated, outcomes))
+    }
+
+    fn split_and_verify_blocks<'a>(
+        yaml: &'a str,
+        all_rows: &[FixtureRow],
+    ) -> Result<(&'a str, Vec<String>)> {
+        let mut starts: Vec<usize> = Vec::new();
+        let mut offset = 0usize;
+        for line in yaml.split_inclusive('\n') {
+            if line.starts_with("- ") || line == "-\n" || line == "-\r\n" || line == "-" {
+                starts.push(offset);
+            }
+            offset += line.len();
+        }
+
+        if starts.len() != all_rows.len() {
+            bail!(
+                "fixture YAML layout has {} top-level `- ` items for {} parsed rows; \
+                 only block-sequence fixtures with one `- ` entry per row are supported",
+                starts.len(),
+                all_rows.len()
+            );
+        }
+
+        if starts.is_empty() {
+            return Ok((yaml, Vec::new()));
+        }
+
+        let preamble = &yaml[..starts[0]];
+        let mut blocks = Vec::with_capacity(starts.len());
+        for (idx, &start) in starts.iter().enumerate() {
+            let end = starts.get(idx + 1).copied().unwrap_or(yaml.len());
+            let slice = &yaml[start..end];
+            let parsed_single: Vec<FixtureRow> =
+                serde_yaml::from_str(slice).with_context(|| {
+                    format!(
+                        "re-parsing isolated fixture block #{} ({}, {})",
+                        idx, all_rows[idx].dataset, all_rows[idx].column
+                    )
+                })?;
+            if parsed_single.len() != 1 || parsed_single[0] != all_rows[idx] {
+                bail!(
+                    "fixture block #{} ({}, {}) did not parse identically in isolation",
+                    idx,
+                    all_rows[idx].dataset,
+                    all_rows[idx].column
+                );
+            }
+            blocks.push(slice.to_string());
+        }
+
+        Ok((preamble, blocks))
+    }
+
+    struct FieldSpan {
+        key: String,
+        start: usize,
+        end: usize,
+        on_dash_line: bool,
+    }
+
+    fn line_body(line: &str) -> &str {
+        line.strip_suffix("\r\n")
+            .or_else(|| line.strip_suffix('\n'))
+            .unwrap_or(line)
+    }
+
+    fn line_eol(line: &str) -> &str {
+        if line.ends_with("\r\n") {
+            "\r\n"
+        } else if line.ends_with('\n') {
+            "\n"
+        } else {
+            ""
+        }
+    }
+
+    fn leading_spaces(s: &str) -> usize {
+        s.bytes().take_while(|&b| b == b' ').count()
+    }
+
+    fn parse_mapping_key(s: &str) -> Option<(&str, &str)> {
+        let (key, rest) = s.split_once(':')?;
+        if key.is_empty() || key.chars().any(char::is_whitespace) {
+            return None;
+        }
+        if !rest.is_empty() && !rest.starts_with(' ') && !rest.starts_with('\t') {
+            return None;
+        }
+        Some((key, rest))
+    }
+
+    fn is_block_scalar_header(after_colon: &str) -> bool {
+        let trimmed = after_colon.trim_start();
+        let mut chars = trimmed.chars();
+        let Some(first) = chars.next() else {
+            return false;
+        };
+        if first != '|' && first != '>' {
+            return false;
+        }
+        let rest = chars.as_str();
+        // Optional chomping (`+`/`-`) and/or indentation digit (`1`..=`9`),
+        // followed by end-of-line or whitespace (optionally + `# comment`).
+        let mut saw_chomp = false;
+        let mut saw_indent = false;
+        let mut idx = 0;
+        for (byte_i, ch) in rest.char_indices() {
+            match ch {
+                '+' | '-' if !saw_chomp => {
+                    saw_chomp = true;
+                    idx = byte_i + ch.len_utf8();
+                }
+                '1'..='9' if !saw_indent => {
+                    saw_indent = true;
+                    idx = byte_i + ch.len_utf8();
+                }
+                _ => break,
+            }
+        }
+        let tail = &rest[idx..];
+        if tail.is_empty() {
+            return true;
+        }
+        if !tail.starts_with(' ') && !tail.starts_with('\t') {
+            return false;
+        }
+        let tail_trimmed = tail.trim();
+        tail_trimmed.is_empty() || tail_trimmed.starts_with('#')
+    }
+
+    fn find_scalar_end(
+        lines: &[&str],
+        start: usize,
+        map_indent: usize,
+        is_block_scalar: bool,
+    ) -> usize {
+        let mut last_content = start;
+        for (j, line) in lines.iter().enumerate().skip(start + 1) {
+            let body = line_body(line);
+            if body.trim().is_empty() {
+                continue;
+            }
+            let sp = leading_spaces(body);
+            if sp > map_indent {
+                if !is_block_scalar && body.trim_start().starts_with('#') {
+                    break;
+                }
+                last_content = j;
+            } else {
+                break;
+            }
+        }
+        last_content + 1
+    }
+
+    fn rewrite_item_block(
+        block: &str,
+        old_mechanism: &str,
+        new_mechanism: &str,
+        new_rationale: Option<&str>,
+    ) -> Result<String> {
+        let lines: Vec<&str> = block.split_inclusive('\n').collect();
+        if lines.is_empty() || !lines[0].starts_with('-') {
+            bail!("fixture block does not begin with a YAML sequence indicator");
+        }
+
+        let first_body = line_body(lines[0]);
+        let after_dash = &first_body[1..];
+        let (map_indent, first_line_has_mapping) = if after_dash.trim().is_empty() {
+            let indent = lines[1..]
+                .iter()
+                .map(|l| line_body(l))
+                .find(|b| !b.trim().is_empty() && !b.trim_start().starts_with('#'))
+                .map(leading_spaces)
+                .ok_or_else(|| anyhow!("fixture block has no mapping fields"))?;
+            if indent == 0 {
+                bail!("fixture block has zero-indented field after `-`");
+            }
+            (indent, false)
+        } else {
+            let spaces = leading_spaces(after_dash);
+            if spaces == 0 {
+                bail!("fixture block `-` is not followed by space");
+            }
+            (1 + spaces, true)
+        };
+
+        let mut fields: Vec<FieldSpan> = Vec::new();
+        let mut i = if first_line_has_mapping {
+            let rest = &first_body[map_indent..];
+            let (key, after_colon) = parse_mapping_key(rest)
+                .ok_or_else(|| anyhow!("could not parse first mapping key on {:?}", lines[0]))?;
+            let end = find_scalar_end(&lines, 0, map_indent, is_block_scalar_header(after_colon));
+            fields.push(FieldSpan {
+                key: key.to_string(),
+                start: 0,
+                end,
+                on_dash_line: true,
+            });
+            end
+        } else {
+            1
+        };
+
+        while i < lines.len() {
+            let body = line_body(lines[i]);
+            if body.trim().is_empty() || body.trim_start().starts_with('#') {
+                i += 1;
+                continue;
+            }
+            let sp = leading_spaces(body);
+            if sp == map_indent {
+                if let Some((key, after_colon)) = parse_mapping_key(&body[sp..]) {
+                    let end =
+                        find_scalar_end(&lines, i, map_indent, is_block_scalar_header(after_colon));
+                    fields.push(FieldSpan {
+                        key: key.to_string(),
+                        start: i,
+                        end,
+                        on_dash_line: false,
+                    });
+                    i = end;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+
+        let exp = find_unique_field(&fields, "expected_mechanism")?
+            .ok_or_else(|| anyhow!("missing `expected_mechanism` field in fixture block"))?;
+        if exp.end != exp.start + 1 {
+            bail!("multi-line `expected_mechanism` value is not supported");
+        }
+
+        let sup = find_unique_field(&fields, "superseded_mechanism")?;
+        if let Some(s) = sup {
+            if s.end != s.start + 1 {
+                bail!("multi-line `superseded_mechanism` value is not supported");
+            }
+        }
+
+        let rat = if new_rationale.is_some() {
+            Some(
+                find_unique_field(&fields, "rationale")?
+                    .ok_or_else(|| anyhow!("missing `rationale` field in fixture block"))?,
+            )
+        } else {
+            None
+        };
+
+        let indent = " ".repeat(map_indent);
+        let dash_prefix = format!("-{}", " ".repeat(map_indent - 1));
+        let default_eol = lines
+            .iter()
+            .map(|l| line_eol(l))
+            .find(|e| !e.is_empty())
+            .unwrap_or("\n");
+
+        let mut out = String::with_capacity(block.len() + 64);
+        let mut idx = 0usize;
+        while idx < lines.len() {
+            if idx == exp.start {
+                let prefix = if exp.on_dash_line {
+                    &dash_prefix
+                } else {
+                    &indent
+                };
+                let orig_eol = line_eol(lines[idx]);
+                if sup.is_none() {
+                    let exp_eol = if orig_eol.is_empty() {
+                        default_eol
+                    } else {
+                        orig_eol
+                    };
+                    out.push_str(&format!(
+                        "{prefix}expected_mechanism: {new_mechanism}{exp_eol}"
+                    ));
+                    out.push_str(&format!(
+                        "{indent}superseded_mechanism: {old_mechanism}{orig_eol}"
+                    ));
+                } else {
+                    out.push_str(&format!(
+                        "{prefix}expected_mechanism: {new_mechanism}{orig_eol}"
+                    ));
+                }
+                idx = exp.end;
+            } else if sup.is_some_and(|s| idx == s.start) {
+                let s = sup.expect("checked is_some");
+                let prefix = if s.on_dash_line {
+                    &dash_prefix
+                } else {
+                    &indent
+                };
+                let orig_eol = line_eol(lines[idx]);
+                out.push_str(&format!(
+                    "{prefix}superseded_mechanism: {old_mechanism}{orig_eol}"
+                ));
+                idx = s.end;
+            } else if let (Some(text), Some(r)) = (new_rationale, rat) {
+                if idx == r.start {
+                    let prefix = if r.on_dash_line {
+                        &dash_prefix
+                    } else {
+                        &indent
+                    };
+                    let last_orig_eol = line_eol(lines[r.end - 1]);
+                    let trimmed = text.trim_end_matches(['\r', '\n']);
+                    let body_lines: Vec<&str> = trimmed
+                        .split('\n')
+                        .map(|l| l.trim_end_matches('\r'))
+                        .collect();
+                    let first_non_empty_indented = body_lines
+                        .iter()
+                        .find(|l| !l.is_empty())
+                        .is_some_and(|l| l.starts_with(' '));
+                    let header = if first_non_empty_indented { "|2" } else { "|" };
+                    out.push_str(&format!("{prefix}rationale: {header}{default_eol}"));
+                    for (line_i, line) in body_lines.iter().enumerate() {
+                        let eol = if line_i + 1 == body_lines.len() {
+                            last_orig_eol
+                        } else {
+                            default_eol
+                        };
+                        if line.is_empty() {
+                            out.push_str(eol);
+                        } else {
+                            out.push_str(&format!("{indent}  {line}{eol}"));
+                        }
+                    }
+                    idx = r.end;
+                } else {
+                    out.push_str(lines[idx]);
+                    idx += 1;
+                }
+            } else {
+                out.push_str(lines[idx]);
+                idx += 1;
+            }
+        }
+
+        Ok(out)
+    }
+
+    fn find_unique_field<'a>(fields: &'a [FieldSpan], name: &str) -> Result<Option<&'a FieldSpan>> {
+        let mut found: Option<&'a FieldSpan> = None;
+        for f in fields {
+            if f.key == name {
+                if found.is_some() {
+                    bail!("duplicate `{name}` field inside fixture block");
+                }
+                found = Some(f);
+            }
+        }
+        Ok(found)
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 //
 // Test naming convention (spec ac-07):
@@ -1470,6 +2336,7 @@ mod report {
 //   - `vci3_code_typed_*`       → CODE_TYPED_LABELS allowlist invariants
 //   - `vci3_fixture_*`          → fixture round-trip / regression tests
 //   - `vci3_report_*`           → harness-report reading / parsing / vacuity
+//   - `vci3_relock_*`           → fixture re-lock tool invariants
 //
 // The legacy `pvc_attribute_rule_*` and `mechanism_attribution_*` test names
 // from iter-1 / iter-2 are dropped here in iter-3. Their semantic coverage is
@@ -2079,7 +2946,11 @@ mod fixture_tests {
     /// **What that does not reach.** A record which is present, well-formed
     /// and different from the current value satisfies all three assertions
     /// whether or not it names the value the row actually held. This test
-    /// pins the record, not its truth.
+    /// reads only the current fixture (not git history), so it pins presence
+    /// and shape rather than historical truth. Re-locking through
+    /// `validate-corpus relock` (tested under `mod relock_tests`) is what
+    /// copies the previous `expected_mechanism` into `superseded_mechanism`
+    /// by construction.
     ///
     /// A row NOT in this list may still carry `superseded_mechanism`; the
     /// list pins presence, not exclusivity. What it rules out is a re-locked
@@ -2099,17 +2970,7 @@ mod fixture_tests {
             ("oecd_employment", "STRUCTURE_ID"),
         ];
 
-        let known: Vec<&str> = [
-            Mechanism::EnumOverfit,
-            Mechanism::FormatDiversity,
-            Mechanism::Misclassification,
-            Mechanism::CodeVsCanonical,
-            Mechanism::Unknown,
-            Mechanism::NoGt,
-        ]
-        .iter()
-        .map(|m| m.label())
-        .collect();
+        let known: Vec<&str> = Mechanism::ALL.iter().map(|m| m.label()).collect();
 
         let rows = load();
         let by_key: BTreeMap<(String, String), &FixtureRow> = rows
@@ -2877,5 +3738,638 @@ mod amount_widening_tests {
         assert_amount(&t, "5.", false, "5. (trailing dot)");
         // Mismatched currency formatting.
         assert_amount(&t, "$1,234.567", false, "$1,234.567 (3 decimal digits)");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fixture re-lock tests (`vci3_relock_*`)
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod relock_tests {
+    use super::attribute::Mechanism;
+    use super::fixture::{fixture_path, FixtureRow};
+    use super::relock::{
+        parse_row_spec, relock_yaml, resolve_targets_from_report, run, RationalePolicy,
+        RelockTarget,
+    };
+    use super::{render_report, Args, DatasetResult, RelockArgs, Subcommand};
+    use clap::Parser;
+    use std::collections::BTreeMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const SAMPLE_FIXTURE: &str = "\
+# Header comment preserved across re-locks.
+# Second header line.
+
+# --- alpha (2 rows) ---
+- dataset: alpha
+  column: col_a
+  expected_mechanism: format_diversity
+  rationale: |
+    Iter-3 cascade Rule 2: boilerplate rationale.
+  pending_escalation: false
+
+- dataset: alpha
+  column: \"Country Code\"
+  expected_mechanism: enum_overfit
+  rationale: |
+    Original rationale for quoted column.
+  pending_escalation: false
+
+# --- beta (3 rows) ---
+- dataset: beta
+  column: already_relocked
+  expected_mechanism: code_vs_canonical
+  superseded_mechanism: format_diversity
+  rationale: |
+    Re-locked previously.
+  pending_escalation: false
+
+# Carve-out comment stays untouched.
+- dataset: beta
+  column: carved_out
+  expected_mechanism: code_vs_canonical
+  rationale: |
+    Hand-written sidecar anchor.
+  pending_escalation: true
+
+- dataset: beta
+  column: resolved_pin
+  expected_mechanism: code_vs_canonical
+  rationale: |
+    Stopped failing; pinned out of the report.
+  pending_escalation: false
+  expect_no_attribution: true
+";
+
+    fn sample_report() -> String {
+        let mut alpha_fail = BTreeMap::new();
+        alpha_fail.insert(
+            "col_a".to_string(),
+            (Mechanism::CodeVsCanonical, "path-b-codetype"),
+        );
+        alpha_fail.insert(
+            "Country Code".to_string(),
+            (Mechanism::Misclassification, "prediction-error"),
+        );
+
+        let mut beta_fail = BTreeMap::new();
+        beta_fail.insert(
+            "already_relocked".to_string(),
+            (Mechanism::Misclassification, "prediction-error"),
+        );
+        beta_fail.insert(
+            "carved_out".to_string(),
+            (Mechanism::FormatDiversity, "path-b-prefix"),
+        );
+
+        render_report(
+            &[
+                DatasetResult {
+                    dataset: "alpha".to_string(),
+                    rows_total: 100,
+                    rows_valid: 50,
+                    pass_at_threshold: false,
+                    failing_columns: alpha_fail,
+                },
+                DatasetResult {
+                    dataset: "beta".to_string(),
+                    rows_total: 100,
+                    rows_valid: 50,
+                    pass_at_threshold: false,
+                    failing_columns: beta_fail,
+                },
+            ],
+            0.99,
+            None,
+        )
+    }
+
+    fn scratch_dir(tag: &str) -> std::path::PathBuf {
+        static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "validate-corpus-relock-{}-{}-{}",
+            tag,
+            std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).expect("create scratch dir");
+        dir
+    }
+
+    #[test]
+    fn vci3_relock_copies_old_mechanism_into_superseded_and_preserves_comments() {
+        let report = sample_report();
+        let targets = resolve_targets_from_report(
+            &report,
+            &["alpha:col_a".to_string(), "alpha:Country Code".to_string()],
+        )
+        .expect("resolve targets");
+
+        let (updated, outcomes) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock yaml");
+        assert_eq!(outcomes.len(), 2);
+        assert_eq!(outcomes[0].old_mechanism, "format_diversity");
+        assert_eq!(outcomes[0].new_mechanism, "code_vs_canonical");
+        assert_eq!(outcomes[0].trigger.as_deref(), Some("path-b-codetype"));
+        assert_eq!(outcomes[1].old_mechanism, "enum_overfit");
+        assert_eq!(outcomes[1].new_mechanism, "misclassification");
+
+        // Header comments, section dividers, quoting, and carve-out comments stay verbatim.
+        assert!(updated.contains("# Header comment preserved across re-locks."));
+        assert!(updated.contains("# --- alpha (2 rows) ---"));
+        assert!(updated.contains("# --- beta (3 rows) ---"));
+        assert!(updated.contains("# Carve-out comment stays untouched."));
+        assert!(updated.contains("  column: \"Country Code\"\n"));
+
+        // Verify exact YAML placement of `superseded_mechanism` immediately after `expected_mechanism`.
+        assert!(updated.contains(
+            "  expected_mechanism: code_vs_canonical\n  superseded_mechanism: format_diversity\n"
+        ));
+        assert!(updated.contains(
+            "  expected_mechanism: misclassification\n  superseded_mechanism: enum_overfit\n"
+        ));
+
+        let rows: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("parse updated yaml");
+        assert_eq!(rows.len(), 5);
+        assert_eq!(rows[0].expected_mechanism, "code_vs_canonical");
+        assert_eq!(
+            rows[0].superseded_mechanism.as_deref(),
+            Some("format_diversity")
+        );
+        // Default rationale replaces stale cascade boilerplate rather than leaving Rule 2 beside code_vs_canonical.
+        assert!(!rows[0].rationale.contains("Rule 2"));
+        assert_eq!(
+            rows[0].rationale.trim(),
+            "Re-locked 2026-12-16 from format_diversity to code_vs_canonical (report trigger: path-b-codetype)."
+        );
+        assert_eq!(rows[1].expected_mechanism, "misclassification");
+        assert_eq!(
+            rows[1].superseded_mechanism.as_deref(),
+            Some("enum_overfit")
+        );
+        assert_eq!(
+            rows[1].rationale.trim(),
+            "Re-locked 2026-12-16 from enum_overfit to misclassification (report trigger: prediction-error)."
+        );
+        // Untouched rows stay identical.
+        assert_eq!(rows[2].expected_mechanism, "code_vs_canonical");
+        assert_eq!(
+            rows[2].superseded_mechanism.as_deref(),
+            Some("format_diversity")
+        );
+    }
+
+    #[test]
+    fn vci3_relock_second_relock_updates_superseded_in_place() {
+        let report = sample_report();
+        let targets = resolve_targets_from_report(&report, &["beta:already_relocked".to_string()])
+            .expect("resolve target");
+
+        let (updated, outcomes) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock yaml");
+        assert_eq!(outcomes[0].old_mechanism, "code_vs_canonical");
+        assert_eq!(outcomes[0].new_mechanism, "misclassification");
+
+        // Must replace the existing `superseded_mechanism` line, not emit a duplicate key.
+        assert_eq!(updated.matches("superseded_mechanism:").count(), 1);
+        assert!(updated.contains(
+            "  expected_mechanism: misclassification\n  superseded_mechanism: code_vs_canonical\n"
+        ));
+
+        let rows: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("parse updated yaml");
+        assert_eq!(rows[2].expected_mechanism, "misclassification");
+        assert_eq!(
+            rows[2].superseded_mechanism.as_deref(),
+            Some("code_vs_canonical")
+        );
+    }
+
+    #[test]
+    fn vci3_relock_updates_or_keeps_rationale() {
+        let targets = vec![RelockTarget {
+            dataset: "alpha".to_string(),
+            column: "col_a".to_string(),
+            new_mechanism: "code_vs_canonical".to_string(),
+            trigger: None,
+        }];
+        let rationale = "Re-locked 2026-12-16 to the latest report.\nSecond line of detail.";
+        let (updated, _) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Replace(rationale),
+        )
+        .expect("relock");
+
+        let rows: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("parse updated yaml");
+        assert_eq!(rows[0].rationale.trim(), rationale);
+        // Subsequent field and next item remain intact.
+        assert!(!rows[0].pending_escalation);
+        assert_eq!(rows[1].column, "Country Code");
+
+        // Explicit Keep preserves the existing rationale verbatim.
+        let (kept, _) =
+            relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).expect("relock with keep");
+        let kept_rows: Vec<FixtureRow> = serde_yaml::from_str(&kept).expect("parse kept yaml");
+        assert!(kept_rows[0].rationale.contains("Iter-3 cascade Rule 2"));
+    }
+
+    #[test]
+    fn vci3_relock_rejects_noop_same_mechanism() {
+        let targets = vec![RelockTarget {
+            dataset: "alpha".to_string(),
+            column: "col_a".to_string(),
+            new_mechanism: "format_diversity".to_string(),
+            trigger: None,
+        }];
+        let err = relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).unwrap_err();
+        assert!(
+            err.to_string().contains("nothing to re-lock"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn vci3_relock_rejects_unknown_mechanism() {
+        let targets = vec![RelockTarget {
+            dataset: "alpha".to_string(),
+            column: "col_a".to_string(),
+            new_mechanism: "not_a_mechanism".to_string(),
+            trigger: None,
+        }];
+        let err = relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).unwrap_err();
+        assert!(
+            err.to_string().contains("unknown target mechanism"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn vci3_relock_rejects_carve_out_and_resolved_pin() {
+        let carve_out = vec![RelockTarget {
+            dataset: "beta".to_string(),
+            column: "carved_out".to_string(),
+            new_mechanism: "format_diversity".to_string(),
+            trigger: None,
+        }];
+        let err = relock_yaml(SAMPLE_FIXTURE, &carve_out, RationalePolicy::Keep).unwrap_err();
+        assert!(
+            err.to_string().contains("pending_escalation: true"),
+            "unexpected error: {err:#}"
+        );
+
+        let pin = vec![RelockTarget {
+            dataset: "beta".to_string(),
+            column: "resolved_pin".to_string(),
+            new_mechanism: "format_diversity".to_string(),
+            trigger: None,
+        }];
+        let err = relock_yaml(SAMPLE_FIXTURE, &pin, RationalePolicy::Keep).unwrap_err();
+        assert!(
+            err.to_string().contains("expect_no_attribution: true"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn vci3_relock_rejects_missing_duplicate_and_malformed_targets() {
+        assert!(parse_row_spec("no_colon").is_err());
+        assert!(parse_row_spec(":col").is_err());
+        assert!(parse_row_spec("ds:").is_err());
+        assert_eq!(
+            parse_row_spec("ds:col:with:colon").unwrap(),
+            ("ds".to_string(), "col:with:colon".to_string())
+        );
+
+        let report = sample_report();
+        let err =
+            resolve_targets_from_report(&report, &["alpha:not_in_report".to_string()]).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("not attributed in the harness report"),
+            "unexpected error: {err:#}"
+        );
+
+        let err = resolve_targets_from_report(
+            &report,
+            &["alpha:col_a".to_string(), "alpha:col_a".to_string()],
+        )
+        .unwrap_err();
+        assert!(
+            err.to_string().contains("duplicate"),
+            "unexpected error: {err:#}"
+        );
+
+        let missing = vec![RelockTarget {
+            dataset: "missing_ds".to_string(),
+            column: "missing_col".to_string(),
+            new_mechanism: "misclassification".to_string(),
+            trigger: None,
+        }];
+        let err = relock_yaml(SAMPLE_FIXTURE, &missing, RationalePolicy::Keep).unwrap_err();
+        assert!(
+            err.to_string().contains("not found in fixture"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn vci3_relock_rejects_vacuous_report() {
+        let broken = sample_report().replace("## Per-column attributions", "## Renamed heading");
+        let err = resolve_targets_from_report(&broken, &["alpha:col_a".to_string()]).unwrap_err();
+        assert!(
+            err.to_string().contains("## Per-column attributions"),
+            "unexpected error: {err:#}"
+        );
+    }
+
+    #[test]
+    fn vci3_relock_run_dry_run_atomic_and_explicit_modes() {
+        let dir = scratch_dir("modes");
+        let fixture_file = dir.join("fixture.yaml");
+        let report_file = dir.join("report.md");
+        std::fs::write(&fixture_file, SAMPLE_FIXTURE).expect("write fixture");
+        std::fs::write(&report_file, sample_report()).expect("write report");
+
+        // Dry run leaves the fixture file untouched.
+        run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: Some(report_file.clone()),
+            rows: vec!["alpha:col_a".to_string()],
+            mechanism: None,
+            rationale: None,
+            keep_rationale: false,
+            dry_run: true,
+        })
+        .expect("dry run succeeds");
+        assert_eq!(
+            std::fs::read_to_string(&fixture_file).unwrap(),
+            SAMPLE_FIXTURE
+        );
+
+        // Partial failure (one valid row + one carved-out row) leaves file untouched.
+        let err = run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: Some(report_file.clone()),
+            rows: vec!["alpha:col_a".to_string(), "beta:carved_out".to_string()],
+            mechanism: None,
+            rationale: None,
+            keep_rationale: false,
+            dry_run: false,
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("re-locking fixture"));
+        assert_eq!(
+            std::fs::read_to_string(&fixture_file).unwrap(),
+            SAMPLE_FIXTURE
+        );
+
+        // Explicit --mechanism with multiple --row values is rejected.
+        assert!(run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: None,
+            rows: vec!["alpha:col_a".to_string(), "alpha:Country Code".to_string()],
+            mechanism: Some("misclassification".to_string()),
+            rationale: None,
+            keep_rationale: false,
+            dry_run: false,
+        })
+        .is_err());
+
+        // Report-driven write succeeds, records superseded_mechanism by construction,
+        // and replaces stale boilerplate rationale by default.
+        run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: Some(report_file.clone()),
+            rows: vec!["alpha:col_a".to_string()],
+            mechanism: None,
+            rationale: None,
+            keep_rationale: false,
+            dry_run: false,
+        })
+        .expect("report-driven relock succeeds");
+        let after_report: Vec<FixtureRow> =
+            serde_yaml::from_str(&std::fs::read_to_string(&fixture_file).unwrap()).unwrap();
+        assert_eq!(after_report[0].expected_mechanism, "code_vs_canonical");
+        assert_eq!(
+            after_report[0].superseded_mechanism.as_deref(),
+            Some("format_diversity")
+        );
+        assert!(!after_report[0].rationale.contains("Rule 2"));
+        assert!(after_report[0].rationale.contains(
+            "from format_diversity to code_vs_canonical (report trigger: path-b-codetype)."
+        ));
+
+        // Explicit --mechanism mode works without touching or needing a report file.
+        run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: None,
+            rows: vec!["alpha:col_a".to_string()],
+            mechanism: Some("misclassification".to_string()),
+            rationale: Some("Explicit re-lock.".to_string()),
+            keep_rationale: false,
+            dry_run: false,
+        })
+        .expect("explicit relock succeeds");
+        let after_explicit: Vec<FixtureRow> =
+            serde_yaml::from_str(&std::fs::read_to_string(&fixture_file).unwrap()).unwrap();
+        assert_eq!(after_explicit[0].expected_mechanism, "misclassification");
+        assert_eq!(
+            after_explicit[0].superseded_mechanism.as_deref(),
+            Some("code_vs_canonical")
+        );
+        assert_eq!(after_explicit[0].rationale.trim(), "Explicit re-lock.");
+
+        // --keep-rationale preserves the existing rationale explicitly.
+        run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: None,
+            rows: vec!["alpha:col_a".to_string()],
+            mechanism: Some("enum_overfit".to_string()),
+            rationale: None,
+            keep_rationale: true,
+            dry_run: false,
+        })
+        .expect("keep-rationale relock succeeds");
+        let after_keep: Vec<FixtureRow> =
+            serde_yaml::from_str(&std::fs::read_to_string(&fixture_file).unwrap()).unwrap();
+        assert_eq!(after_keep[0].expected_mechanism, "enum_overfit");
+        assert_eq!(
+            after_keep[0].superseded_mechanism.as_deref(),
+            Some("misclassification")
+        );
+        assert_eq!(after_keep[0].rationale.trim(), "Explicit re-lock.");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn vci3_relock_cli_parsing() {
+        // Default harness invocation stays compatible.
+        let harness = Args::try_parse_from([
+            "validate-corpus",
+            "--output",
+            "out.md",
+            "--baseline",
+            "base.md",
+        ])
+        .expect("harness flags parse");
+        assert!(harness.command.is_none());
+        assert_eq!(harness.output, std::path::PathBuf::from("out.md"));
+
+        // Subcommand parsing with multiple rows.
+        let parsed = Args::try_parse_from([
+            "validate-corpus",
+            "relock",
+            "--row",
+            "un_locode:Function",
+            "--row",
+            "world_population:Country Code",
+            "--dry-run",
+        ])
+        .expect("relock subcommand parses");
+        match parsed.command {
+            Some(Subcommand::Relock(r)) => {
+                assert_eq!(
+                    r.rows,
+                    vec!["un_locode:Function", "world_population:Country Code"]
+                );
+                assert!(r.dry_run);
+                assert!(!r.keep_rationale);
+                assert!(r.mechanism.is_none());
+                assert!(r.report.is_none());
+            }
+            None => panic!("expected Subcommand::Relock"),
+        }
+
+        // Contradictory --report + --mechanism rejected.
+        assert!(Args::try_parse_from([
+            "validate-corpus",
+            "relock",
+            "--report",
+            "r.md",
+            "--mechanism",
+            "code_vs_canonical",
+            "--row",
+            "a:b",
+        ])
+        .is_err());
+
+        // Contradictory --rationale + --keep-rationale rejected.
+        assert!(Args::try_parse_from([
+            "validate-corpus",
+            "relock",
+            "--row",
+            "a:b",
+            "--rationale",
+            "note",
+            "--keep-rationale",
+        ])
+        .is_err());
+
+        // Mixing top-level harness flags with `relock` rejected.
+        assert!(Args::try_parse_from([
+            "validate-corpus",
+            "--output",
+            "out.md",
+            "relock",
+            "--row",
+            "a:b",
+        ])
+        .is_err());
+
+        // There is no flag to pass `superseded_mechanism` by hand.
+        assert!(Args::try_parse_from([
+            "validate-corpus",
+            "relock",
+            "--row",
+            "a:b",
+            "--superseded",
+            "format_diversity",
+        ])
+        .is_err());
+    }
+
+    #[test]
+    fn vci3_relock_round_trips_live_fixture() {
+        let live_yaml = std::fs::read_to_string(fixture_path()).expect("read live fixture");
+        let before: Vec<FixtureRow> = serde_yaml::from_str(&live_yaml).expect("parse live fixture");
+
+        let cc_before = before
+            .iter()
+            .find(|r| r.dataset == "world_population" && r.column == "Country Code")
+            .unwrap();
+        let fn_before = before
+            .iter()
+            .find(|r| r.dataset == "un_locode" && r.column == "Function")
+            .unwrap();
+
+        // Pick target mechanisms dynamically so a future legitimate re-lock of
+        // either live row cannot make this layout round-trip test go red.
+        let cc_target = Mechanism::ALL
+            .iter()
+            .map(|m| m.label())
+            .find(|&m| m != cc_before.expected_mechanism)
+            .expect("distinct mechanism exists");
+        let fn_target = Mechanism::ALL
+            .iter()
+            .map(|m| m.label())
+            .find(|&m| m != fn_before.expected_mechanism)
+            .expect("distinct mechanism exists");
+
+        // Re-lock one quoted-column row and one already-relocked row in memory.
+        let targets = vec![
+            RelockTarget {
+                dataset: "world_population".to_string(),
+                column: "Country Code".to_string(),
+                new_mechanism: cc_target.to_string(),
+                trigger: Some("path-b-codetype".to_string()),
+            },
+            RelockTarget {
+                dataset: "un_locode".to_string(),
+                column: "Function".to_string(),
+                new_mechanism: fn_target.to_string(),
+                trigger: Some("prediction-error".to_string()),
+            },
+        ];
+        let (updated, outcomes) = relock_yaml(
+            &live_yaml,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock live");
+        assert_eq!(outcomes.len(), 2);
+
+        let after: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("re-parse live fixture");
+        assert_eq!(after.len(), before.len());
+
+        let cc_after = after
+            .iter()
+            .find(|r| r.dataset == "world_population" && r.column == "Country Code")
+            .unwrap();
+        assert_eq!(cc_after.expected_mechanism, cc_target);
+        assert_eq!(
+            cc_after.superseded_mechanism.as_deref(),
+            Some(cc_before.expected_mechanism.as_str())
+        );
+
+        let fn_after = after
+            .iter()
+            .find(|r| r.dataset == "un_locode" && r.column == "Function")
+            .unwrap();
+        assert_eq!(fn_after.expected_mechanism, fn_target);
+        assert_eq!(
+            fn_after.superseded_mechanism.as_deref(),
+            Some(fn_before.expected_mechanism.as_str())
+        );
     }
 }

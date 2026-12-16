@@ -38,11 +38,15 @@
 #
 # `superseded_mechanism` keeps a re-lock legible: the value a row used to hold
 # stays in the file beside the value it holds now, so the change is readable
-# without a git archaeology pass. `vci3_fixture_superseded_mechanism_recorded`
-# names the re-locked rows and requires each to carry a record, that record to
-# name a mechanism the cascade emits, and it to differ from the row's current
-# value. A record that meets those three and still names the wrong value passes:
-# presence and shape are what the test reaches, and content is not.
+# without a git archaeology pass. Perform re-locks with
+# `cargo run -p finetype-eval --bin validate-corpus -- relock --row <dataset>:<column>`,
+# which reads the row's current `expected_mechanism` and copies it into
+# `superseded_mechanism` by construction rather than by hand.
+# `vci3_fixture_superseded_mechanism_recorded` checks only the current file
+# (not git history): it requires each listed row to carry a record, that record
+# to name a mechanism the cascade emits, and it to differ from the row's current
+# value. A hand-edited record that meets those three and still names the wrong
+# value still passes that test.
 #
 # Construction is **strict two-pass** (ac-03, ac-13). Phase 1 (this commit)
 # hand-writes the 4 hard anchor rows + 1 known taxonomy-gap row from the
