@@ -970,17 +970,25 @@ jobs:
           # infers reachability from the version, so an unpinned interpreter can
           # silently change which branches it analyses.
           python-version: "3.13"
+      - name: Which gates this diff changed
+        id: route
+        # In-job by design, and it audits before it plans; see the identical step
+        # in the `gate-routing-self-test` job for why.
+        run: .github/scripts/gate-self-tests.py plan --base "${{ github.event.pull_request.base.sha || github.event.before }}"
       - name: Install pyright
         # Exact pin: pyright adds checks between minor releases, so an unpinned
         # install turns an unrelated PR red for a rule nobody chose to adopt.
         # Keep this in step with the version named in pyrightconfig.json's
         # comment and in the Makefile's `types` target.
         run: npm install -g pyright@1.1.411
-      - name: Type-check the evaluation and gate scripts
-        # No arguments: the file set is pyrightconfig.json's `include`, so a
-        # local `pyright` from the repo root checks exactly what CI checks. An
-        # argument here would silently override the config's file set.
-        run: pyright
+      - name: The pyright check catches dropped entries and hidden-dir type errors
+        if: steps.route.outputs.pyright == 'true'
+        run: python3 scripts/check_pyright.py --self-test
+      - name: Type-check every file pyrightconfig.json includes
+        # Runs `pyright --outputjson` with no file arguments (so pyrightconfig.json's
+        # `include` stays the file set) and fails if `summary.filesAnalyzed` differs
+        # from the `include` count, catching silently dropped hidden-directory paths.
+        run: python3 scripts/check_pyright.py
 
   map-fidelity:
     # `eval/static-embedding-map-fidelity/` measures what a static embedding

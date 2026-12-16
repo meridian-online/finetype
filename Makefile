@@ -58,11 +58,13 @@ workspace-test:
 	cargo test --workspace
 
 # Python type check over the scripts that resolve a bar, a score or a gate
-# verdict. The file set is pyrightconfig.json's `include`, so this and CI's
-# `python-types` job see exactly the same files. Version pinned to match the
-# workflow — an unpinned pyright adopts new checks between minor releases.
+# verdict. The file set is pyrightconfig.json's `include`, and
+# `scripts/check_pyright.py` requires `summary.filesAnalyzed` to match that
+# list so no entry is silently dropped. Version pinned to match the workflow:
+# an unpinned pyright adopts new checks between minor releases.
 types:
-	npx --yes pyright@1.1.411
+	python3 scripts/check_pyright.py --pyright "npx --yes pyright@1.1.411"
+	python3 scripts/check_pyright.py --pyright "npx --yes pyright@1.1.411" --self-test
 
 # Which gate self-test a diff re-runs, and whether the wiring that decides still
 # holds. The audit is what CI runs unconditionally; the self-test is the router's
