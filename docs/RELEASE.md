@@ -149,4 +149,4 @@ directory given by `--value-encoder` to build the attention pool and hard-errors
 flag is missing, so there it does see the change. Either way `profile` is the path a user
 runs, so that is the one the re-score has to go through.
 
-See also: `DEVELOPMENT.md` for the three model-name env vars (`FINETYPE_CI_MODEL`, `FINETYPE_MODEL`, `FINETYPE_MODEL_DIR`) — each read by exactly one consumer.
+See also: `DEVELOPMENT.md` for the three model-name env vars (`FINETYPE_CI_MODEL`, `FINETYPE_MODEL`, `FINETYPE_MODEL_DIR`).
