@@ -437,14 +437,14 @@ An unknown key at any level and a missing `label` are checked once, before any f
 
 ## Model-Name Env Vars
 
-Three env vars name the model — each is read by exactly one consumer. Do not conflate. A fourth, `FINETYPE_MODEL_REVISION`, overrides the HuggingFace commit compiled in from `.github/model-revision`: `download-model.sh` and the DuckDB extension both read it when set, and otherwise fall back to `.github/model-revision` rather than `main` (see "The revision pin" in `RELEASE.md`).
+Three env vars name the model. Do not conflate. A fourth, `FINETYPE_MODEL_REVISION`, overrides the HuggingFace commit compiled in from `.github/model-revision`: `download-model.sh` and the DuckDB extension both read it when set, and otherwise fall back to `.github/model-revision` rather than `main` (see "The revision pin" in `RELEASE.md`).
 
 ```
-| Env var              | Consumer                           | Purpose                                     |
-|----------------------|------------------------------------|---------------------------------------------|
-| FINETYPE_CI_MODEL    | .github/scripts/download-model.sh  | CI's authoritative model name for fetches   |
-| FINETYPE_MODEL       | CLI, eval scripts                  | Model directory path (default: `models/default`) |
-| FINETYPE_MODEL_DIR   | DuckDB extension                   | Local path override (bypasses HF download)  |
+| Env var              | Used by            | Purpose                                          |
+|----------------------|--------------------|--------------------------------------------------|
+| FINETYPE_CI_MODEL    | CI and release     | Authoritative model name                         |
+| FINETYPE_MODEL       | CLI, eval scripts  | Model directory path (default: `models/default`) |
+| FINETYPE_MODEL_DIR   | DuckDB extension   | Local path override (bypasses HF download)       |
 ```
 
 CLI/DuckDB/eval code does NOT read `FINETYPE_CI_MODEL`. The runtime default remains `models/default` for every non-CI consumer.
