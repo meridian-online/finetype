@@ -296,7 +296,7 @@ cargo run -p finetype-eval --bin validate-corpus -- relock \
   --row <dataset2>:<column2>
 ```
 
-The command reads the replacement mechanism from `eval/eval_output/validate_corpus.md` (override with `--report`, or pass `--mechanism <label>` for a single row without a report), copies each named row's previous `expected_mechanism` into `superseded_mechanism` by construction, and preserves comments, quoting, and untouched rows. It rejects no-op moves, unknown mechanisms, vacuous reports, carved-out rows (`pending_escalation: true`), and resolved pins (`expect_no_attribution: true`). Pass `--rationale "..."` to replace a row's rationale block or `--dry-run` to preview the changes first.
+The command reads the replacement mechanism from `eval/eval_output/validate_corpus.md` (override with `--report`, or pass `--mechanism <label>` for a single row without a report), copies each named row's previous `expected_mechanism` into `superseded_mechanism` by construction, replaces the row's rationale with a re-lock summary naming the date, old and new mechanisms, and report trigger, and preserves comments, quoting, and untouched rows. It rejects no-op moves, unknown mechanisms, vacuous reports, carved-out rows (`pending_escalation: true`), and resolved pins (`expect_no_attribution: true`). Pass `--rationale "..."` to supply custom rationale prose, `--keep-rationale` to keep the existing rationale verbatim, or `--dry-run` to preview the changes first.
 
 The fixture test `vci3_fixture_superseded_mechanism_recorded` checks only the current file (presence, known mechanism, and inequality with `expected_mechanism`) without reading git history, so using `validate-corpus relock` is what keeps `superseded_mechanism` true to the value it replaced.
 

@@ -93,9 +93,15 @@ struct RelockArgs {
     mechanism: Option<String>,
 
     /// Replacement rationale written as a `rationale: |` block on each
-    /// re-locked row. When omitted, each row's existing rationale is kept.
+    /// re-locked row. When omitted (and `--keep-rationale` is not set), writes
+    /// a default re-lock rationale naming the date, replaced and new
+    /// mechanisms, and report trigger.
     #[arg(long)]
     rationale: Option<String>,
+
+    /// Keep each re-locked row's existing rationale instead of rewriting it.
+    #[arg(long, conflicts_with = "rationale")]
+    keep_rationale: bool,
 
     /// Print the planned re-lock changes without writing the fixture file.
     #[arg(long)]
@@ -1557,11 +1563,38 @@ mod relock {
     use super::report::{check_not_vacuous, parse_report, AttributionRow};
     use super::RelockArgs;
     use anyhow::{anyhow, bail, Context, Result};
+    use chrono::Local;
     use std::collections::{BTreeMap, BTreeSet};
     use std::fs;
     use std::path::Path;
 
     const DEFAULT_REPORT_PATH: &str = "eval/eval_output/validate_corpus.md";
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum RationalePolicy<'a> {
+        /// Replace each re-locked row's rationale with a summary naming the
+        /// date, replaced and new mechanisms, and (when present) the report
+        /// trigger.
+        Default { date: &'a str },
+        /// Replace each re-locked row's rationale with caller-supplied prose.
+        Replace(&'a str),
+        /// Keep each row's existing rationale untouched.
+        Keep,
+    }
+
+    fn default_rationale(
+        date: &str,
+        old_mechanism: &str,
+        new_mechanism: &str,
+        trigger: Option<&str>,
+    ) -> String {
+        match trigger {
+            Some(t) => format!(
+                "Re-locked {date} from {old_mechanism} to {new_mechanism} (report trigger: {t})."
+            ),
+            None => format!("Re-locked {date} from {old_mechanism} to {new_mechanism}."),
+        }
+    }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct RelockTarget {
@@ -1610,9 +1643,16 @@ mod relock {
 
         let fixture_text = fs::read_to_string(&args.fixture)
             .with_context(|| format!("reading fixture {}", args.fixture.display()))?;
-        let (updated, outcomes) =
-            relock_yaml(&fixture_text, &targets, args.rationale.as_deref())
-                .with_context(|| format!("re-locking fixture {}", args.fixture.display()))?;
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let rationale_policy = if let Some(ref text) = args.rationale {
+            RationalePolicy::Replace(text.as_str())
+        } else if args.keep_rationale {
+            RationalePolicy::Keep
+        } else {
+            RationalePolicy::Default { date: &today }
+        };
+        let (updated, outcomes) = relock_yaml(&fixture_text, &targets, rationale_policy)
+            .with_context(|| format!("re-locking fixture {}", args.fixture.display()))?;
 
         let prefix = if args.dry_run { "[dry-run] " } else { "" };
         for outcome in &outcomes {
@@ -1730,12 +1770,12 @@ mod relock {
     pub fn relock_yaml(
         fixture_yaml: &str,
         targets: &[RelockTarget],
-        new_rationale: Option<&str>,
+        rationale_policy: RationalePolicy<'_>,
     ) -> Result<(String, Vec<RelockOutcome>)> {
         if targets.is_empty() {
             bail!("at least one re-lock target is required");
         }
-        if let Some(text) = new_rationale {
+        if let RationalePolicy::Replace(text) = rationale_policy {
             if text.trim().is_empty() {
                 bail!("`--rationale` must not be empty");
             }
@@ -1807,13 +1847,24 @@ mod relock {
         }
 
         let mut outcomes = Vec::with_capacity(plan.len());
-        let mut planned_by_idx: BTreeMap<usize, (&RelockTarget, String)> = BTreeMap::new();
+        let mut planned_by_idx: BTreeMap<usize, (&RelockTarget, String, Option<String>)> =
+            BTreeMap::new();
         for (idx, target, old_mechanism) in plan {
+            let row_rationale: Option<String> = match rationale_policy {
+                RationalePolicy::Default { date } => Some(default_rationale(
+                    date,
+                    &old_mechanism,
+                    &target.new_mechanism,
+                    target.trigger.as_deref(),
+                )),
+                RationalePolicy::Replace(text) => Some(text.to_string()),
+                RationalePolicy::Keep => None,
+            };
             blocks[idx] = rewrite_item_block(
                 &blocks[idx],
                 &old_mechanism,
                 &target.new_mechanism,
-                new_rationale,
+                row_rationale.as_deref(),
             )
             .with_context(|| {
                 format!(
@@ -1828,7 +1879,7 @@ mod relock {
                 new_mechanism: target.new_mechanism.clone(),
                 trigger: target.trigger.clone(),
             });
-            planned_by_idx.insert(idx, (target, old_mechanism));
+            planned_by_idx.insert(idx, (target, old_mechanism, row_rationale));
         }
 
         let mut updated = String::with_capacity(fixture_yaml.len() + outcomes.len() * 48);
@@ -1849,7 +1900,7 @@ mod relock {
             );
         }
         for (idx, (before, after)) in all_rows.iter().zip(after_rows.iter()).enumerate() {
-            if let Some((target, old_mech)) = planned_by_idx.get(&idx) {
+            if let Some((target, old_mech, expected_rationale)) = planned_by_idx.get(&idx) {
                 if after.dataset != before.dataset || after.column != before.column {
                     bail!(
                         "internal error: row {} identity shifted during re-lock",
@@ -1883,12 +1934,30 @@ mod relock {
                         before.column
                     );
                 }
-                if new_rationale.is_none() && after.rationale != before.rationale {
-                    bail!(
-                        "internal error: row ({}, {}) rationale changed unexpectedly during re-lock",
-                        before.dataset,
-                        before.column
-                    );
+                match expected_rationale {
+                    Some(want) => {
+                        let want_norm = want.replace("\r\n", "\n");
+                        if after.rationale.trim_end_matches('\n')
+                            != want_norm.trim_end_matches('\n')
+                        {
+                            bail!(
+                                "internal error: row ({}, {}) rationale parsed as {:?}, want {:?}",
+                                before.dataset,
+                                before.column,
+                                after.rationale.trim_end_matches('\n'),
+                                want_norm.trim_end_matches('\n')
+                            );
+                        }
+                    }
+                    None => {
+                        if after.rationale != before.rationale {
+                            bail!(
+                                "internal error: row ({}, {}) rationale changed unexpectedly during re-lock",
+                                before.dataset,
+                                before.column
+                            );
+                        }
+                    }
                 }
             } else if after != before {
                 bail!(
@@ -3681,7 +3750,8 @@ mod relock_tests {
     use super::attribute::Mechanism;
     use super::fixture::{fixture_path, FixtureRow};
     use super::relock::{
-        parse_row_spec, relock_yaml, resolve_targets_from_report, run, RelockTarget,
+        parse_row_spec, relock_yaml, resolve_targets_from_report, run, RationalePolicy,
+        RelockTarget,
     };
     use super::{render_report, Args, DatasetResult, RelockArgs, Subcommand};
     use clap::Parser;
@@ -3797,7 +3867,12 @@ mod relock_tests {
         )
         .expect("resolve targets");
 
-        let (updated, outcomes) = relock_yaml(SAMPLE_FIXTURE, &targets, None).expect("relock yaml");
+        let (updated, outcomes) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock yaml");
         assert_eq!(outcomes.len(), 2);
         assert_eq!(outcomes[0].old_mechanism, "format_diversity");
         assert_eq!(outcomes[0].new_mechanism, "code_vs_canonical");
@@ -3827,10 +3902,20 @@ mod relock_tests {
             rows[0].superseded_mechanism.as_deref(),
             Some("format_diversity")
         );
+        // Default rationale replaces stale cascade boilerplate rather than leaving Rule 2 beside code_vs_canonical.
+        assert!(!rows[0].rationale.contains("Rule 2"));
+        assert_eq!(
+            rows[0].rationale.trim(),
+            "Re-locked 2026-12-16 from format_diversity to code_vs_canonical (report trigger: path-b-codetype)."
+        );
         assert_eq!(rows[1].expected_mechanism, "misclassification");
         assert_eq!(
             rows[1].superseded_mechanism.as_deref(),
             Some("enum_overfit")
+        );
+        assert_eq!(
+            rows[1].rationale.trim(),
+            "Re-locked 2026-12-16 from enum_overfit to misclassification (report trigger: prediction-error)."
         );
         // Untouched rows stay identical.
         assert_eq!(rows[2].expected_mechanism, "code_vs_canonical");
@@ -3846,7 +3931,12 @@ mod relock_tests {
         let targets = resolve_targets_from_report(&report, &["beta:already_relocked".to_string()])
             .expect("resolve target");
 
-        let (updated, outcomes) = relock_yaml(SAMPLE_FIXTURE, &targets, None).expect("relock yaml");
+        let (updated, outcomes) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock yaml");
         assert_eq!(outcomes[0].old_mechanism, "code_vs_canonical");
         assert_eq!(outcomes[0].new_mechanism, "misclassification");
 
@@ -3865,7 +3955,7 @@ mod relock_tests {
     }
 
     #[test]
-    fn vci3_relock_updates_rationale_when_supplied() {
+    fn vci3_relock_updates_or_keeps_rationale() {
         let targets = vec![RelockTarget {
             dataset: "alpha".to_string(),
             column: "col_a".to_string(),
@@ -3873,13 +3963,24 @@ mod relock_tests {
             trigger: None,
         }];
         let rationale = "Re-locked 2026-12-16 to the latest report.\nSecond line of detail.";
-        let (updated, _) = relock_yaml(SAMPLE_FIXTURE, &targets, Some(rationale)).expect("relock");
+        let (updated, _) = relock_yaml(
+            SAMPLE_FIXTURE,
+            &targets,
+            RationalePolicy::Replace(rationale),
+        )
+        .expect("relock");
 
         let rows: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("parse updated yaml");
         assert_eq!(rows[0].rationale.trim(), rationale);
         // Subsequent field and next item remain intact.
         assert!(!rows[0].pending_escalation);
         assert_eq!(rows[1].column, "Country Code");
+
+        // Explicit Keep preserves the existing rationale verbatim.
+        let (kept, _) =
+            relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).expect("relock with keep");
+        let kept_rows: Vec<FixtureRow> = serde_yaml::from_str(&kept).expect("parse kept yaml");
+        assert!(kept_rows[0].rationale.contains("Iter-3 cascade Rule 2"));
     }
 
     #[test]
@@ -3890,7 +3991,7 @@ mod relock_tests {
             new_mechanism: "format_diversity".to_string(),
             trigger: None,
         }];
-        let err = relock_yaml(SAMPLE_FIXTURE, &targets, None).unwrap_err();
+        let err = relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).unwrap_err();
         assert!(
             err.to_string().contains("nothing to re-lock"),
             "unexpected error: {err:#}"
@@ -3905,7 +4006,7 @@ mod relock_tests {
             new_mechanism: "not_a_mechanism".to_string(),
             trigger: None,
         }];
-        let err = relock_yaml(SAMPLE_FIXTURE, &targets, None).unwrap_err();
+        let err = relock_yaml(SAMPLE_FIXTURE, &targets, RationalePolicy::Keep).unwrap_err();
         assert!(
             err.to_string().contains("unknown target mechanism"),
             "unexpected error: {err:#}"
@@ -3920,7 +4021,7 @@ mod relock_tests {
             new_mechanism: "format_diversity".to_string(),
             trigger: None,
         }];
-        let err = relock_yaml(SAMPLE_FIXTURE, &carve_out, None).unwrap_err();
+        let err = relock_yaml(SAMPLE_FIXTURE, &carve_out, RationalePolicy::Keep).unwrap_err();
         assert!(
             err.to_string().contains("pending_escalation: true"),
             "unexpected error: {err:#}"
@@ -3932,7 +4033,7 @@ mod relock_tests {
             new_mechanism: "format_diversity".to_string(),
             trigger: None,
         }];
-        let err = relock_yaml(SAMPLE_FIXTURE, &pin, None).unwrap_err();
+        let err = relock_yaml(SAMPLE_FIXTURE, &pin, RationalePolicy::Keep).unwrap_err();
         assert!(
             err.to_string().contains("expect_no_attribution: true"),
             "unexpected error: {err:#}"
@@ -3974,7 +4075,7 @@ mod relock_tests {
             new_mechanism: "misclassification".to_string(),
             trigger: None,
         }];
-        let err = relock_yaml(SAMPLE_FIXTURE, &missing, None).unwrap_err();
+        let err = relock_yaml(SAMPLE_FIXTURE, &missing, RationalePolicy::Keep).unwrap_err();
         assert!(
             err.to_string().contains("not found in fixture"),
             "unexpected error: {err:#}"
@@ -4006,6 +4107,7 @@ mod relock_tests {
             rows: vec!["alpha:col_a".to_string()],
             mechanism: None,
             rationale: None,
+            keep_rationale: false,
             dry_run: true,
         })
         .expect("dry run succeeds");
@@ -4021,6 +4123,7 @@ mod relock_tests {
             rows: vec!["alpha:col_a".to_string(), "beta:carved_out".to_string()],
             mechanism: None,
             rationale: None,
+            keep_rationale: false,
             dry_run: false,
         })
         .unwrap_err();
@@ -4037,17 +4140,20 @@ mod relock_tests {
             rows: vec!["alpha:col_a".to_string(), "alpha:Country Code".to_string()],
             mechanism: Some("misclassification".to_string()),
             rationale: None,
+            keep_rationale: false,
             dry_run: false,
         })
         .is_err());
 
-        // Report-driven write succeeds and records superseded_mechanism by construction.
+        // Report-driven write succeeds, records superseded_mechanism by construction,
+        // and replaces stale boilerplate rationale by default.
         run(&RelockArgs {
             fixture: fixture_file.clone(),
             report: Some(report_file.clone()),
             rows: vec!["alpha:col_a".to_string()],
             mechanism: None,
             rationale: None,
+            keep_rationale: false,
             dry_run: false,
         })
         .expect("report-driven relock succeeds");
@@ -4058,6 +4164,10 @@ mod relock_tests {
             after_report[0].superseded_mechanism.as_deref(),
             Some("format_diversity")
         );
+        assert!(!after_report[0].rationale.contains("Rule 2"));
+        assert!(after_report[0].rationale.contains(
+            "from format_diversity to code_vs_canonical (report trigger: path-b-codetype)."
+        ));
 
         // Explicit --mechanism mode works without touching or needing a report file.
         run(&RelockArgs {
@@ -4066,6 +4176,7 @@ mod relock_tests {
             rows: vec!["alpha:col_a".to_string()],
             mechanism: Some("misclassification".to_string()),
             rationale: Some("Explicit re-lock.".to_string()),
+            keep_rationale: false,
             dry_run: false,
         })
         .expect("explicit relock succeeds");
@@ -4077,6 +4188,26 @@ mod relock_tests {
             Some("code_vs_canonical")
         );
         assert_eq!(after_explicit[0].rationale.trim(), "Explicit re-lock.");
+
+        // --keep-rationale preserves the existing rationale explicitly.
+        run(&RelockArgs {
+            fixture: fixture_file.clone(),
+            report: None,
+            rows: vec!["alpha:col_a".to_string()],
+            mechanism: Some("enum_overfit".to_string()),
+            rationale: None,
+            keep_rationale: true,
+            dry_run: false,
+        })
+        .expect("keep-rationale relock succeeds");
+        let after_keep: Vec<FixtureRow> =
+            serde_yaml::from_str(&std::fs::read_to_string(&fixture_file).unwrap()).unwrap();
+        assert_eq!(after_keep[0].expected_mechanism, "enum_overfit");
+        assert_eq!(
+            after_keep[0].superseded_mechanism.as_deref(),
+            Some("misclassification")
+        );
+        assert_eq!(after_keep[0].rationale.trim(), "Explicit re-lock.");
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -4113,6 +4244,7 @@ mod relock_tests {
                     vec!["un_locode:Function", "world_population:Country Code"]
                 );
                 assert!(r.dry_run);
+                assert!(!r.keep_rationale);
                 assert!(r.mechanism.is_none());
                 assert!(r.report.is_none());
             }
@@ -4129,6 +4261,18 @@ mod relock_tests {
             "code_vs_canonical",
             "--row",
             "a:b",
+        ])
+        .is_err());
+
+        // Contradictory --rationale + --keep-rationale rejected.
+        assert!(Args::try_parse_from([
+            "validate-corpus",
+            "relock",
+            "--row",
+            "a:b",
+            "--rationale",
+            "note",
+            "--keep-rationale",
         ])
         .is_err());
 
@@ -4160,50 +4304,69 @@ mod relock_tests {
         let live_yaml = std::fs::read_to_string(fixture_path()).expect("read live fixture");
         let before: Vec<FixtureRow> = serde_yaml::from_str(&live_yaml).expect("parse live fixture");
 
-        // Re-lock one never-relocked quoted-column row and one already-relocked row in memory.
+        let cc_before = before
+            .iter()
+            .find(|r| r.dataset == "world_population" && r.column == "Country Code")
+            .unwrap();
+        let fn_before = before
+            .iter()
+            .find(|r| r.dataset == "un_locode" && r.column == "Function")
+            .unwrap();
+
+        // Pick target mechanisms dynamically so a future legitimate re-lock of
+        // either live row cannot make this layout round-trip test go red.
+        let cc_target = Mechanism::ALL
+            .iter()
+            .map(|m| m.label())
+            .find(|&m| m != cc_before.expected_mechanism)
+            .expect("distinct mechanism exists");
+        let fn_target = Mechanism::ALL
+            .iter()
+            .map(|m| m.label())
+            .find(|&m| m != fn_before.expected_mechanism)
+            .expect("distinct mechanism exists");
+
+        // Re-lock one quoted-column row and one already-relocked row in memory.
         let targets = vec![
             RelockTarget {
                 dataset: "world_population".to_string(),
                 column: "Country Code".to_string(),
-                new_mechanism: "code_vs_canonical".to_string(),
+                new_mechanism: cc_target.to_string(),
                 trigger: Some("path-b-codetype".to_string()),
             },
             RelockTarget {
                 dataset: "un_locode".to_string(),
                 column: "Function".to_string(),
-                new_mechanism: "misclassification".to_string(),
+                new_mechanism: fn_target.to_string(),
                 trigger: Some("prediction-error".to_string()),
             },
         ];
-        let (updated, outcomes) = relock_yaml(&live_yaml, &targets, None).expect("relock live");
+        let (updated, outcomes) = relock_yaml(
+            &live_yaml,
+            &targets,
+            RationalePolicy::Default { date: "2026-12-16" },
+        )
+        .expect("relock live");
         assert_eq!(outcomes.len(), 2);
 
         let after: Vec<FixtureRow> = serde_yaml::from_str(&updated).expect("re-parse live fixture");
         assert_eq!(after.len(), before.len());
 
-        let cc_before = before
-            .iter()
-            .find(|r| r.dataset == "world_population" && r.column == "Country Code")
-            .unwrap();
         let cc_after = after
             .iter()
             .find(|r| r.dataset == "world_population" && r.column == "Country Code")
             .unwrap();
-        assert_eq!(cc_after.expected_mechanism, "code_vs_canonical");
+        assert_eq!(cc_after.expected_mechanism, cc_target);
         assert_eq!(
             cc_after.superseded_mechanism.as_deref(),
             Some(cc_before.expected_mechanism.as_str())
         );
 
-        let fn_before = before
-            .iter()
-            .find(|r| r.dataset == "un_locode" && r.column == "Function")
-            .unwrap();
         let fn_after = after
             .iter()
             .find(|r| r.dataset == "un_locode" && r.column == "Function")
             .unwrap();
-        assert_eq!(fn_after.expected_mechanism, "misclassification");
+        assert_eq!(fn_after.expected_mechanism, fn_target);
         assert_eq!(
             fn_after.superseded_mechanism.as_deref(),
             Some(fn_before.expected_mechanism.as_str())
