@@ -874,7 +874,7 @@ jobs:
     # thing under test. Which side is authoritative is an evaluation decision,
     # not a CI one, and stays out of this job.
     # The name is a required status check on main, so it keeps "eight" until
-    # branch protection is updated alongside a rename; the workspace has nine.
+    # branch protection is updated alongside a rename; the workspace has ten.
     name: Workspace Test (all eight crates)
     runs-on: ubuntu-latest
     steps:
@@ -892,6 +892,46 @@ jobs:
         # without this step — it is not only the tests that need the model.
         run: .github/scripts/download-model.sh
       - run: cargo test --workspace --no-fail-fast
+
+  workspace-clippy:
+    # The lint sibling of `workspace-test`.
+    #
+    # `clippy` above is bare, so it checks only `default-members` (five of the
+    # workspace's ten crates), leaving `finetype_duckdb`, `finetype-duckdb-sys`,
+    # `finetype-eval`, `finetype-train` and `finetype-build-tools` unlinted, as
+    # well as `finetype-cli`'s opt-in `train` subcommand.
+    #
+    # A separate job with its own cache key rather than widening `clippy`, for
+    # the same reason `workspace-test` is separate from `test`: the full
+    # workspace pulls candle-transformers, libduckdb-sys and ratatui into the
+    # build graph, and sharing a cache key would evict the fast jobs' caches.
+    #
+    # `--keep-going` mirrors `workspace-test`'s `--no-fail-fast`: a red run
+    # reports lint failures across independent crates rather than stopping at
+    # the first one.
+    name: Workspace Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup show
+      - run: rustup component add clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # Distinct from `test`/`clippy`/`check` (smaller graph) and from
+          # `workspace-test` (compiled test binaries vs clippy metadata).
+          prefix-key: v0-rust-workspace-clippy
+      - name: Download model from HuggingFace
+        # crates/finetype-cli/build.rs panics when models/default is absent or
+        # is not a multi-branch model, so the workspace cannot be checked
+        # without this step.
+        run: .github/scripts/download-model.sh
+      - name: Clippy across all workspace crates and targets
+        run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
+      - name: Clippy finetype-cli with the opt-in train feature
+        # `crates/finetype-cli/src/cmd_train.rs` compiles only under the `train`
+        # feature; `finetype-train` is already checked above, so this reuses the
+        # workspace dependencies and catches warnings in the CLI training path.
+        run: cargo clippy --workspace --all-targets --features finetype-cli/train --keep-going -- -D warnings
 
   checksum-wasm:
     # The meridian.online type pages show finetype's check-digit verdicts in a
