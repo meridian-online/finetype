@@ -1798,3 +1798,107 @@ fn whitespace_separated_decompose_splits_on_whitespace_regex() {
         "decompose of NULL should be NULL"
     );
 }
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn bitcoin_address_decompose_distinguishes_witness_types() {
+    use std::process::Command;
+    let tax = test_taxonomy();
+    let def = tax
+        .get("finance.crypto.bitcoin_address")
+        .expect("known label");
+    let decompose = tax
+        .ddl_info("finance.crypto.bitcoin_address")
+        .expect("known label")
+        .decompose
+        .clone()
+        .expect("bitcoin_address has decompose");
+    let expr = decompose["address_type"]
+        .as_str()
+        .expect("address_type part");
+
+    // Verify all published samples are still covered by the cases below.
+    let samples: Vec<&str> = def.samples.iter().filter_map(|v| v.as_str()).collect();
+    assert_eq!(
+        samples,
+        vec![
+            "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+            "3J98t1WpEZ73CNmYviecrnyiWrnqRhWNLy",
+            "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+        ],
+    );
+
+    for (value, expected) in [
+        // Legacy Base58Check
+        ("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa", "P2PKH"),
+        ("3J98t1WpEZ73CNmYviecrnyiWrnqRhWNLy", "P2SH"),
+        // BIP 173 v0 Bech32: 42-char P2WPKH and 62-char P2WSH
+        ("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4", "P2WPKH"),
+        (
+            "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+            "P2WSH",
+        ),
+        // BIP 341 / BIP 350 v1 Bech32m: 62-char Taproot (P2TR)
+        (
+            "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",
+            "P2TR",
+        ),
+        // Invalid v0 length (neither 42 nor 62 per BIP 173)
+        (
+            "bc1q0000000000000000000000000000000000000000000000",
+            "Unknown",
+        ),
+        // Non-Taproot v1 lengths (20-byte 42-char and BIP 350 40-byte 74-char)
+        ("bc1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysntwgkaa", "Unknown"),
+        (
+            "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y",
+            "Unknown",
+        ),
+        // Later witness version (v2 Bech32m, 62-char)
+        (
+            "bc1zqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sqfj5af",
+            "Unknown",
+        ),
+        // Uppercase bc1 (validation pattern accepts only lowercase)
+        ("BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4", "Unknown"),
+        // Unrecognised strings
+        ("not-an-address", "Unknown"),
+        ("", "Unknown"),
+    ] {
+        let lit = format!("'{}'", value.replace('\'', "''"));
+        let sql = format!("SELECT {}", expr.replace("{col}", &lit));
+        let out = Command::new("duckdb")
+            .args(["-no-init", "-noheader", "-list", "-c", &sql])
+            .output()
+            .expect("run the duckdb CLI");
+        assert!(
+            out.status.success(),
+            "duckdb failed on {value:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            expected,
+            "decompose.address_type of {value:?}"
+        );
+    }
+
+    let null_sql = format!(
+        "SELECT ({}) IS NULL",
+        expr.replace("{col}", "CAST(NULL AS VARCHAR)")
+    );
+    let out = Command::new("duckdb")
+        .args(["-no-init", "-noheader", "-list", "-c", &null_sql])
+        .output()
+        .expect("run the duckdb CLI");
+    assert!(
+        out.status.success(),
+        "duckdb failed on NULL: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "true",
+        "decompose.address_type of NULL should be NULL"
+    );
+}

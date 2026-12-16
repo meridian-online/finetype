@@ -863,7 +863,7 @@ finance.crypto.bitcoin_address:
   transform: "CAST({col} AS VARCHAR)"
   transform_ext: null
   decompose:
-    address_type: "CASE WHEN {col} LIKE '1%' THEN 'P2PKH' WHEN {col} LIKE '3%' THEN 'P2SH' WHEN {col} LIKE 'bc1%' THEN 'P2WPKH' ELSE 'Unknown' END"
+    address_type: "CASE WHEN {col} IS NULL THEN NULL WHEN {col} LIKE '1%' THEN 'P2PKH' WHEN {col} LIKE '3%' THEN 'P2SH' WHEN {col} LIKE 'bc1q%' AND LENGTH({col}) = 42 THEN 'P2WPKH' WHEN {col} LIKE 'bc1q%' AND LENGTH({col}) = 62 THEN 'P2WSH' WHEN {col} LIKE 'bc1p%' AND LENGTH({col}) = 62 THEN 'P2TR' ELSE 'Unknown' END"
   validation:
     type: string
     pattern: "^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$|^bc1[a-z0-9]{39,59}$"
@@ -877,6 +877,8 @@ finance.crypto.bitcoin_address:
   references:
     - title: "BIP 173: Base32 address format for native v0-16 witness outputs"
       link: "https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki"
+    - title: "BIP 341: Taproot: SegWit version 1 spending rules"
+      link: "https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki"
     - title: "BIP 350: Bech32m format for v1+ witness addresses"
       link: "https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki"
     - title: "Invoice address (Bitcoin Wiki)"
@@ -887,7 +889,10 @@ finance.crypto.bitcoin_address:
     3..) are case-sensitive: their mixed case is part of the address, so
     changing it gives a different, invalid address. bc1 addresses
     must be all lowercase or all uppercase, never mixed; the validation
-    pattern accepts only the lowercase form.
+    pattern accepts only the lowercase form. Decompose address_type classifies
+    1.. as P2PKH, 3.. as P2SH, 42-character bc1q.. as P2WPKH, 62-character
+    bc1q.. as P2WSH (BIP 173) and 62-character bc1p.. as P2TR (BIP 341); other
+    bc1 lengths and later witness versions return Unknown, and NULL stays NULL.
 
 finance.crypto.ethereum_address:
   title: "Ethereum Address"
