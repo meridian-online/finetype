@@ -51,10 +51,10 @@ clippy:
 
 # The bare clippy/test above build `default-members` (five of the ten workspace
 # crates). These two cover the other five as well, including the DuckDB
-# extension this repo ships, plus `finetype-cli`'s opt-in `train` feature. Their
-# CI jobs (`workspace-clippy` and `workspace-test`) are separate for the same
-# reason they are separate here: the full workspace drags in candle and a
-# bundled duckdb and is much slower.
+# extension this repo ships; `workspace-clippy` also lints `finetype-cli`'s
+# opt-in `train` feature. Their CI jobs (`workspace-clippy` and `workspace-test`)
+# are separate for the same reason they are separate here: the full workspace
+# drags in candle and a bundled duckdb and is much slower.
 workspace-clippy:
 	cargo clippy --workspace --all-targets --keep-going -- -D warnings
 	cargo clippy --workspace --all-targets --features finetype-cli/train --keep-going -- -D warnings
