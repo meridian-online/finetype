@@ -113,11 +113,11 @@ LOAD finetype;
 ```
 
 > **Version note:** the community channel builds per DuckDB version, so what you get depends on
-> which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-09 on `osx_arm64`:
+> which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-19 on `osx_arm64`:
 >
 > | DuckDB | `SELECT ft_version()` |
 > |---|---|
-> | 2.0.1 | `finetype 0.6.69` |
+> | 2.0.1 | `finetype 0.6.70` |
 > | 2.0.0 | `finetype 0.6.68` |
 > | 1.5.6 | `finetype 0.6.57` |
 > | 1.5.5 | `finetype 0.6.57` |
