@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- **`profile` counts `NA` as missing in a column of numbers or dates, and keeps it as a value everywhere else.** R and many CSV writers use `NA` for a missing value, and since `profile` began counting only NULL as missing, a half-`NA` column of dates or numbers read as `geography.location.country_code`. `profile` now types such a column on its other values and reports the `NA` cells as nulls, in the counts, null rate, enum domain and generated schema. A continent or country column keeps `NA` for North America or Namibia. A number column that uses `NA` as a real code loses it. Only the exact token `NA` is treated this way: `N/A`, `null` and `None` stay values.
+- **`profile` counts `NA` as missing in a column of numbers or dates, and keeps it as a value everywhere else.** R and many CSV writers use `NA` for a missing value, and since `profile` began counting only NULL as missing, a half-`NA` column of dates or numbers read as `geography.location.country_code`. `profile` now types such a column on its other values and reports the `NA` cells as nulls, in the counts, null rate, enum domain and generated schema. A continent or country column keeps `NA` for North America or Namibia. A number column that uses `NA` as a real code loses it. A 0/1 flag column counts as numbers; one written `TRUE`/`FALSE` keeps `NA` as a value. Only the exact token `NA` is treated this way: `N/A`, `null` and `None` stay values.
 
 ## [0.6.71] - 2026-12-22
 

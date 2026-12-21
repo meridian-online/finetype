@@ -330,15 +330,19 @@ fn is_na(value: &str) -> bool {
 /// column a second time, which is the answer for a column of continent or
 /// country codes.
 fn values_without_na(values: &[String]) -> Option<Vec<String>> {
-    let rest: Vec<String> = values.iter().filter(|v| !is_na(v)).cloned().collect();
-    if rest.is_empty() || rest.len() == values.len() {
+    // Counted before anything is cloned: most columns hold no `NA`.
+    if !values.iter().any(|v| is_na(v)) {
         return None;
     }
-    let with_digit = rest
-        .iter()
-        .filter(|v| v.chars().any(char::is_numeric))
-        .count();
-    (with_digit * 10 >= rest.len() * 9).then_some(rest)
+    let (mut others, mut with_digit) = (0usize, 0usize);
+    for value in values.iter().filter(|v| !is_na(v)) {
+        others += 1;
+        with_digit += usize::from(value.chars().any(char::is_numeric));
+    }
+    if others == 0 || with_digit * 10 < others * 9 {
+        return None;
+    }
+    Some(values.iter().filter(|v| !is_na(v)).cloned().collect())
 }
 
 /// Whether a column typed `label` holds numbers or dates, so that an `NA`
@@ -1288,6 +1292,9 @@ mod nomination_tests {
         assert!(is("representation.numeric.decimal_number", &["1.5"]));
         // Digit codes and one timestamp type are stored as text.
         assert!(is("geography.address.postal_code", &["90210", "10001"]));
+        // 0/1 flags are numbers; true/false flags are not.
+        assert!(is("representation.boolean.binary", &["0", "1"]));
+        assert!(!is("representation.boolean.terms", &["true", "false"]));
         assert!(is(
             "datetime.timestamp.ctime_tz",
             &["Mon Jan 15 10:30:00 PDT 2024"]
