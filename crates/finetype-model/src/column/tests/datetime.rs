@@ -1395,6 +1395,61 @@ datetime.timestamp.iso_8601_milliseconds:
     );
 }
 
+// ── compact_ymd_recovery ─────────────────────────────────────────────────────
+
+/// `label` and rule after the recovery, for a column the model read as `model`.
+fn recover_compact_ymd(model: &str, values: &[&str]) -> (String, Option<String>) {
+    let cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    let mut r = ColumnResult {
+        label: model.to_string(),
+        confidence: 0.4,
+        vote_distribution: vec![(model.to_string(), 0.4)],
+        disambiguation_applied: false,
+        disambiguation_rule: None,
+        samples_used: values.len(),
+        detected_locale: None,
+        is_generic: false,
+        column_features: None,
+    };
+    cc.compact_ymd_recovery(&mut r, &vals(values));
+    assert_eq!(r.confidence, 0.4, "the model's confidence stands");
+    (r.label, r.disambiguation_rule)
+}
+
+#[test]
+fn compact_ymd_recovery_needs_the_model_and_every_value() {
+    let dates = ["18651115", "18661130", "18720115"];
+    assert_eq!(
+        recover_compact_ymd("datetime.component.year", &dates),
+        (
+            "datetime.date.compact_ymd".to_string(),
+            Some("compact_ymd_recovery".to_string())
+        )
+    );
+    // The model reads a number: the same digits stay a number.
+    for model in [
+        "representation.numeric.integer_number",
+        "representation.identifier.numeric_code",
+    ] {
+        assert_eq!(
+            recover_compact_ymd(model, &dates),
+            (model.to_string(), None)
+        );
+    }
+    // One value that is no date answers for the column.
+    let one_figure = ["18651115", "18661130", "18720115", "17250000"];
+    assert_eq!(
+        recover_compact_ymd("datetime.component.year", &one_figure),
+        ("datetime.component.year".to_string(), None)
+    );
+    // Already the leaf: no rule is recorded.
+    assert_eq!(
+        recover_compact_ymd("datetime.date.compact_ymd", &dates),
+        ("datetime.date.compact_ymd".to_string(), None)
+    );
+}
+
 // ── value-shape datetime recoveries: one value up ────────────────────────────
 
 fn vals(v: &[&str]) -> Vec<String> {

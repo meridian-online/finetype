@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **`profile` counts `NA` as missing in a column of numbers or dates, and keeps it as a value everywhere else.** R and many CSV writers use `NA` for a missing value, and since `profile` began counting only NULL as missing, a half-`NA` column of dates or numbers read as `geography.location.country_code`. `profile` now types such a column on its other values and reports the `NA` cells as nulls, in the counts, null rate, enum domain and generated schema. A continent or country column keeps `NA` for North America or Namibia. A number column that uses `NA` as a real code loses it. A 0/1 flag column counts as numbers; one written `TRUE`/`FALSE` keeps `NA` as a value. Only the exact token `NA` is treated this way: `N/A`, `null` and `None` stay values.
 
+### Fixed
+
+- **Nineteenth-century `YYYYMMDD` columns profile as dates again.** A column such as `18651115`, `18720115` came out as `representation.numeric.integer_number` with a `BIGINT` cast, because the model read it as a year and the validation veto then dropped the date. When the model reads a column as any date or time type and every value is a real calendar date in `YYYYMMDD` form, `profile` now types it `datetime.date.compact_ymd` with its `strptime` transform (rule `compact_ymd_recovery`). One value that is not a real date leaves the column as it was. An identifier column whose every value happens to be a valid date, and which the model reads as temporal, will be typed as a date.
+
 ## [0.6.71] - 2026-12-22
 
 ### Added

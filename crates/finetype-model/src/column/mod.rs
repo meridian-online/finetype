@@ -1406,6 +1406,7 @@ impl ColumnClassifier {
             // Deterministic datetime sub-format read (value-based, over-emission-safe;
             // runs before header hints so a delimited timestamp is read from values).
             self.datetime_format_refinement(result, sample);
+            self.compact_ymd_recovery(result, values);
             self.structured_string_refinement(result, sample);
             self.sharpen_and_guard(result, header, sample, values);
 
@@ -2102,6 +2103,37 @@ impl ColumnClassifier {
         }
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some("datetime_format_refinement".to_string());
+        result.detected_locale = None;
+    }
+
+    /// `compact_ymd_recovery` (default ON): bare `YYYYMMDD` dates the model reads as some
+    /// other date or time type. On an 1865-1872 column it answers `component.year`, a
+    /// `date` header turns that into `iso_8601`, the validation veto rejects both, and the
+    /// dates ship as a confident integer. Recovers `datetime.date.compact_ymd` when the
+    /// model's own prediction is a `datetime.*` leaf AND every value in the column, not
+    /// only the sample, is a real calendar date.
+    ///
+    /// Eight digits cannot prove a date: an id column whose every value happens to be a
+    /// valid date, and that the model reads as temporal, is misread. Keeps the model's
+    /// confidence, as the bare-integer readings above do. Runs before the header hints, so
+    /// the generic `date` hint sees a date leaf and stands aside. Value-based (0048);
+    /// RHH-disableable.
+    fn compact_ymd_recovery(&self, result: &mut ColumnResult, values: &[String]) {
+        const LEAF: &str = "datetime.date.compact_ymd";
+        if rhh::is_disabled("compact_ymd_recovery") || result.label == LEAF {
+            return;
+        }
+        // The first vote is the model's own prediction; `label` may already be a rule's.
+        let model_reads_datetime = result
+            .vote_distribution
+            .first()
+            .is_some_and(|(label, _)| label.starts_with("datetime."));
+        if !model_reads_datetime || !finetype_core::datetime_format::all_compact_ymd(values) {
+            return;
+        }
+        result.label = LEAF.to_string();
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some("compact_ymd_recovery".to_string());
         result.detected_locale = None;
     }
 
