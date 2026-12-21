@@ -514,8 +514,9 @@ fn validate_text(call: &mut Call) -> Result<(), String> {
     let mut message = call.struct_child(2)?;
     let mut grade = call.struct_child(3)?;
     let mut note = call.struct_child(4)?;
+    let mut validator = validate::ChunkValidator::new();
     for (row, (value, schema)) in values.iter().zip(&schemas).enumerate() {
-        let detail = validate::validate_value_detail(value.as_deref(), schema.as_deref());
+        let detail = validator.validate(value.as_deref(), schema.as_deref());
         valid.set_bool(row, detail.valid)?;
         constraint.set_varchar_or_null(row, detail.constraint.as_deref())?;
         message.set_varchar_or_null(row, detail.message.as_deref())?;

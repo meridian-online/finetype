@@ -52,7 +52,8 @@ pub use quality::{
 };
 pub use table_validator::{
     check_value_against_property, split_rows, validate_table, CellError, ColumnNotes,
-    ColumnValidationStats, RowErrors, TableValidationResult, TableValidatorError, ValueCheck,
+    ColumnValidationStats, PropertyValidator, RowErrors, TableValidationResult,
+    TableValidatorError, ValueCheck,
 };
 #[cfg(feature = "embedded-taxonomy")]
 pub use taxonomy::{frictionless_for, publication_for};
