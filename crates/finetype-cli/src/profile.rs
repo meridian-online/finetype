@@ -317,6 +317,74 @@ fn decide_label(
     }
 }
 
+/// The token R and many CSV writers use for a missing value.
+const NA_TOKEN: &str = "NA";
+
+fn is_na(value: &str) -> bool {
+    finetype_core::fast_path::trim_sample(value) == NA_TOKEN
+}
+
+/// The column's values without its `NA` cells, when `NA` could mean missing
+/// there: some cell is `NA`, and at least 90% of the others contain a digit, as
+/// numbers and dates do. `None` keeps `NA` as a value without classifying the
+/// column a second time, which is the answer for a column of continent or
+/// country codes.
+fn values_without_na(values: &[String]) -> Option<Vec<String>> {
+    let rest: Vec<String> = values.iter().filter(|v| !is_na(v)).cloned().collect();
+    if rest.is_empty() || rest.len() == values.len() {
+        return None;
+    }
+    let with_digit = rest
+        .iter()
+        .filter(|v| v.chars().any(char::is_numeric))
+        .count();
+    (with_digit * 10 >= rest.len() * 9).then_some(rest)
+}
+
+/// Whether a column typed `label` holds numbers or dates, so that an `NA`
+/// beside its `values` means missing. True when the type is stored as a number,
+/// date, time or timestamp, when it is a timestamp type kept as text, or when
+/// every value is a plain number (digit codes such as postcodes are typed as
+/// text).
+fn is_number_or_date_column(
+    label: &str,
+    values: &[String],
+    taxonomy: Option<&finetype_core::Taxonomy>,
+) -> bool {
+    let stored_as_number_or_date = taxonomy
+        .and_then(|t| t.get(label))
+        .and_then(|def| def.broad_type.as_deref())
+        .is_some_and(|broad_type| {
+            let base = broad_type.split('(').next().unwrap_or(broad_type).trim();
+            matches!(
+                base,
+                "SMALLINT"
+                    | "INTEGER"
+                    | "BIGINT"
+                    | "HUGEINT"
+                    | "FLOAT"
+                    | "DOUBLE"
+                    | "DECIMAL"
+                    | "DATE"
+                    | "TIME"
+                    | "TIMESTAMP"
+                    | "TIMESTAMP_NS"
+                    | "TIMESTAMPTZ"
+            )
+        });
+    stored_as_number_or_date
+        || label.starts_with("datetime.timestamp.")
+        || values.iter().all(|v| {
+            finetype_core::fast_path::trim_sample(v)
+                .parse::<f64>()
+                .is_ok_and(f64::is_finite)
+        })
+}
+
+/// A column's profile, with the values it was measured on when its `NA` cells
+/// were set aside as missing (`None` when every value was kept).
+type ProfiledColumn = (ColProfile, Option<Vec<String>>);
+
 struct ColProfile {
     name: String,
     label: String,
@@ -615,7 +683,7 @@ pub(crate) fn cmd_profile(
         } else {
             read_csv_input(file, delimiter)
         };
-        let (headers, columns, row_count) = match read_result {
+        let (headers, mut columns, row_count) = match read_result {
             Ok(r) => r,
             Err(e) => {
                 if batch_mode {
@@ -668,22 +736,21 @@ pub(crate) fn cmd_profile(
         // There used to be a second, cross-column path here, taken whenever a
         // sibling-context model happened to be on disk. No released binary ever
         // embedded that model, so no user ever took it.
-        let profiles: Vec<ColProfile> = columns
+        let profiled: Vec<ProfiledColumn> = columns
             .par_iter()
             .enumerate()
-            .map(|(i, col_values)| -> anyhow::Result<ColProfile> {
+            .map(|(i, col_values)| -> anyhow::Result<ProfiledColumn> {
                 let name = headers
                     .get(i)
                     .cloned()
                     .unwrap_or_else(|| format!("col_{}", i));
-                let null_count = row_count - col_values.len();
 
                 if col_values.is_empty() {
                     // A column with no values still carries its declared type:
                     // nothing was inferred here, so there is nothing for the
                     // absence of data to overturn.
                     let nomination = nominations.and_then(|n| n.get(stem, &name));
-                    return Ok(ColProfile {
+                    let profile = ColProfile {
                         name,
                         label: nomination
                             .map(|d| d.label.clone())
@@ -694,7 +761,7 @@ pub(crate) fn cmd_profile(
                         confidence: 0.0,
                         samples_used: 0,
                         non_null_count: 0,
-                        null_count,
+                        null_count: row_count,
                         disambiguation_applied: false,
                         disambiguation_rule: None,
                         detected_locale: None,
@@ -709,7 +776,8 @@ pub(crate) fn cmd_profile(
                         validation_advisory_low: false,
                         vetoed_type: None,
                         enum_domain: None,
-                    });
+                    };
+                    return Ok((profile, None));
                 }
 
                 // For JSON paths, extract the leaf as header hint (e.g., "users[].email" → "email")
@@ -719,23 +787,49 @@ pub(crate) fn cmd_profile(
                     name.clone()
                 };
 
-                let mut result = if no_header_hint {
-                    column_classifier.classify_column(col_values)?
-                } else {
-                    column_classifier.classify_column_with_header(col_values, &header_hint)?
+                let nomination = nominations
+                    .and_then(|n| n.get(stem, &name))
+                    .map(|d| d.label.as_str());
+                let classify = |values: &[String]| -> anyhow::Result<_> {
+                    let mut result = if no_header_hint {
+                        column_classifier.classify_column(values)?
+                    } else {
+                        column_classifier.classify_column_with_header(values, &header_hint)?
+                    };
+                    let outcome = decide_label(
+                        nomination,
+                        &result.label,
+                        result.detected_locale.take(),
+                        values,
+                        enrichment_taxonomy.as_ref(),
+                        &veto_safe,
+                        veto_enabled,
+                    );
+                    Ok((result, outcome))
                 };
 
-                let outcome = decide_label(
-                    nominations
-                        .and_then(|n| n.get(stem, &name))
-                        .map(|d| d.label.as_str()),
-                    &result.label,
-                    result.detected_locale.take(),
-                    col_values,
-                    enrichment_taxonomy.as_ref(),
-                    &veto_safe,
-                    veto_enabled,
-                );
+                // `NA` is missing in a column of numbers or dates and a value
+                // everywhere else (North America, Namibia). What the column
+                // holds is decided from its other cells: typed with `NA` in
+                // it, a half-`NA` date column reads as country codes.
+                let mut without_na = None;
+                if let Some(rest) = values_without_na(col_values) {
+                    let (result, outcome) = classify(&rest)?;
+                    if is_number_or_date_column(&outcome.label, &rest, enrichment_taxonomy.as_ref())
+                    {
+                        without_na = Some((rest, result, outcome));
+                    }
+                }
+                let (kept_values, mut result, outcome) = match without_na {
+                    Some((rest, result, outcome)) => (Some(rest), result, outcome),
+                    None => {
+                        let (result, outcome) = classify(col_values)?;
+                        (None, result, outcome)
+                    }
+                };
+                let col_values: &[String] = kept_values.as_deref().unwrap_or(col_values);
+                let null_count = row_count - col_values.len();
+
                 let LabelOutcome {
                     label: final_label,
                     nominated,
@@ -774,7 +868,7 @@ pub(crate) fn cmd_profile(
                 let quality_band = quality_band_label(result.confidence);
                 let runner_up =
                     low_band_runner_up(&final_label, result.confidence, &result.vote_distribution);
-                Ok(ColProfile {
+                let profile = ColProfile {
                     name,
                     label: final_label,
                     nominated,
@@ -798,9 +892,20 @@ pub(crate) fn cmd_profile(
                     validation_advisory_low: advisory_low,
                     vetoed_type,
                     enum_domain,
-                })
+                };
+                Ok((profile, kept_values))
             })
             .collect::<anyhow::Result<Vec<_>>>()?;
+
+        // The schema and datapackage outputs read the values again, so a column
+        // whose `NA` cells are missing must not hand them over as values.
+        let mut profiles: Vec<ColProfile> = Vec::with_capacity(profiled.len());
+        for (i, (profile, kept_values)) in profiled.into_iter().enumerate() {
+            if let Some(values) = kept_values {
+                columns[i] = values;
+            }
+            profiles.push(profile);
+        }
 
         // Output results
         match output {
@@ -1152,6 +1257,47 @@ pub(crate) fn cmd_profile(
 mod nomination_tests {
     use super::*;
     use std::collections::HashSet;
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|v| v.to_string()).collect()
+    }
+
+    #[test]
+    fn na_is_set_aside_only_beside_values_with_digits() {
+        assert_eq!(
+            values_without_na(&strings(&["2024-01-05", "NA", "2024-01-06"])),
+            Some(strings(&["2024-01-05", "2024-01-06"]))
+        );
+        // Continent codes: `NA` is North America.
+        assert_eq!(values_without_na(&strings(&["EU", "NA", "AS"])), None);
+        // Nothing but `NA`, and no `NA` at all.
+        assert_eq!(values_without_na(&strings(&["NA", "NA"])), None);
+        assert_eq!(values_without_na(&strings(&["1", "2"])), None);
+        // Only the exact token counts.
+        assert_eq!(values_without_na(&strings(&["1", "N/A", "na"])), None);
+    }
+
+    #[test]
+    fn number_and_date_columns_are_recognised_by_type_or_by_value() {
+        let labels = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../labels");
+        let taxonomy = finetype_core::Taxonomy::from_directory(&labels).expect("taxonomy loads");
+        let is = |label: &str, values: &[&str]| {
+            is_number_or_date_column(label, &strings(values), Some(&taxonomy))
+        };
+        assert!(is("datetime.date.iso", &["2024-01-05"]));
+        assert!(is("representation.numeric.decimal_number", &["1.5"]));
+        // Digit codes and one timestamp type are stored as text.
+        assert!(is("geography.address.postal_code", &["90210", "10001"]));
+        assert!(is(
+            "datetime.timestamp.ctime_tz",
+            &["Mon Jan 15 10:30:00 PDT 2024"]
+        ));
+        assert!(!is(
+            "representation.identifier.alphanumeric_id",
+            &["A1", "B2"]
+        ));
+        assert!(!is("geography.location.country_code", &["DE", "ZA"]));
+    }
 
     fn taxonomy() -> finetype_core::Taxonomy {
         let mut t = finetype_core::Taxonomy::from_yaml(
