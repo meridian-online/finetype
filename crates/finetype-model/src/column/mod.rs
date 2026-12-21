@@ -1406,9 +1406,11 @@ impl ColumnClassifier {
             // Deterministic datetime sub-format read (value-based, over-emission-safe;
             // runs before header hints so a delimited timestamp is read from values).
             self.datetime_format_refinement(result, sample);
-            self.compact_ymd_recovery(result, values);
             self.structured_string_refinement(result, sample);
             self.sharpen_and_guard(result, header, sample, values);
+            // AFTER the header hints: a `date` or `dob` header names a delimited date
+            // leaf, which would overwrite this one and then be vetoed.
+            self.compact_ymd_recovery(result, values);
 
             // Step 5b: Username recovery veto — value-based, runs AFTER header hints
             // so a deprecated author->full_name cross-domain hint can't resurrect a
@@ -2114,23 +2116,35 @@ impl ColumnClassifier {
     /// only the sample, is a real calendar date.
     ///
     /// Eight digits cannot prove a date: an id column whose every value happens to be a
-    /// valid date, and that the model reads as temporal, is misread. Keeps the model's
-    /// confidence, as the bare-integer readings above do. Runs before the header hints, so
-    /// the generic `date` hint sees a date leaf and stands aside. Value-based (0048);
-    /// RHH-disableable.
+    /// valid date, and that the model reads as temporal, is misread. Runs after the header
+    /// hints and stands aside when they or a guard named something more specific than a
+    /// date or a bare integer (`game_id` -> `numeric_code`). Keeps the model's confidence,
+    /// as the bare-integer readings above do. Value-based (0048); RHH-disableable.
     fn compact_ymd_recovery(&self, result: &mut ColumnResult, values: &[String]) {
         const LEAF: &str = "datetime.date.compact_ymd";
+        const BARE_INTEGER: &[&str] = &[
+            "representation.numeric.integer_number",
+            "representation.identifier.increment",
+        ];
         if rhh::is_disabled("compact_ymd_recovery") || result.label == LEAF {
             return;
         }
-        // The first vote is the model's own prediction; `label` may already be a rule's.
-        let model_reads_datetime = result
-            .vote_distribution
-            .first()
-            .is_some_and(|(label, _)| label.starts_with("datetime."));
-        if !model_reads_datetime || !finetype_core::datetime_format::all_compact_ymd(values) {
+        if !result.label.starts_with("datetime.") && !BARE_INTEGER.contains(&result.label.as_str())
+        {
             return;
         }
+        // The first vote is the model's own prediction; `label` may already be a rule's.
+        let Some((_, model_confidence)) = result
+            .vote_distribution
+            .first()
+            .filter(|(label, _)| label.starts_with("datetime."))
+        else {
+            return;
+        };
+        if !finetype_core::datetime_format::all_compact_ymd(values) {
+            return;
+        }
+        result.confidence = *model_confidence;
         result.label = LEAF.to_string();
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some("compact_ymd_recovery".to_string());

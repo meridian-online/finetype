@@ -1450,6 +1450,26 @@ fn compact_ymd_recovery_needs_the_model_and_every_value() {
     );
 }
 
+/// The header hints run first, and each names a type the values then fail: the
+/// recovery has the last word on a date header, and leaves an id header alone.
+#[test]
+fn compact_ymd_recovery_outlasts_date_headers_but_not_id_headers() {
+    let cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    let dates = vals(&["18651115", "18661130", "18720115"]);
+    for header in ["date", "dob", "CLM_THRU_DT", ""] {
+        let r = cc
+            .compose_from_sense(header, &dates, "datetime.component.year", 0.4)
+            .unwrap();
+        assert_eq!(r.label, "datetime.date.compact_ymd", "{header:?}");
+        assert_eq!(r.confidence, 0.4, "{header:?}");
+    }
+    let r = cc
+        .compose_from_sense("zip", &dates, "datetime.component.year", 0.4)
+        .unwrap();
+    assert_ne!(r.label, "datetime.date.compact_ymd");
+}
+
 // ── value-shape datetime recoveries: one value up ────────────────────────────
 
 fn vals(v: &[&str]) -> Vec<String> {
