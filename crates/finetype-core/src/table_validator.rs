@@ -13,6 +13,7 @@ use jsonschema::error::{TypeKind, ValidationErrorKind};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::{Arc, Mutex, OnceLock};
 use thiserror::Error;
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -276,6 +277,9 @@ impl ColumnChecks {
     /// and the check is `None`; likewise for a column with no checksum-bearing
     /// label.
     fn build(col_name: &str, col_schema: &Value) -> Result<Self, TableValidatorError> {
+        #[cfg(test)]
+        TEST_COLUMN_CHECKS_BUILDS.with(|n| n.set(n.get() + 1));
+
         let mut schema_for_jsonschema = col_schema.clone();
         let enum_check = if let Value::Object(map) = &mut schema_for_jsonschema {
             match map.remove("enum") {
@@ -369,6 +373,169 @@ impl ColumnChecks {
         }
         out
     }
+
+    /// Return only the first failed constraint in the exact order of
+    /// [`Self::failures`], avoiding intermediate allocation on the hot path.
+    fn check_first(&self, value_str: &str) -> ValueCheck {
+        let json_value = Value::String(value_str.to_string());
+
+        if let Some(err) = self.validator.iter_errors(&json_value).next() {
+            let (token, _) = map_kind(err.kind());
+            return ValueCheck {
+                valid: false,
+                constraint: Some(token),
+                message: Some(err.to_string()),
+            };
+        }
+
+        if let Some(check) = &self.enum_check {
+            if !check.folded.contains(&value_str.to_lowercase()) {
+                return ValueCheck {
+                    valid: false,
+                    constraint: Some("enum".to_string()),
+                    message: Some(format!(
+                        "{} is not one of {}",
+                        json_value, check.options_token
+                    )),
+                };
+            }
+        }
+
+        if let Some(check) = &self.checksum_check {
+            if !(check.verify)(value_str) {
+                return ValueCheck {
+                    valid: false,
+                    constraint: Some("checksum".to_string()),
+                    message: Some(format!(
+                        "{} fails its {} check digit",
+                        json_value, check.scheme
+                    )),
+                };
+            }
+        }
+
+        ValueCheck {
+            valid: true,
+            constraint: None,
+            message: None,
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_COLUMN_CHECKS_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Compiled per-value checks for one JSON Schema column property: JSON Schema
+/// keywords (with `enum` stripped), case-folded enum membership, and the check
+/// digit of the taxonomy leaf named by `x-finetype-label`.
+///
+/// Compile once with [`PropertyValidator::compile`] and reuse across every
+/// value in a column via [`PropertyValidator::check`].
+pub struct PropertyValidator {
+    checks: ColumnChecks,
+}
+
+impl PropertyValidator {
+    /// Compile per-value checks from one column's JSON Schema property.
+    pub fn compile(property: &Value) -> Result<Self, TableValidatorError> {
+        ColumnChecks::build("value", property).map(|checks| Self { checks })
+    }
+
+    /// Check one non-null value against this compiled property, matching
+    /// [`check_value_against_property`] and [`validate_table`].
+    pub fn check(&self, value: &str) -> ValueCheck {
+        self.checks.check_first(value)
+    }
+}
+
+/// Bounded LRU cache of compiled [`PropertyValidator`] instances keyed by
+/// canonicalised JSON Schema property text. 512 entries comfortably hold the
+/// entire taxonomy (~265 types) plus custom per-column schemas while bounding
+/// memory under arbitrary caller inputs.
+const PROPERTY_CACHE_CAPACITY: usize = 512;
+
+struct PropertyLruCache {
+    capacity: usize,
+    clock: u64,
+    entries: HashMap<String, (u64, Arc<Result<PropertyValidator, String>>)>,
+}
+
+impl PropertyLruCache {
+    fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            clock: 0,
+            entries: HashMap::new(),
+        }
+    }
+
+    fn next_tick(&mut self) -> u64 {
+        self.clock = self.clock.wrapping_add(1);
+        self.clock
+    }
+
+    fn get(&mut self, key: &str) -> Option<Arc<Result<PropertyValidator, String>>> {
+        let tick = self.next_tick();
+        if let Some((last_used, value)) = self.entries.get_mut(key) {
+            *last_used = tick;
+            Some(Arc::clone(value))
+        } else {
+            None
+        }
+    }
+
+    fn insert(
+        &mut self,
+        key: String,
+        value: Arc<Result<PropertyValidator, String>>,
+    ) -> Arc<Result<PropertyValidator, String>> {
+        if self.capacity == 0 {
+            return value;
+        }
+        let tick = self.next_tick();
+        if let Some((last_used, existing)) = self.entries.get_mut(&key) {
+            *last_used = tick;
+            return Arc::clone(existing);
+        }
+        if self.entries.len() >= self.capacity {
+            if let Some(evict_key) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, (used, _))| *used)
+                .map(|(k, _)| k.clone())
+            {
+                self.entries.remove(&evict_key);
+            }
+        }
+        self.entries.insert(key, (tick, Arc::clone(&value)));
+        value
+    }
+}
+
+static PROPERTY_VALIDATOR_CACHE: OnceLock<Mutex<PropertyLruCache>> = OnceLock::new();
+
+fn cached_property_validator(property: &Value) -> Arc<Result<PropertyValidator, String>> {
+    let key = match serde_json::to_string(property) {
+        Ok(k) => k,
+        Err(e) => return Arc::new(Err(e.to_string())),
+    };
+    let cache = PROPERTY_VALIDATOR_CACHE
+        .get_or_init(|| Mutex::new(PropertyLruCache::new(PROPERTY_CACHE_CAPACITY)));
+    if let Some(hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return hit;
+    }
+    // Compile outside the lock so concurrent threads do not block on regex
+    // compilation for unrelated schemas.
+    let compiled = Arc::new(PropertyValidator::compile(property).map_err(|e| match e {
+        TableValidatorError::SchemaCompilation { detail, .. } => detail,
+        other => other.to_string(),
+    }));
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, compiled)
 }
 
 /// The verdict on one value against one column's schema property.
@@ -388,31 +555,17 @@ pub struct ValueCheck {
 /// enum matched case-insensitively, and the check digit of the taxonomy leaf its
 /// `x-finetype-label` names. A property that does not compile is reported as
 /// `constraint: "schema"`.
+///
+/// Compiled validators are reused across calls through a bounded process-wide
+/// cache keyed on the property JSON, so validating many values against the same
+/// property compiles its JSON Schema validator once.
 pub fn check_value_against_property(value: &str, property: &Value) -> ValueCheck {
-    let checks = match ColumnChecks::build("value", property) {
-        Ok(c) => c,
-        Err(e) => {
-            let detail = match e {
-                TableValidatorError::SchemaCompilation { detail, .. } => detail,
-                other => other.to_string(),
-            };
-            return ValueCheck {
-                valid: false,
-                constraint: Some("schema".to_string()),
-                message: Some(format!("schema error: {detail}")),
-            };
-        }
-    };
-    match checks.failures(value).into_iter().next() {
-        None => ValueCheck {
-            valid: true,
-            constraint: None,
-            message: None,
-        },
-        Some(f) => ValueCheck {
+    match cached_property_validator(property).as_ref() {
+        Ok(validator) => validator.check(value),
+        Err(detail) => ValueCheck {
             valid: false,
-            constraint: Some(f.token),
-            message: Some(f.message),
+            constraint: Some("schema".to_string()),
+            message: Some(format!("schema error: {detail}")),
         },
     }
 }
@@ -1501,5 +1654,100 @@ mod check_value_tests {
         assert_eq!(bad.constraint.as_deref(), Some("enum"));
         let broken = check_value_against_property("x", &json!({"pattern": "("}));
         assert_eq!(broken.constraint.as_deref(), Some("schema"));
+    }
+
+    #[test]
+    fn property_validator_is_send_and_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<PropertyValidator>();
+    }
+
+    #[test]
+    fn property_validator_matches_check_value_against_property() {
+        let prop = json!({
+            "type": "string",
+            "pattern": "^[0-9]{9}[0-9X]$",
+            "x-finetype-label": "identity.commerce.isbn"
+        });
+        let compiled = PropertyValidator::compile(&prop).unwrap();
+        for value in ["0306406152", "0306406153", "abc", ""] {
+            assert_eq!(
+                compiled.check(value),
+                check_value_against_property(value, &prop),
+                "{value}"
+            );
+        }
+    }
+
+    /// Validating N values against one property compiles its validator once.
+    #[test]
+    fn check_value_against_property_compiles_once_for_many_values() {
+        let prop = json!({
+            "type": "string",
+            "pattern": "^[0-9]{9}[0-9X]$",
+            "x-finetype-label": "identity.commerce.isbn",
+            "description": "single-compile-test-valid-property"
+        });
+        let before = TEST_COLUMN_CHECKS_BUILDS.with(|n| n.get());
+        for i in 0..1_000 {
+            let (value, expected_valid, expected_constraint) = match i % 3 {
+                0 => ("0306406152", true, None),
+                1 => ("0306406153", false, Some("checksum")),
+                _ => ("not-an-isbn", false, Some("pattern")),
+            };
+            let check = check_value_against_property(value, &prop);
+            assert_eq!(check.valid, expected_valid, "row {i}");
+            assert_eq!(check.constraint.as_deref(), expected_constraint, "row {i}");
+        }
+        let builds = TEST_COLUMN_CHECKS_BUILDS.with(|n| n.get()) - before;
+        assert_eq!(
+            builds, 1,
+            "validating 1,000 values against one property must compile once, got {builds}"
+        );
+    }
+
+    /// A broken property is also compiled once and cached, not recompiled on
+    /// every row.
+    #[test]
+    fn check_value_against_property_caches_compilation_error() {
+        let broken = json!({
+            "pattern": "(unclosed",
+            "description": "single-compile-test-broken-property"
+        });
+        let before = TEST_COLUMN_CHECKS_BUILDS.with(|n| n.get());
+        for _ in 0..100 {
+            let check = check_value_against_property("abc", &broken);
+            assert!(!check.valid);
+            assert_eq!(check.constraint.as_deref(), Some("schema"));
+            assert!(check
+                .message
+                .as_deref()
+                .is_some_and(|m| m.starts_with("schema error:")));
+        }
+        let builds = TEST_COLUMN_CHECKS_BUILDS.with(|n| n.get()) - before;
+        assert_eq!(builds, 1, "broken property must compile once, got {builds}");
+    }
+
+    #[test]
+    fn property_lru_cache_evicts_least_recently_used() {
+        let mut cache = PropertyLruCache::new(2);
+        let mk = |p: &str| {
+            Arc::new(
+                PropertyValidator::compile(&json!({"type": "string", "pattern": p}))
+                    .map_err(|e| e.to_string()),
+            )
+        };
+        let a = cache.insert("a".into(), mk("^a+$"));
+        let b = cache.insert("b".into(), mk("^b+$"));
+        // Touch `a` so `b` becomes least recently used.
+        assert!(Arc::ptr_eq(&cache.get("a").unwrap(), &a));
+        let c = cache.insert("c".into(), mk("^c+$"));
+        assert!(
+            cache.get("b").is_none(),
+            "least recently used entry evicted"
+        );
+        assert!(Arc::ptr_eq(&cache.get("a").unwrap(), &a));
+        assert!(Arc::ptr_eq(&cache.get("c").unwrap(), &c));
+        drop(b);
     }
 }
