@@ -26,6 +26,7 @@ pub mod json_reader;
 pub mod json_schema;
 pub mod locale_data;
 pub mod membership;
+pub mod missing;
 pub mod ossie;
 pub mod quality;
 pub mod structure;
@@ -51,8 +52,8 @@ pub use quality::{
     compute_column_quality, compute_file_grade, ColumnQualityScore, FileQualityGrade,
 };
 pub use table_validator::{
-    check_value_against_property, split_rows, validate_table, CellError, ColumnNotes,
-    ColumnValidationStats, PropertyValidator, RowErrors, TableValidationResult,
+    check_value_against_property, na_missing_columns, split_rows, validate_table, CellError,
+    ColumnNotes, ColumnValidationStats, PropertyValidator, RowErrors, TableValidationResult,
     TableValidatorError, ValueCheck,
 };
 #[cfg(feature = "embedded-taxonomy")]

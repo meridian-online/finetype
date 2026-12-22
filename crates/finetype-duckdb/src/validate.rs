@@ -3,6 +3,8 @@
 //! Returns a [`ValueDetail`] (`valid`, `constraint`, `message`, `grade`, `note`); the `finetype_validate` table macro
 //! calls it once per cell.
 
+use finetype_core::missing::is_na;
+use finetype_core::table_validator::na_is_missing_for_property;
 use finetype_core::{Note, NotesMatcher, PropertyValidator, TableValidatorError};
 use serde_json::Value as JsonValue;
 use std::collections::HashMap;
@@ -57,6 +59,8 @@ fn note_text(note: &Note) -> String {
 struct CompiledReady {
     validator: PropertyValidator,
     notes: Option<NotesMatcher>,
+    /// The schema's label is a number or date type, so `NA` is missing.
+    na_is_missing: bool,
 }
 
 /// Compiled JSON Schema property checks and note matcher for one schema
@@ -95,13 +99,20 @@ impl CompiledSchema {
                 return Self::Error(format!("schema error: {detail}"));
             }
         };
-        Self::Ready(Box::new(CompiledReady { validator, notes }))
+        Self::Ready(Box::new(CompiledReady {
+            validator,
+            notes,
+            na_is_missing: na_is_missing_for_property(&schema_json),
+        }))
     }
 
     fn evaluate(&self, val: &str) -> ValueDetail {
         match self {
             Self::Error(message) => ValueDetail::fails("schema".to_string(), message.clone()),
             Self::Ready(ready) => {
+                if ready.na_is_missing && is_na(val) {
+                    return ValueDetail::skipped();
+                }
                 let check = ready.validator.check(val);
                 if !check.valid {
                     return ValueDetail::fails(
@@ -298,6 +309,9 @@ impl<'a> ChunkValidator<'a> {
 /// Null semantics match `finetype validate`: a value that is empty, only space /
 /// tab / CR / LF, or `"null"` (case-insensitive) is *skipped*, not rejected ->
 /// `(true, ...)`. NBSP or other Unicode whitespace is data and is validated.
+/// `"NA"` is skipped too when the fragment's `x-finetype-label` is a number or
+/// date type. One value cannot show that a column of digit codes holds only
+/// numbers, so the `finetype_validate` macro makes that check itself.
 /// A null / empty / non-object schema means "no constraint for this column"
 /// (e.g. a column absent from `$.properties`) -> `(true, ...)`, so the table macro
 /// reports zero rejects for unconstrained columns rather than rejecting every
@@ -387,6 +401,20 @@ mod tests {
         assert!(none.valid);
         assert_eq!(none.grade, None);
         assert_eq!(none.note, None);
+    }
+
+    /// `NA` is skipped under a number or date label and validated elsewhere.
+    #[test]
+    fn test_detail_na_follows_the_label() {
+        let check = |label: &str| {
+            let schema = format!(
+                r#"{{"type":"string","pattern":"^[0-9-]+$","x-finetype-label":"{label}"}}"#
+            );
+            validate_value_detail(Some("NA"), Some(&schema))
+        };
+        let date = check("datetime.date.iso");
+        assert_eq!((date.valid, date.grade), (true, None));
+        assert!(!check("geography.address.postal_code").valid);
     }
 
     /// ac-04/ac-05: a NULL / empty / non-object schema means "no constraint"
