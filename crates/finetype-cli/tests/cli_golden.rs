@@ -1969,3 +1969,57 @@ fn test_profile_na_is_missing_only_beside_numbers_and_dates() {
     assert_eq!(amount["x-finetype-null-rate"], json!(0.5));
     assert_eq!(amount["x-finetype-cardinality"], json!(100));
 }
+
+/// A Table Schema reader treats only the empty string as missing unless told
+/// otherwise, so a field whose `NA` cells were counted as missing says so. The
+/// continent field keeps `NA` as a value and declares nothing.
+#[test]
+#[ignore]
+fn test_datapackage_declares_na_missing_only_where_it_was_counted() {
+    let continents = ["EU", "AS", "AF", "NA", "SA", "OC"];
+    let mut csv = String::from("visit_date,postcode,continent\n");
+    for i in 0..200usize {
+        let (date, postcode) = if i % 2 == 0 {
+            ("NA".to_string(), "NA".to_string())
+        } else {
+            (
+                format!("20{:02}-{:02}-{:02}", 10 + i % 14, 1 + i % 12, 1 + i % 28),
+                format!("{:05}", 1001 + i * 487),
+            )
+        };
+        csv.push_str(&format!("{date},{postcode},{}\n", continents[i % 6]));
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("visits.csv");
+    std::fs::write(&path, csv).unwrap();
+
+    let output = Command::new("cargo")
+        .args(["run", "-p", "finetype-cli", "--", "profile", "-f"])
+        .arg(&path)
+        .args(["-o", "datapackage"])
+        .current_dir(workspace_root())
+        .output()
+        .expect("failed to run finetype profile");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let descriptor: Value = serde_json::from_slice(&output.stdout).expect("descriptor parses");
+    let schema = &descriptor["resources"][0]["schema"];
+    let fields = &schema["fields"];
+
+    assert_eq!(fields[0]["type"], json!("date"));
+    assert_eq!(fields[0]["missingValues"], json!(["", "NA"]));
+
+    // The published pattern is fitted without the `NA` cells and rejects them,
+    // so the file only satisfies its own descriptor with the declaration.
+    let pattern = &fields[1]["constraints"]["pattern"];
+    assert!(pattern.is_string(), "postcode publishes a pattern");
+    let rule = jsonschema::validator_for(&json!({ "pattern": pattern })).expect("pattern compiles");
+    assert!(!rule.is_valid(&json!("NA")));
+    assert_eq!(fields[1]["missingValues"], json!(["", "NA"]));
+
+    assert!(fields[2].get("missingValues").is_none());
+    assert!(schema.get("missingValues").is_none());
+}

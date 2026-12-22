@@ -57,6 +57,7 @@ fn main() {
             confidence: Some(0.9),
             locale: None,
             nominated: false,
+            missing_values: &[],
         })
         .collect();
 
