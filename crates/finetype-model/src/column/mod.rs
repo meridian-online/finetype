@@ -1369,7 +1369,8 @@ impl ColumnClassifier {
     /// The shared Sharpen firing tail (Steps 3-6), extracted so the three classify
     /// entry points run byte-identical Sharpen. The order is load-bearing:
     /// feature_sharpen → value_sharpen → datetime/structured refinement →
-    /// sharpen_and_guard (header hints) → username veto → post-hoc locale → finalize.
+    /// sharpen_and_guard (header hints) → compact-date recovery → username veto →
+    /// post-hoc locale → finalize.
     ///
     /// `classify_multi_branch` and `compose_from_sense` both call this after seeding
     /// `result` from the Sense label.
