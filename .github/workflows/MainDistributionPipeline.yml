@@ -103,8 +103,8 @@ jobs:
   # This job asks the same question of every push to main and of every pull
   # request that changes what the build reads (the Makefile, extension-ci-tools
   # and this check among them), where the expected answer is the abbreviated
-  # commit. `0.6.23` abbreviates no commit, so the defect fails here on any
-  # build at all.
+  # commit, or a release tag pushed to that same commit while the build ran.
+  # `0.6.23` is neither, so the defect fails here on any build at all.
   #
   # WHAT IT DOES NOT COVER: the community-extensions rebuild. duckdb/community-
   # extensions runs this same reusable workflow in its own repository, where no
@@ -142,5 +142,9 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             scripts/check_extension_stamp.py "${args[@]}" --tag "${GITHUB_REF_NAME}"
           else
-            scripts/check_extension_stamp.py "${args[@]}" --expect-commit "${GITHUB_SHA}"
+            # A release tag is pushed minutes after its commit reaches main, while
+            # this run is still building. A platform that checks out after that
+            # stamps the tag, so a release tag at this very commit passes too.
+            scripts/check_extension_stamp.py "${args[@]}" --expect-commit "${GITHUB_SHA}" \
+              --release-tags-from origin
           fi
