@@ -26,15 +26,22 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// The `finetype` binary cargo built for this test run, started from the
+/// workspace root. Not `cargo run`, which would take cargo's lock and check
+/// freshness on every call.
+fn finetype() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_finetype"));
+    cmd.current_dir(workspace_root());
+    cmd
+}
+
 /// Invoke `finetype validate` with the given args and return (status_code, stdout, stderr).
 fn run_validate(args: &[&str]) -> (i32, String, String) {
-    let mut all_args: Vec<&str> = vec!["run", "-q", "-p", "finetype-cli", "--", "validate"];
-    all_args.extend_from_slice(args);
-    let output = Command::new("cargo")
-        .args(&all_args)
-        .current_dir(workspace_root())
+    let output = finetype()
+        .arg("validate")
+        .args(args)
         .output()
-        .expect("failed to spawn cargo run");
+        .expect("failed to spawn finetype");
     let code = output.status.code().unwrap_or(-1);
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -44,13 +51,10 @@ fn run_validate(args: &[&str]) -> (i32, String, String) {
 /// Invoke `finetype` directly (no subcommand prefix) with raw args.
 /// Used to assert behaviour of the `load` subcommand removal (ac-06).
 fn run_finetype_raw(args: &[&str]) -> (i32, String, String) {
-    let mut all_args: Vec<&str> = vec!["run", "-q", "-p", "finetype-cli", "--"];
-    all_args.extend_from_slice(args);
-    let output = Command::new("cargo")
-        .args(&all_args)
-        .current_dir(workspace_root())
+    let output = finetype()
+        .args(args)
         .output()
-        .expect("failed to spawn cargo run");
+        .expect("failed to spawn finetype");
     let code = output.status.code().unwrap_or(-1);
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -994,14 +998,13 @@ fn test_validate_one_column_run_leaves_no_temp_copy() {
     let tmpdir = tmp.path().join("tmp");
     std::fs::create_dir(&tmpdir).unwrap();
 
-    let output = Command::new("cargo")
-        .args(["run", "-q", "-p", "finetype-cli", "--", "validate"])
+    let output = finetype()
+        .arg("validate")
         .arg(&csv)
         .arg(&schema)
         .env("TMPDIR", &tmpdir)
-        .current_dir(workspace_root())
         .output()
-        .expect("failed to spawn cargo run");
+        .expect("failed to spawn finetype");
     assert_eq!(output.status.code(), Some(1), "one reject expected");
     let left: Vec<_> = std::fs::read_dir(&tmpdir)
         .unwrap()

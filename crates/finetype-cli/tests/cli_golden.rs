@@ -23,21 +23,19 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
+/// The `finetype` binary cargo built for this test run, started from the
+/// workspace root. Not `cargo run`, which would take cargo's lock and check
+/// freshness on every call.
+fn finetype() -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_finetype"));
+    cmd.current_dir(workspace_root());
+    cmd
+}
+
 /// Run `finetype profile -f <path> -o json` and return parsed JSON.
 fn run_profile_json(csv_path: &Path) -> Value {
-    let output = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "profile",
-            "-f",
-            csv_path.to_str().unwrap(),
-            "-o",
-            "json",
-        ])
-        .current_dir(workspace_root())
+    let output = finetype()
+        .args(["profile", "-f", csv_path.to_str().unwrap(), "-o", "json"])
         .output()
         .expect("failed to run finetype profile");
 
@@ -55,17 +53,8 @@ fn run_profile_json(csv_path: &Path) -> Value {
 
 /// Run `finetype taxonomy --output json` and return parsed JSON array.
 fn run_taxonomy_json() -> Value {
-    let output = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "taxonomy",
-            "--output",
-            "json",
-        ])
-        .current_dir(workspace_root())
+    let output = finetype()
+        .args(["taxonomy", "--output", "json"])
         .output()
         .expect("failed to run finetype taxonomy");
 
@@ -83,22 +72,12 @@ fn run_taxonomy_json() -> Value {
 
 /// Run `finetype taxonomy <key> -o json [--full]` and return the parsed array.
 fn run_taxonomy_key_json(key: &str, full: bool) -> Value {
-    let mut args = vec![
-        "run",
-        "-p",
-        "finetype-cli",
-        "--",
-        "taxonomy",
-        key,
-        "-o",
-        "json",
-    ];
+    let mut args = vec!["taxonomy", key, "-o", "json"];
     if full {
         args.push("--full");
     }
-    let output = Command::new("cargo")
+    let output = finetype()
         .args(&args)
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run finetype taxonomy");
     assert!(
@@ -125,11 +104,9 @@ fn taxonomy_json_includes_display() {
 
 /// Run `finetype taxonomy <args>` and return its raw stdout.
 fn run_taxonomy_raw(args: &[&str]) -> String {
-    let mut all = vec!["run", "-p", "finetype-cli", "--", "taxonomy"];
-    all.extend_from_slice(args);
-    let output = Command::new("cargo")
-        .args(&all)
-        .current_dir(workspace_root())
+    let output = finetype()
+        .arg("taxonomy")
+        .args(args)
         .output()
         .expect("failed to run finetype taxonomy");
     assert!(
@@ -190,21 +167,8 @@ fn taxonomy_reports_each_types_docs_urls() {
 /// Run `finetype infer -i <input> --mode <mode> --output json` and return
 /// parsed JSON.
 fn run_infer_json(input: &str, mode: &str) -> Value {
-    let output = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "infer",
-            "-i",
-            input,
-            "--mode",
-            mode,
-            "--output",
-            "json",
-        ])
-        .current_dir(workspace_root())
+    let output = finetype()
+        .args(["infer", "-i", input, "--mode", mode, "--output", "json"])
         .output()
         .expect("failed to run finetype infer");
 
@@ -228,18 +192,8 @@ fn run_infer_json(input: &str, mode: &str) -> Value {
 /// array; tests project to `[0]` to keep the per-schema assertion bodies
 /// unchanged.
 fn run_taxonomy_json_schema(type_key: &str) -> Value {
-    let output = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "taxonomy",
-            type_key,
-            "-o",
-            "json-schema",
-        ])
-        .current_dir(workspace_root())
+    let output = finetype()
+        .args(["taxonomy", type_key, "-o", "json-schema"])
         .output()
         .expect("failed to run finetype taxonomy");
 
@@ -896,10 +850,6 @@ fn golden_taxonomy_json_schema_iso_date() {
 /// Run `finetype profile -f <path> -o json-schema [extra args]` and return parsed JSON.
 fn run_profile_json_schema(csv_path: &Path, extra_args: &[&str]) -> Value {
     let mut args: Vec<&str> = vec![
-        "run",
-        "-p",
-        "finetype-cli",
-        "--",
         "profile",
         "-f",
         csv_path.to_str().unwrap(),
@@ -908,9 +858,8 @@ fn run_profile_json_schema(csv_path: &Path, extra_args: &[&str]) -> Value {
     ];
     args.extend_from_slice(extra_args);
 
-    let output = Command::new("cargo")
+    let output = finetype()
         .args(&args)
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run finetype profile -o json-schema");
 
@@ -1116,19 +1065,8 @@ const CLOSED_MECHANISMS: &[&str] = &[
 /// Run `finetype infer --mode column --batch --explain` with NDJSON-on-stdin.
 /// Returns the parsed NDJSON output lines as a Vec<Value>.
 fn run_infer_explain_batch(input_lines: &[&str]) -> Vec<Value> {
-    let mut child = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "infer",
-            "--mode",
-            "column",
-            "--batch",
-            "--explain",
-        ])
-        .current_dir(workspace_root())
+    let mut child = finetype()
+        .args(["infer", "--mode", "column", "--batch", "--explain"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -1214,18 +1152,8 @@ fn infer_explain_batch_preserves_input_order() {
 /// misinterpret single-line input.
 #[test]
 fn infer_explain_without_batch_is_rejected() {
-    let out = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "infer",
-            "--mode",
-            "column",
-            "--explain",
-        ])
-        .current_dir(workspace_root())
+    let out = finetype()
+        .args(["infer", "--mode", "column", "--explain"])
         .stdin(Stdio::null())
         .output()
         .expect("failed to run finetype infer");
@@ -1246,19 +1174,8 @@ fn infer_explain_without_batch_is_rejected() {
 /// rejection only fires when row mode is requested explicitly.)
 #[test]
 fn infer_explain_without_column_mode_is_rejected() {
-    let out = Command::new("cargo")
-        .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
-            "infer",
-            "--batch",
-            "--explain",
-            "--mode",
-            "row",
-        ])
-        .current_dir(workspace_root())
+    let out = finetype()
+        .args(["infer", "--batch", "--explain", "--mode", "row"])
         .stdin(Stdio::null())
         .output()
         .expect("failed to run finetype infer");
@@ -1306,12 +1223,8 @@ fn build_batch_fixture(n: usize) -> (tempfile::TempDir, PathBuf, PathBuf) {
 #[ignore]
 fn profile_files_batch_produces_one_output_per_input() {
     let (_tmp, paths, out_dir) = build_batch_fixture(3);
-    let out = Command::new("cargo")
+    let out = finetype()
         .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
             "profile",
             "--files",
             paths.to_str().unwrap(),
@@ -1320,7 +1233,6 @@ fn profile_files_batch_produces_one_output_per_input() {
             "-o",
             "json-schema",
         ])
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run profile --files");
     assert!(
@@ -1361,19 +1273,14 @@ fn profile_files_batch_produces_one_output_per_input() {
 #[test]
 fn profile_files_requires_out_dir() {
     let (_tmp, paths, _out_dir) = build_batch_fixture(1);
-    let out = Command::new("cargo")
+    let out = finetype()
         .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
             "profile",
             "--files",
             paths.to_str().unwrap(),
             "-o",
             "json-schema",
         ])
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run profile --files");
     assert!(
@@ -1395,12 +1302,8 @@ fn profile_files_requires_out_dir() {
 #[test]
 fn profile_files_rejects_non_json_schema_output() {
     let (_tmp, paths, out_dir) = build_batch_fixture(1);
-    let out = Command::new("cargo")
+    let out = finetype()
         .args([
-            "run",
-            "-p",
-            "finetype-cli",
-            "--",
             "profile",
             "--files",
             paths.to_str().unwrap(),
@@ -1409,7 +1312,6 @@ fn profile_files_rejects_non_json_schema_output() {
             "-o",
             "plain",
         ])
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run profile --files");
     assert!(
@@ -1919,11 +1821,10 @@ fn test_profile_na_is_missing_only_beside_numbers_and_dates() {
     );
 
     // The schema re-reads the values, so it must see the same missing cells.
-    let output = Command::new("cargo")
-        .args(["run", "-p", "finetype-cli", "--", "profile", "-f"])
+    let output = finetype()
+        .args(["profile", "-f"])
         .arg(&path)
         .args(["-o", "json-schema", "--stats"])
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run finetype profile");
     assert!(output.status.success());
@@ -1957,11 +1858,10 @@ fn test_datapackage_declares_na_missing_only_where_it_was_counted() {
     let path = dir.path().join("visits.csv");
     std::fs::write(&path, csv).unwrap();
 
-    let output = Command::new("cargo")
-        .args(["run", "-p", "finetype-cli", "--", "profile", "-f"])
+    let output = finetype()
+        .args(["profile", "-f"])
         .arg(&path)
         .args(["-o", "datapackage"])
-        .current_dir(workspace_root())
         .output()
         .expect("failed to run finetype profile");
     assert!(
