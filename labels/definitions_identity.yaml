@@ -52,9 +52,11 @@ identity.person.full_name:
     minLength: 2
     maxLength: 200
     # A name, then any number of closed groups: a maiden or birth name in
-    # parentheses, or a nickname in double quotes. A stray bracket or quote, an
-    # empty group or a digit still fails.
-    pattern: "^[\\p{L}\\s'\\-.,]+(?:(?:\\([\\p{L}\\s'\\-.,\"]+\\)|\"[\\p{L}\\s'\\-.,]+\")[\\p{L}\\s'\\-.,]*)*$"
+    # parentheses, or a nickname in double quotes, which may sit inside the
+    # parentheses. A stray bracket or quote, an empty group or a digit still fails.
+    # The marks are written as classes (`[(]`) because a plain name needs none of
+    # them: as bare literals they would make `Validation::is_precise` true.
+    pattern: "^[\\p{L}\\s'\\-.,]+(?:(?:[(](?:[\\p{L}\\s'\\-.,]|[\"][\\p{L}\\s'\\-.,]+[\"])+[)]|[\"][\\p{L}\\s'\\-.,]+[\"])[\\p{L}\\s'\\-.,]*)*$"
   tier: [VARCHAR, person]
   aliases: [name, fullname]
   samples:

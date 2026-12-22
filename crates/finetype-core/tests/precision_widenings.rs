@@ -3898,11 +3898,15 @@ fn full_name_accepts_closed_groups_and_rejects_stray_marks() {
             "McGowan, Miss. Anna \"Annie\"",
             "Petroff, Mr. Pastcho (\"Pentcho\")",
             "John \"Jack\" Smith",
+            "Watt, Mrs. James (Elizabeth \"Bessie\" Inglis Milne)",
         ],
         &[
             "Smith (UK",
             "Smith)",
             "Smith ()",
+            "Smith (\"unclosed)",
+            "Smith (\"\")",
+            "Smith (\"\"\")",
             "(Smith)",
             "John \"Smith",
             "John \"\" Smith",
@@ -3910,6 +3914,11 @@ fn full_name_accepts_closed_groups_and_rejects_stray_marks() {
             "5\" pipe",
         ],
     );
+
+    // A plain name needs neither mark, so the type must not read as precise.
+    let tax = load_taxonomy();
+    let validation = tax.get(FULL_NAME_LABEL).unwrap().validation.as_ref();
+    assert!(!validation.expect("full_name validation").is_precise());
 }
 
 /// Every name in the Titanic passenger list is a person's, and a reader that
