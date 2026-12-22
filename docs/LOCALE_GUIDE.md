@@ -365,7 +365,24 @@ You can send a new locale for one of the types in [Current Locale Coverage](#cur
 
 Leave the type's main `validation` block alone. It applies to all locales, so loosening it to let one locale in weakens the check for the rest.
 
-**3. Teach the generator.** Add the locale to the type's `locales:` list, then add its format to the matching function in `crates/finetype-core/src/locale_data/`. For postal codes that is `postal_format` in `address.rs`. A locale that is listed but has no format there falls back to another locale's values without an error.
+**3. Teach the generator.** Add the locale to the type's `locales:` list, then add its format where the type's sample values are made. Paths are under `crates/finetype-core/src/`:
+
+| Type | Where its values come from |
+|------|----------------------------|
+| `postal_code` | `postal_format` in `locale_data/address.rs`. A shape none of its formats covers also needs an arm in `gen_postal_code` in `generator/helpers.rs` |
+| `phone_number` | `gen_phone_number` in `generator/helpers.rs` |
+| `calling_code` | `calling_codes` in `locale_data/address.rs` |
+| `month_name` | `month_names` in `locale_data/datetime.rs` |
+| `day_of_week` | `weekday_names` in `locale_data/datetime.rs` |
+| `long_full_month` | `month_names` and `date_format_pattern` in `locale_data/datetime.rs` |
+| `state_code` | the `("location", "state_code")` arm in `generator/geography.rs` |
+
+A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. The checks in step 6 do not catch that, because they test samples against the type's main rule and not the locale's, so look at some yourself:
+
+```bash
+cargo run -- generate --localized -s 5 -o /tmp/samples.ndjson
+grep 'postal_code.ES_UY' /tmp/samples.ndjson
+```
 
 **4. Add a test** in `crates/finetype-core/tests/precision_widenings.rs`, with real values the rule must accept and near misses it must reject:
 
