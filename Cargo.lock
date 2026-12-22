@@ -1563,6 +1563,7 @@ name = "finetype-core"
 version = "0.6.71"
 dependencies = [
  "chrono",
+ "csv",
  "finetype-checksum",
  "glob",
  "indexmap",
