@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security problem
-    url: mailto:hello@meridian.online
-    about: Please don't open a public issue. Email us instead.
+    url: https://github.com/meridian-online/finetype/blob/main/CONTRIBUTING.md#what-you-can-send
+    about: Please don't open a public issue. The guide gives the address to email instead.
   - name: Dataset request or data error
     url: https://github.com/meridian-online/open-analytics/issues/new/choose
     about: Requests for a dataset, and mistakes in one we publish, go to open-analytics.
