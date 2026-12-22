@@ -1487,8 +1487,10 @@ impl ColumnClassifier {
         if !self.skip_sharpen {
             if let Ok(inj) = std::env::var("FINETYPE_INJECT_LABEL") {
                 if !inj.is_empty() {
-                    result.label = inj;
+                    result.label = inj.clone();
                     result.confidence = 1.0;
+                    // Sharpen rules read the first vote as the model's prediction.
+                    result.vote_distribution = vec![(inj, 1.0)];
                 }
             }
         }

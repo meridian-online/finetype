@@ -1462,7 +1462,16 @@ fn compact_ymd_recovery_outlasts_date_headers_but_not_postal_headers() {
     let monthly = vals(&["18650115", "18650215", "18650315"]);
     let daily = vals(&["20240101", "20240102", "20240103", "20240104", "20240105"]);
     for column in [&dates, &monthly, &daily] {
-        for header in ["date", "dob", "CLM_THRU_DT", "Date_ID", "game_id", ""] {
+        for header in [
+            "date",
+            "dob",
+            "CLM_THRU_DT",
+            "Date_ID",
+            "game_id",
+            "count",
+            "price",
+            "",
+        ] {
             let r = cc
                 .compose_from_sense(header, column, "datetime.component.year", 0.4)
                 .unwrap();

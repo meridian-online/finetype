@@ -544,7 +544,8 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
 pub fn all_compact_ymd<S: AsRef<str>>(values: &[S]) -> bool {
     let mut seen = false;
     for v in values {
-        let v = v.as_ref().trim();
+        // As ingestion trims: DuckDB's strptime rejects NBSP padding, so it stays.
+        let v = crate::fast_path::trim_sample(v.as_ref());
         if v.is_empty() {
             continue;
         }
@@ -695,6 +696,8 @@ mod tests {
             vec!["18651115", "05011231"], // year below 1000
             vec!["18651115", "1865-11-15"],
             vec!["18651115", "n/a"],
+            vec!["18651115", "\u{a0}18720115"],
+            vec!["18651115", "\u{a0}"],
             vec!["१८६५"], // non-ASCII digits, and not a panic
             vec!["", " "],
             vec![],
