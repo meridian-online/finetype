@@ -54,7 +54,7 @@ assert_eq() {
 # Assert output contains expected substring
 assert_contains() {
     local name="$1" actual="$2" expected="$3"
-    if echo "$actual" | grep -qF "$expected"; then
+    if grep -qF "$expected" <<<"$actual"; then
         pass "$name"
     else
         fail "$name" "expected output to contain '$expected', got '$actual'"
