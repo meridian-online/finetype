@@ -347,6 +347,76 @@ jq '.columns[] | {column, detected_locale: .locale}' profile.json
 
 Values that match several locale patterns equally (such as bare 5-digit postal codes) omit `locale` rather than picking one arbitrarily. Columns whose type was declared via `--nominations` also carry no inferred `locale` or `x-finetype-locale`.
 
+## Adding a locale
+
+You can send a new locale for one of the types in [Current Locale Coverage](#current-locale-coverage-v06) as a pull request, with no issue first. This example adds Uruguayan postal codes.
+
+**1. Find a source.** Use the one the type already follows, listed in [LOCALE_DETECTION_ARCHITECTURE.md](LOCALE_DETECTION_ARCHITECTURE.md#current-locale-coverage): libaddressinput for postal codes, libphonenumber for phone numbers, ITU-T E.164 for calling codes and Unicode CLDR for month and day names. [data/cldr/README.md](../data/cldr/README.md) says how to look values up. Link the source in your pull request.
+
+**2. Add the rule.** Find the type in `labels/definitions_*.yaml` and add an entry under `validation_by_locale`. Write the locale the way its neighbours do: a language (`FR`), or a language and a country (`ES_MX`).
+
+```yaml
+    ES_UY:
+      type: string
+      pattern: "^\\d{5}$"
+      minLength: 5
+      maxLength: 5
+```
+
+Leave the type's main `validation` block alone. It applies to all locales, so loosening it to let one locale in weakens the check for the rest.
+
+**3. Teach the generator.** Add the locale to the type's `locales:` list, then add its format where the type's sample values are made. Paths are under `crates/finetype-core/src/`:
+
+| Type | Where its values come from |
+|------|----------------------------|
+| `postal_code` | `postal_format` in `locale_data/address.rs`. A shape none of its formats covers also needs an arm in `gen_postal_code` in `generator/helpers.rs` |
+| `phone_number` | `gen_phone_number` in `generator/helpers.rs` |
+| `calling_code` | `calling_codes` in `locale_data/address.rs` |
+| `month_name` | `month_names` in `locale_data/datetime.rs` |
+| `day_of_week` | `weekday_names` in `locale_data/datetime.rs` |
+| `long_full_month` | `month_names` and `date_format_pattern` in `locale_data/datetime.rs` |
+| `state_code` | the `("location", "state_code")` arm in `generator/geography.rs` |
+
+A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. Only `long_full_month` has a test that catches this, by checking each locale's samples against that locale's rule. For the other types, `finetype check` makes samples in the default English locale only, so look at the new locale's samples yourself:
+
+```bash
+cargo run -- generate --localized -s 5 -o /tmp/samples.ndjson
+grep 'postal_code.ES_UY' /tmp/samples.ndjson
+```
+
+**4. Add a test** in `crates/finetype-core/tests/precision_widenings.rs`, with real values the rule must accept and near misses it must reject:
+
+```rust
+#[test]
+fn postal_code_uruguay_accepts_five_digits_only() {
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+    let rules = tax
+        .get_locale_validators("geography.address.postal_code")
+        .expect("postal_code locale rules");
+    for ok in ["11000", "20000"] {
+        assert!(rules["ES_UY"].is_valid(ok), "{ok}");
+    }
+    for bad in ["1100", "110000", "1100A"] {
+        assert!(!rules["ES_UY"].is_valid(bad), "{bad}");
+    }
+}
+```
+
+**5. Update the counts.** The README and these guides say how many locales each type has. `make check-doc-counts` lists each line that is now out of date.
+
+**6. Run the checks:**
+
+```bash
+cargo run -- check
+cargo test -p finetype-core -p finetype-model
+make check-doc-counts
+```
+
+A new locale does not always show up in the output. FineType names a locale only when one fits a column better than all the others, and five-digit postal codes fit many countries. The rule is still worth having, and it helps to say so in the pull request.
+
+To correct a rule that is wrong, follow steps 1, 2, 4 and 6.
+
 ## Locale Coverage Expansion
 
 FineType continuously expands locale support. The expansion roadmap includes:

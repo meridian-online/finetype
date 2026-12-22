@@ -1,0 +1,49 @@
+name: Bug report
+description: FineType gives a column the wrong type, rejects good values, crashes, or does something the docs don't say.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        This form is public. Replace personal or private values with made-up
+        ones of the same shape.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a wrong type, give the type you got and the type you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How can we see it?
+      description: >-
+        The command or SQL you ran and its output. For a wrong type, include the
+        column name and ten or more values, because both affect the answer.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did you use FineType?
+      options:
+        - Command line
+        - DuckDB extension
+        - Rust crate
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FineType version
+      description: From `finetype --version`, or `SELECT finetype_version()` in DuckDB.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and DuckDB version
+      placeholder: e.g. macOS 15 on Apple silicon, DuckDB 2.0.1

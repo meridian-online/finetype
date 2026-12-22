@@ -327,7 +327,7 @@ MIT — see [`LICENSE`](LICENSE)
 
 ## Contributing
 
-Contributions welcome! Please open an issue or PR.
+Fixes, docs, tests and new locales are welcome directly. A new feature or type label starts as an issue. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks to run and how to add a locale.
 
 ## Credits
 
