@@ -377,7 +377,7 @@ Leave the type's main `validation` block alone. It applies to all locales, so lo
 | `long_full_month` | `month_names` and `date_format_pattern` in `locale_data/datetime.rs` |
 | `state_code` | the `("location", "state_code")` arm in `generator/geography.rs` |
 
-A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. The checks in step 6 do not catch that, because they test samples against the type's main rule and not the locale's, so look at some yourself:
+A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. Only `long_full_month` has a test that catches this, by checking each locale's samples against that locale's rule. For the other types, `finetype check` makes samples in the default English locale only, so look at the new locale's samples yourself:
 
 ```bash
 cargo run -- generate --localized -s 5 -o /tmp/samples.ndjson
