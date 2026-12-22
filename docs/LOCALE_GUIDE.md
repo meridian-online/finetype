@@ -294,12 +294,14 @@ SELECT * FROM customers
 WHERE finetype_infer(phone_number) = 'identity.person.phone_number';
 ```
 
-From the CLI, where a `locale` field IS emitted:
+From the CLI, where a `locale` field IS emitted. `infer` gives one answer per column, so send each value as its own one-value column, then put the answers back beside the values:
 
 ```bash
-finetype infer -f phones.txt --output json \
-  | jq 'select(.locale == "DE")' \
-  | jq -r '.value'
+jq -Rc '{header: "phone_number", values: [.]}' phones.txt \
+  | finetype infer --mode column --batch \
+  | jq -r '.locale // "none"' \
+  | paste - phones.txt \
+  | awk -F '\t' '$1 == "DE" { print $2 }'
 ```
 
 ### Pattern 2: Validate Consistency
