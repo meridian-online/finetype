@@ -1451,13 +1451,14 @@ fn compact_ymd_recovery_needs_the_model_and_every_value() {
 }
 
 /// The header hints run first, and each names a type the values then fail: the
-/// recovery has the last word on a date header, and leaves an id header alone.
+/// recovery has the last word on a date header, and leaves a postal header alone.
+/// An id header is no veto: every value is a date and the model reads one.
 #[test]
-fn compact_ymd_recovery_outlasts_date_headers_but_not_id_headers() {
+fn compact_ymd_recovery_outlasts_date_headers_but_not_postal_headers() {
     let cc =
         ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
     let dates = vals(&["18651115", "18661130", "18720115"]);
-    for header in ["date", "dob", "CLM_THRU_DT", ""] {
+    for header in ["date", "dob", "CLM_THRU_DT", "Date_ID", "game_id", ""] {
         let r = cc
             .compose_from_sense(header, &dates, "datetime.component.year", 0.4)
             .unwrap();

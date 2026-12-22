@@ -2116,10 +2116,11 @@ impl ColumnClassifier {
     /// only the sample, is a real calendar date.
     ///
     /// Eight digits cannot prove a date: an id column whose every value happens to be a
-    /// valid date, and that the model reads as temporal, is misread. Runs after the header
-    /// hints and stands aside when they or a guard named something more specific than a
-    /// date or a bare integer (`game_id` -> `numeric_code`). Keeps the model's confidence,
-    /// as the bare-integer readings above do. Value-based (0048); RHH-disableable.
+    /// valid date, and that the model reads as temporal, is misread. An id header does not
+    /// prevent it, because `Date_ID` columns hold real dates. Runs after the header hints
+    /// and stands aside when they or a guard settled on anything but a date or a bare
+    /// integer (`zip` -> `postal_code`). Keeps the model's confidence, as the bare-integer
+    /// readings above do. Value-based (0048); RHH-disableable.
     fn compact_ymd_recovery(&self, result: &mut ColumnResult, values: &[String]) {
         const LEAF: &str = "datetime.date.compact_ymd";
         const BARE_INTEGER: &[&str] = &[
