@@ -503,7 +503,8 @@ const VALIDATE_TEXT_RETURNS: &str = r#"STRUCT("valid" BOOLEAN, "constraint" VARC
 ///   - `note` VARCHAR — `<kind>: <detail>` when the grade is `noted`
 ///
 /// Null semantics match `finetype validate`: an empty / `"null"` value is
-/// skipped (valid), and a NULL / empty / non-object schema means the column
+/// skipped (valid), as is `"NA"` under a number or date `x-finetype-label`, and
+/// a NULL / empty / non-object schema means the column
 /// carries no constraint (valid). This is the per-cell engine the `finetype_validate`
 /// table macro calls under the hood.
 fn validate_text(call: &mut Call) -> Result<(), String> {
@@ -544,6 +545,11 @@ fn validate_text(call: &mut Call) -> Result<(), String> {
 /// inline JSON before the macro sees it), or a file path (read via `read_text`).
 /// `CASE` short-circuits, so the inline branch never touches the filesystem.
 ///
+/// `NA` counts as missing where `finetype validate` counts it so. The per-value
+/// check skips it under a number or date label; `plain_numbers` covers the
+/// other half of the rule (`finetype_core::missing::is_plain_number` for every
+/// other value in the column), which no single value can show.
+///
 /// Nested columns are guarded (Precision Principle): `typeof(COLUMNS(*))` flags
 /// STRUCT / TUPLE / LIST / MAP / UNION / ARRAY / VARIANT columns, which are
 /// surfaced as an explicit skip row ("unnest / to_json / extract before
@@ -566,18 +572,31 @@ const VALIDATE_BODY: &str = r#"WITH
     FROM (SELECT COLUMNS(*)::VARCHAR FROM query_table(tbl))
     UNPIVOT (val FOR col IN (COLUMNS(*)))
   ),
-  scalar_report AS (
-    SELECT m.column_name,
-           count(*)::BIGINT AS total,
-           count(*) FILTER (WHERE NOT finetype_validate_text(m.val,
-             json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).valid)::BIGINT AS rejects,
-           any_value(finetype_validate_text(m.val,
-             json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).message)
-             FILTER (WHERE NOT finetype_validate_text(m.val,
-             json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR).valid) AS sample_message
+  checked AS (
+    SELECT m.column_name, trim(m.val, E' \t\r\n') AS cell,
+           finetype_validate_text(m.val,
+             json_extract((SELECT s FROM resolved), '$."properties"."' || m.column_name || '"')::VARCHAR) AS detail
     FROM melted m JOIN types tp USING (column_name)
     WHERE NOT tp.nested
-    GROUP BY m.column_name
+  ),
+  counted AS (
+    SELECT column_name,
+           count(*)::BIGINT AS total,
+           count(*) FILTER (WHERE NOT detail.valid AND cell <> 'NA')::BIGINT AS rejects,
+           count(*) FILTER (WHERE NOT detail.valid AND cell = 'NA')::BIGINT AS na_rejects,
+           any_value(detail.message) FILTER (WHERE NOT detail.valid AND cell <> 'NA') AS message,
+           any_value(detail.message) FILTER (WHERE NOT detail.valid AND cell = 'NA') AS na_message,
+           coalesce(bool_and(regexp_full_match(cell, '[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?')
+                             AND coalesce(isfinite(TRY_CAST(cell AS DOUBLE)), false))
+                      FILTER (WHERE cell NOT IN ('', 'NA') AND lower(cell) <> 'null'), false) AS plain_numbers
+    FROM checked
+    GROUP BY column_name
+  ),
+  scalar_report AS (
+    SELECT column_name, total,
+           rejects + CASE WHEN plain_numbers THEN 0 ELSE na_rejects END AS rejects,
+           coalesce(message, CASE WHEN plain_numbers THEN NULL ELSE na_message END) AS sample_message
+    FROM counted
   ),
   nested_report AS (
     SELECT tp.column_name, NULL::BIGINT AS total, NULL::BIGINT AS rejects,

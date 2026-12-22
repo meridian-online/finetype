@@ -587,6 +587,61 @@ fn is_null(value: &Option<String>) -> bool {
     }
 }
 
+/// Whether a column's schema alone says `NA` is missing there: its
+/// `x-finetype-label` names a number or date type.
+pub fn na_is_missing_for_property(property: &Value) -> bool {
+    property
+        .get("x-finetype-label")
+        .and_then(Value::as_str)
+        .is_some_and(crate::missing::is_number_or_date_label)
+}
+
+/// Whether the column at `col_idx` holds at least one `NA`, and every other
+/// value it holds (at least one) is a plain number.
+fn na_beside_plain_numbers(rows: &[Vec<Option<String>>], col_idx: usize) -> bool {
+    let (mut has_na, mut has_number) = (false, false);
+    for cell in rows.iter().map(|row| row.get(col_idx).unwrap_or(&None)) {
+        if is_null(cell) {
+            continue;
+        }
+        let value = cell.as_deref().unwrap_or("");
+        if crate::missing::is_na(value) {
+            has_na = true;
+        } else if crate::missing::is_plain_number(value) {
+            has_number = true;
+        } else {
+            return false;
+        }
+    }
+    has_na && has_number
+}
+
+/// Indices into `headers` of the columns where [`validate_table`] counts the
+/// literal `NA` as missing, ascending. A column qualifies when the schema
+/// describes it and it holds numbers or dates: its `x-finetype-label` names a
+/// number or date type, or every other value in it is a plain number (postcodes
+/// and 0/1 flags). Anywhere else `NA` is a value. A caller that loads the
+/// validated rows into a table should store `NA` as NULL in these columns.
+pub fn na_missing_columns(
+    headers: &[String],
+    rows: &[Vec<Option<String>>],
+    schema: &Value,
+) -> Vec<usize> {
+    let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+    headers
+        .iter()
+        .enumerate()
+        .filter(|(col_idx, header)| {
+            properties.get(header.as_str()).is_some_and(|property| {
+                na_is_missing_for_property(property) || na_beside_plain_numbers(rows, *col_idx)
+            })
+        })
+        .map(|(col_idx, _)| col_idx)
+        .collect()
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // CORE VALIDATION
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -595,6 +650,9 @@ fn is_null(value: &Option<String>) -> bool {
 ///
 /// The schema should be a JSON Schema object with `properties` mapping
 /// column names to per-column validation schemas.
+///
+/// An empty cell or `null` is missing in any column, and so is `NA` in the
+/// columns [`na_missing_columns`] names. Missing cells pass and count as null.
 ///
 /// Returns a `TableValidationResult` with all rows categorised and errors collected.
 pub fn validate_table(
@@ -645,6 +703,10 @@ pub fn validate_table(
     }
     validators.sort_by_key(|(col_idx, ..)| *col_idx);
 
+    let na_missing: HashSet<usize> = na_missing_columns(headers, rows, schema)
+        .into_iter()
+        .collect();
+
     // Per-column counters
     let mut col_stats: HashMap<String, (usize, usize, usize)> = HashMap::new(); // (valid, invalid, null)
     for (_, name, ..) in &validators {
@@ -663,7 +725,9 @@ pub fn validate_table(
         for (col_idx, col_name, checks, notes_check) in &validators {
             let cell = row.get(*col_idx).unwrap_or(&None);
 
-            if is_null(cell) {
+            let na_missing_here =
+                na_missing.contains(col_idx) && cell.as_deref().is_some_and(crate::missing::is_na);
+            if is_null(cell) || na_missing_here {
                 // Null values pass validation
                 if let Some(stats) = col_stats.get_mut(col_name) {
                     stats.2 += 1;
@@ -967,6 +1031,68 @@ mod tests {
             bad_historic,
             Err(TableValidatorError::InvalidNotes { .. })
         ));
+    }
+
+    #[test]
+    fn na_is_missing_only_in_number_and_date_columns() {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "day": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "x-finetype-label": "datetime.date.iso"
+                },
+                "postcode": {
+                    "type": "string",
+                    "pattern": "^[0-9]{5}$",
+                    "x-finetype-label": "geography.address.postal_code"
+                },
+                "code": { "type": "string", "pattern": "^[A-Z][0-9]$" },
+                "country": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}$",
+                    "x-finetype-label": "geography.location.country_code"
+                }
+            }
+        });
+        let headers: Vec<String> = ["day", "postcode", "code", "country", "unlisted"]
+            .map(String::from)
+            .to_vec();
+        let rows = vec![
+            vec![s("2024-01-05"), s("90210"), s("A1"), s("DE"), s("1")],
+            vec![s("NA"), s(" NA "), s("NA"), s("NA"), s("NA")],
+            vec![s("N/A"), None, s("B2"), s("ZA"), s("2")],
+        ];
+        assert_eq!(na_missing_columns(&headers, &rows, &schema), vec![0, 1]);
+
+        let result = validate_table(&headers, &rows, &schema).unwrap();
+        let counts: Vec<_> = result
+            .columns
+            .iter()
+            .map(|c| (c.name.as_str(), c.valid, c.invalid, c.null))
+            .collect();
+        assert_eq!(
+            counts,
+            vec![
+                ("day", 1, 1, 1),
+                ("postcode", 1, 0, 2),
+                ("code", 2, 1, 0),
+                ("country", 3, 0, 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_text_column_of_only_na_or_with_one_word_keeps_na() {
+        let schema = json!({
+            "properties": { "c": { "type": "string", "pattern": "^[0-9]+$" } }
+        });
+        let missing =
+            |rows: &[Vec<Option<String>>]| na_missing_columns(&["c".into()], rows, &schema);
+        assert!(missing(&[vec![s("NA")], vec![None]]).is_empty());
+        assert!(missing(&[vec![s("NA")], vec![s("1")], vec![s("one")]]).is_empty());
+        assert_eq!(missing(&[vec![s("NA")], vec![s("1")]]), vec![0]);
     }
 
     #[test]

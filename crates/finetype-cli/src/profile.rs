@@ -4,6 +4,7 @@ use super::*;
 use finetype_cli::enum_emission::collect_unique_values_if_categorical;
 use finetype_core::datapackage;
 use finetype_core::enum_domain::{detect_enum_domain, EnumConfig, EnumDomain};
+use finetype_core::missing::{is_na, is_number_or_date_type, is_plain_number, NA_TOKEN};
 use rayon::prelude::*;
 
 // Honest confidence signal (spec 2026-06-18-calibrated-confidence-abstention).
@@ -317,13 +318,6 @@ fn decide_label(
     }
 }
 
-/// The token R and many CSV writers use for a missing value.
-const NA_TOKEN: &str = "NA";
-
-fn is_na(value: &str) -> bool {
-    finetype_core::fast_path::trim_sample(value) == NA_TOKEN
-}
-
 /// The column's values without its `NA` cells, when `NA` could mean missing
 /// there: some cell is `NA`, and at least 90% of the others contain a digit, as
 /// numbers and dates do. `None` keeps `NA` as a value without classifying the
@@ -355,34 +349,10 @@ fn is_number_or_date_column(
     values: &[String],
     taxonomy: Option<&finetype_core::Taxonomy>,
 ) -> bool {
-    let stored_as_number_or_date = taxonomy
+    let broad_type = taxonomy
         .and_then(|t| t.get(label))
-        .and_then(|def| def.broad_type.as_deref())
-        .is_some_and(|broad_type| {
-            let base = broad_type.split('(').next().unwrap_or(broad_type).trim();
-            matches!(
-                base,
-                "SMALLINT"
-                    | "INTEGER"
-                    | "BIGINT"
-                    | "HUGEINT"
-                    | "FLOAT"
-                    | "DOUBLE"
-                    | "DECIMAL"
-                    | "DATE"
-                    | "TIME"
-                    | "TIMESTAMP"
-                    | "TIMESTAMP_NS"
-                    | "TIMESTAMPTZ"
-            )
-        });
-    stored_as_number_or_date
-        || label.starts_with("datetime.timestamp.")
-        || values.iter().all(|v| {
-            finetype_core::fast_path::trim_sample(v)
-                .parse::<f64>()
-                .is_ok_and(f64::is_finite)
-        })
+        .and_then(|def| def.broad_type.as_deref());
+    is_number_or_date_type(label, broad_type) || values.iter().all(|v| is_plain_number(v))
 }
 
 /// A column's profile, with the values it was measured on when its `NA` cells
