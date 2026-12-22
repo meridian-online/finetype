@@ -1977,17 +1977,17 @@ fn test_profile_na_is_missing_only_beside_numbers_and_dates() {
 #[ignore]
 fn test_datapackage_declares_na_missing_only_where_it_was_counted() {
     let continents = ["EU", "AS", "AF", "NA", "SA", "OC"];
-    let mut csv = String::from("visit_date,postcode,continent\n");
+    let mut csv = String::from("visit_date,site_id,continent\n");
     for i in 0..200usize {
-        let (date, postcode) = if i % 2 == 0 {
+        let (date, site_id) = if i % 2 == 0 {
             ("NA".to_string(), "NA".to_string())
         } else {
             (
                 format!("20{:02}-{:02}-{:02}", 10 + i % 14, 1 + i % 12, 1 + i % 28),
-                format!("{:05}", 1001 + i * 487),
+                format!("{:08}", i * 480_043),
             )
         };
-        csv.push_str(&format!("{date},{postcode},{}\n", continents[i % 6]));
+        csv.push_str(&format!("{date},{site_id},{}\n", continents[i % 6]));
     }
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("visits.csv");
@@ -2015,7 +2015,7 @@ fn test_datapackage_declares_na_missing_only_where_it_was_counted() {
     // The published pattern is fitted without the `NA` cells and rejects them,
     // so the file only satisfies its own descriptor with the declaration.
     let pattern = &fields[1]["constraints"]["pattern"];
-    assert!(pattern.is_string(), "postcode publishes a pattern");
+    assert!(pattern.is_string(), "site_id publishes a pattern");
     let rule = jsonschema::validator_for(&json!({ "pattern": pattern })).expect("pattern compiles");
     assert!(!rule.is_valid(&json!("NA")));
     assert_eq!(fields[1]["missingValues"], json!(["", "NA"]));
