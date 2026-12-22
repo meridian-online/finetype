@@ -3880,6 +3880,23 @@ fn pvc_widening_mime_type_rfc6838_and_rfc9110_ows() {
     }
 }
 
+/// Peru's pattern allows `CALLAO 05`, nine characters, so the length limit must
+/// not reject it.
+#[test]
+fn postal_code_peru_accepts_two_digit_callao_districts() {
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+    let rules = tax
+        .get_locale_validators("geography.address.postal_code")
+        .expect("postal_code locale rules");
+    for ok in ["CALLAO 05", "CALLAO 5", "LIMA 18", "15001"] {
+        assert!(rules["ES_PE"].is_valid(ok), "{ok}");
+    }
+    for bad in ["CALLAO 15", "CALLAO 005", "LIMA 100", "35001"] {
+        assert!(!rules["ES_PE"].is_valid(bad), "{bad}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // identity.person.full_name: maiden names in parentheses, nicknames in quotes
 // ---------------------------------------------------------------------------

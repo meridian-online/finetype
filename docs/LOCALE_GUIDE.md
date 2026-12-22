@@ -338,7 +338,7 @@ jq -Rc '{header: "postal_code", values: [.]}' customer_postal_codes.txt \
   | wc -l
 ```
 
-The samples are synthetic test data, not a list of real postal codes, and many contain letters that Canadian postal codes never use (such as `I` or `O`), so do not validate against them.
+The samples are synthetic test data. They have the form of a Canadian postal code, but they are not a list of real ones, so do not check your values against them.
 
 ### Pattern 4: Internationalize Datasets
 
@@ -387,7 +387,7 @@ Leave the type's main `validation` block alone. It applies to all locales, so lo
 | `long_full_month` | `month_names` and `date_format_pattern` in `locale_data/datetime.rs` |
 | `state_code` | the `("location", "state_code")` arm in `generator/geography.rs` |
 
-A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. Only `long_full_month` has a test that catches this, by checking each locale's samples against that locale's rule. For the other types, `finetype check` makes samples in the default English locale only, so look at the new locale's samples yourself:
+A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. Only `postal_code` and `long_full_month` have tests that catch this, by checking each locale's samples against that locale's rule. For the other types, `finetype check` makes samples in the default English locale only, so look at the new locale's samples yourself:
 
 ```bash
 cargo run -- generate --localized -s 5 -o /tmp/samples.ndjson

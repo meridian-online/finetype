@@ -1358,15 +1358,7 @@ impl Generator {
             }
             "EN_CA" => {
                 let prov = regions[self.rng.gen_range(0..regions.len())];
-                let pc = format!(
-                    "{}{}{} {}{}{}",
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                );
+                let pc = self.gen_postal_code()?;
                 Ok(format!("{} {}, {}, {} {}", num, street, city, prov, pc))
             }
             "EN_GB" => {
@@ -1408,12 +1400,7 @@ impl Generator {
             }
             "NL" => {
                 // Dutch: Straat huisnummer, postcode stad
-                let pc = format!(
-                    "{:04} {}{}",
-                    self.rng.gen_range(1000..9999),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                );
+                let pc = self.gen_postal_code()?;
                 Ok(format!("{} {}, {} {}", street, num, pc, city))
             }
             "PL" => {
@@ -1500,22 +1487,36 @@ impl Generator {
                 (b'A' + self.rng.gen_range(0..26)) as char,
             )),
             "AU" => Ok(format!("{:04}", self.rng.gen_range(2000..9999))),
-            "CA" => Ok(format!(
-                "{}{}{} {}{}{}",
-                (b'A' + self.rng.gen_range(0..26)) as char,
-                self.rng.gen_range(1..9),
-                (b'A' + self.rng.gen_range(0..26)) as char,
-                self.rng.gen_range(1..9),
-                (b'A' + self.rng.gen_range(0..26)) as char,
-                self.rng.gen_range(1..9),
-            )),
+            // Canada: A1A 1A1. No code uses D, F, I, O, Q or U, and none
+            // starts with W or Z.
+            "CA" => {
+                const FIRST: &[u8] = b"ABCEGHJKLMNPRSTVXY";
+                const LATER: &[u8] = b"ABCEGHJKLMNPRSTVWXYZ";
+                Ok(format!(
+                    "{}{}{} {}{}{}",
+                    FIRST[self.rng.gen_range(0..FIRST.len())] as char,
+                    self.rng.gen_range(1..9),
+                    LATER[self.rng.gen_range(0..LATER.len())] as char,
+                    self.rng.gen_range(1..9),
+                    LATER[self.rng.gen_range(0..LATER.len())] as char,
+                    self.rng.gen_range(1..9),
+                ))
+            }
             "DE" | "FR" | "ES" | "IT" => Ok(format!("{:05}", self.rng.gen_range(10000..99999))),
-            "NL" => Ok(format!(
-                "{:04} {}{}",
-                self.rng.gen_range(1000..9999),
-                (b'A' + self.rng.gen_range(0..26)) as char,
-                (b'A' + self.rng.gen_range(0..26)) as char,
-            )),
+            // Netherlands: 4 digits + 2 letters. SA, SD and SS are not issued.
+            "NL" => {
+                const ANY: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+                const AFTER_S: &[u8] = b"BCEFGHIJKLMNOPQRTUVWXYZ";
+                let digits = self.rng.gen_range(1000..9999);
+                let first = ANY[self.rng.gen_range(0..ANY.len())];
+                let second = if first == b'S' { AFTER_S } else { ANY };
+                Ok(format!(
+                    "{:04} {}{}",
+                    digits,
+                    first as char,
+                    second[self.rng.gen_range(0..second.len())] as char,
+                ))
+            }
             "PL" => Ok(format!(
                 "{:02}-{:03}",
                 self.rng.gen_range(10..99),

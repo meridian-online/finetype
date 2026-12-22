@@ -1209,7 +1209,7 @@ geography.address.postal_code:
       type: string
       pattern: "^(?:LIMA \\d{1,2}|CALLAO 0?\\d|[0-2]\\d{4})$"
       minLength: 5
-      maxLength: 8
+      maxLength: 9
     # ── Italian ───────────────────────────────────────────────────────
     IT:
       type: string
