@@ -1369,7 +1369,8 @@ impl ColumnClassifier {
     /// The shared Sharpen firing tail (Steps 3-6), extracted so the three classify
     /// entry points run byte-identical Sharpen. The order is load-bearing:
     /// feature_sharpen → value_sharpen → datetime/structured refinement →
-    /// sharpen_and_guard (header hints) → username veto → post-hoc locale → finalize.
+    /// sharpen_and_guard (header hints) → compact-date recovery → username veto →
+    /// post-hoc locale → finalize.
     ///
     /// `classify_multi_branch` and `compose_from_sense` both call this after seeding
     /// `result` from the Sense label.
@@ -1408,6 +1409,9 @@ impl ColumnClassifier {
             self.datetime_format_refinement(result, sample);
             self.structured_string_refinement(result, sample);
             self.sharpen_and_guard(result, header, sample, values);
+            // AFTER the header hints: a `date` or `dob` header names a delimited date
+            // leaf, which would overwrite this one and then be vetoed.
+            self.compact_ymd_recovery(result, values);
 
             // Step 5b: Username recovery veto — value-based, runs AFTER header hints
             // so a deprecated author->full_name cross-domain hint can't resurrect a
@@ -1484,8 +1488,10 @@ impl ColumnClassifier {
         if !self.skip_sharpen {
             if let Ok(inj) = std::env::var("FINETYPE_INJECT_LABEL") {
                 if !inj.is_empty() {
-                    result.label = inj;
+                    result.label = inj.clone();
                     result.confidence = 1.0;
+                    // Sharpen rules read the first vote as the model's prediction.
+                    result.vote_distribution = vec![(inj, 1.0)];
                 }
             }
         }
@@ -2102,6 +2108,52 @@ impl ColumnClassifier {
         }
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some("datetime_format_refinement".to_string());
+        result.detected_locale = None;
+    }
+
+    /// `compact_ymd_recovery` (default ON): bare `YYYYMMDD` dates the model reads as some
+    /// other date or time type. On an 1865-1872 column it answers `component.year`, a
+    /// `date` header turns that into `iso_8601`, the validation veto rejects both, and the
+    /// dates ship as a confident integer. Recovers `datetime.date.compact_ymd` when the
+    /// model's own prediction is a `datetime.*` leaf AND every value in the column, not
+    /// only the sample, is a real calendar date.
+    ///
+    /// Eight digits cannot prove a date: an id column whose every value happens to be a
+    /// valid date, and that the model reads as temporal, is misread. An id header does not
+    /// prevent it, because `Date_ID` columns hold real dates. Runs after the header hints
+    /// and stands aside when they or a guard settled on anything but a date or a generic
+    /// number or code (`zip` -> `postal_code`). Keeps the model's confidence, as the bare-integer
+    /// readings above do. Value-based (0048); RHH-disableable.
+    fn compact_ymd_recovery(&self, result: &mut ColumnResult, values: &[String]) {
+        const LEAF: &str = "datetime.date.compact_ymd";
+        // The generic readings the guards give bare digits; `numeric_code` is where an
+        // id header sends evenly spaced ones.
+        const BARE_DIGITS: &[&str] = &[
+            "representation.numeric.integer_number",
+            "representation.identifier.increment",
+            "representation.identifier.numeric_code",
+        ];
+        if rhh::is_disabled("compact_ymd_recovery") || result.label == LEAF {
+            return;
+        }
+        if !result.label.starts_with("datetime.") && !BARE_DIGITS.contains(&result.label.as_str()) {
+            return;
+        }
+        // The first vote is the model's own prediction; `label` may already be a rule's.
+        let Some((_, model_confidence)) = result
+            .vote_distribution
+            .first()
+            .filter(|(label, _)| label.starts_with("datetime."))
+        else {
+            return;
+        };
+        if !finetype_core::datetime_format::all_compact_ymd(values) {
+            return;
+        }
+        result.confidence = *model_confidence;
+        result.label = LEAF.to_string();
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some("compact_ymd_recovery".to_string());
         result.detected_locale = None;
     }
 

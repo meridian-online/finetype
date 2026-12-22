@@ -534,6 +534,35 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
     None
 }
 
+/// Whether every non-empty value is a calendar-valid `YYYYMMDD` date (year 1000 or
+/// later), with at least one value present.
+///
+/// Stricter than [`detect_datetime_format`] on purpose: eight bare digits are as easily a
+/// key or a figure as a date, so one value that is not a real date (`17250000`,
+/// `20230230`) answers for the whole column. The digits still cannot prove a date, so the
+/// caller must also hold a `datetime.*` model prediction.
+pub fn all_compact_ymd<S: AsRef<str>>(values: &[S]) -> bool {
+    let mut seen = false;
+    for v in values {
+        // As ingestion trims: DuckDB's strptime rejects NBSP padding, so it stays.
+        let v = crate::fast_path::trim_sample(v.as_ref());
+        if v.is_empty() {
+            continue;
+        }
+        if v.len() != 8 || !v.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        let year: i32 = v[..4].parse().unwrap_or(0);
+        let month: u32 = v[4..6].parse().unwrap_or(0);
+        let day: u32 = v[6..].parse().unwrap_or(0);
+        if year < 1000 || chrono::NaiveDate::from_ymd_opt(year, month, day).is_none() {
+            return false;
+        }
+        seen = true;
+    }
+    seen
+}
+
 /// A regional timestamp whose taxonomy has only one day/month side (`day_first = true`
 /// for DMY, `false` for MDY). Capture groups 1, 2, 3 are always `(f1, f2, year)`; `check_time`
 /// validates the trailing time capture groups.
@@ -656,6 +685,25 @@ mod tests {
     }
     fn leaf(vals: &[&str]) -> Option<&'static str> {
         det(vals).map(|d| d.leaf)
+    }
+
+    #[test]
+    fn all_compact_ymd_needs_every_value_to_be_a_real_date() {
+        assert!(all_compact_ymd(&["18651115", " 18720115 ", "", "20240229"]));
+        for column in [
+            vec!["18651115", "17250000"], // no month 00
+            vec!["18651115", "20230229"], // not a leap year
+            vec!["18651115", "05011231"], // year below 1000
+            vec!["18651115", "1865-11-15"],
+            vec!["18651115", "n/a"],
+            vec!["18651115", "\u{a0}18720115"],
+            vec!["18651115", "\u{a0}"],
+            vec!["१८६५"], // non-ASCII digits, and not a panic
+            vec!["", " "],
+            vec![],
+        ] {
+            assert!(!all_compact_ymd(&column), "{column:?}");
+        }
     }
 
     #[test]
