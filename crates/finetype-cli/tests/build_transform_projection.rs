@@ -658,6 +658,38 @@ fn run_color_part(tax: &Taxonomy, label: &str, part: &str, value: &str) -> Strin
 
 #[test]
 #[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
+fn full_name_parts_skip_trailing_groups() {
+    let tax = test_taxonomy();
+    let label = "identity.person.full_name";
+    // A trailing maiden name in parentheses or nickname in quotes is not the
+    // last name, and a comma inside one does not make the value comma-form.
+    for (value, first, last) in [
+        ("Mary Smith (Hannah Jones)", "Mary", "Smith"),
+        ("Anna McGowan \"Annie\"", "Anna", "McGowan"),
+        ("Mary Smith (Hannah \"Nan\" Jones)", "Mary", "Smith"),
+        ("Anna McGowan \"Annie\" (Mary Jones)", "Anna", "McGowan"),
+        ("Mary Smith (Jones, Hannah)", "Mary", "Smith"),
+        ("Anna \"Annie\" McGowan", "Anna", "McGowan"),
+        ("John Smith", "John", "Smith"),
+        ("Dr. Jane Wilson", "Jane", "Wilson"),
+        ("BROWN, ALICE", "ALICE", "BROWN"),
+        ("Abelson, Mrs. Samuel (Hannah Wizosky)", "Samuel", "Abelson"),
+    ] {
+        assert_eq!(
+            run_color_part(&tax, label, "first_name", value),
+            first,
+            "first_name of {value:?}"
+        );
+        assert_eq!(
+            run_color_part(&tax, label, "last_name", value),
+            last,
+            "last_name of {value:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the duckdb CLI; CI runs it with --include-ignored"]
 fn color_rgb_parts_read_the_modern_forms() {
     let tax = test_taxonomy();
     let rgb = "representation.format.color_rgb";
