@@ -1358,15 +1358,7 @@ impl Generator {
             }
             "EN_CA" => {
                 let prov = regions[self.rng.gen_range(0..regions.len())];
-                let pc = format!(
-                    "{}{}{} {}{}{}",
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    self.rng.gen_range(1..9),
-                );
+                let pc = self.gen_postal_code()?;
                 Ok(format!("{} {}, {}, {} {}", num, street, city, prov, pc))
             }
             "EN_GB" => {
@@ -1408,12 +1400,7 @@ impl Generator {
             }
             "NL" => {
                 // Dutch: Straat huisnummer, postcode stad
-                let pc = format!(
-                    "{:04} {}{}",
-                    self.rng.gen_range(1000..9999),
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                    (b'A' + self.rng.gen_range(0..26)) as char,
-                );
+                let pc = self.gen_postal_code()?;
                 Ok(format!("{} {}, {} {}", street, num, pc, city))
             }
             "PL" => {

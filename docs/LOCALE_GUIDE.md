@@ -338,7 +338,7 @@ jq -Rc '{header: "postal_code", values: [.]}' customer_postal_codes.txt \
   | wc -l
 ```
 
-The samples are synthetic test data, not a list of real postal codes, and many contain letters that Canadian postal codes never use (such as `I` or `O`), so do not validate against them.
+The samples are synthetic test data. They have the form of a Canadian postal code, but they are not a list of real ones, so do not check your values against them.
 
 ### Pattern 4: Internationalize Datasets
 

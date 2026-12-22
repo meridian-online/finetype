@@ -1151,3 +1151,32 @@ fn test_postal_code_samples_pass_their_locale_rule() {
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
+
+/// Canadian and Dutch addresses carry a postal code that passes the locale's
+/// own rule.
+#[test]
+fn test_full_address_postal_codes_pass_their_locale_rule() {
+    let mut taxonomy = Taxonomy::from_directory("../../labels").unwrap();
+    taxonomy.compile_locale_validators();
+    let mut gen = Generator::with_seed(taxonomy.clone(), 42);
+    let rules = taxonomy
+        .get_locale_validators("geography.address.postal_code")
+        .unwrap();
+    for locale in ["EN_CA", "NL"] {
+        gen.locale = Some(locale.to_string());
+        for _ in 0..5000 {
+            let address = gen
+                .generate_value("geography.address.full_address")
+                .unwrap();
+            // Both codes are two space-separated tokens. The Canadian one ends
+            // the address; the Dutch one follows the last comma.
+            let tail = address.rsplit(", ").next().unwrap();
+            let tokens: Vec<&str> = tail.split(' ').collect();
+            let code = match locale {
+                "EN_CA" => tokens[tokens.len() - 2..].join(" "),
+                _ => tokens[..2].join(" "),
+            };
+            assert!(rules[locale].is_valid(&code), "{locale}: {address}");
+        }
+    }
+}
