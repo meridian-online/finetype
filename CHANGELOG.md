@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **`generate --localized` makes Canadian and Dutch postal codes that pass their own rules, and Peru's rule accepts `CALLAO 05`.** Canadian samples drew on all 26 letters, so more than half used one their rule excludes, and Dutch samples could end in the unissued `SA`, `SD` or `SS`. Peru's pattern allowed a two-digit Callao district but its length limit rejected it. A test now checks every postal locale's samples against that locale's rule.
 - **Nineteenth-century `YYYYMMDD` columns profile as dates again.** A column such as `18651115`, `18720115` came out as `representation.numeric.integer_number` with a `BIGINT` cast, because the model read it as a year and the validation veto then dropped the date. When the model reads a column as any date or time type and every value is a real calendar date in `YYYYMMDD` form, `profile` now types it `datetime.date.compact_ymd` with its `strptime` transform (rule `compact_ymd_recovery`). This also recovers such columns under a `dob` or `birth_date` header, which named a hyphenated date the values then failed. One value that is not a real date, or a header that names a specific type (`zip`), leaves the column as it was. A header that names only a plain number or code (`count`, `price`, `game_id`) does not: such a column is typed as a date when every value happens to be a valid date and the model reads it as temporal.
 
 ## [0.6.71] - 2026-12-22

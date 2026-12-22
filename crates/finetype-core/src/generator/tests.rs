@@ -1120,3 +1120,34 @@ fn numeric_code_never_generates_a_naics_code() {
         }
     }
 }
+
+/// Every postal locale's samples satisfy that locale's own rule. The sample
+/// count is high because some rules exclude only a few letter pairs, such as
+/// the Dutch `SA`, `SD` and `SS`.
+#[test]
+fn test_postal_code_samples_pass_their_locale_rule() {
+    const LABEL: &str = "geography.address.postal_code";
+    let mut taxonomy = Taxonomy::from_directory("../../labels").unwrap();
+    taxonomy.compile_locale_validators();
+    let locales = taxonomy.get(LABEL).unwrap().locales.clone();
+    let mut gen = Generator::with_seed(taxonomy.clone(), 42);
+
+    let rules = taxonomy.get_locale_validators(LABEL).unwrap();
+    let mut failures = Vec::new();
+    for locale in &locales {
+        // `EN` has no rule of its own and generates US ZIP codes.
+        let rule_locale = if locale == "EN" { "EN_US" } else { locale };
+        let rule = rules
+            .get(rule_locale)
+            .unwrap_or_else(|| panic!("{locale} has no postal code rule"));
+        gen.locale = Some(locale.clone());
+        let bad: Vec<String> = (0..5000)
+            .map(|_| gen.generate_value(LABEL).unwrap())
+            .filter(|v| !rule.is_valid(v))
+            .collect();
+        if let Some(example) = bad.first() {
+            failures.push(format!("{locale}: {} of 5000, e.g. {example:?}", bad.len()));
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
