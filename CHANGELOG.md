@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The DuckDB extension built on macOS 27 loads again.** A local build with SDK 27 could fail to load with `mis-aligned LINKEDIT string pool`, because the strip step in the pinned Rust release misplaces the library's string table. Release builds for macOS no longer strip debug info, which makes the extension about 4% larger; other platforms are built as before. The published 0.6.70 and 0.6.71 extensions were built with an older SDK and load on macOS 27. The release now refuses a macOS extension that macOS would not load.
+
 ## [0.6.72] - 2026-12-23
 
 ### Changed
@@ -20,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **`generate --localized` makes Canadian and Dutch postal codes that pass their own rules, and Peru's rule accepts `CALLAO 05`.** Canadian samples drew on all 26 letters, so more than half used one their rule excludes, and Dutch samples could end in the unissued `SA`, `SD` or `SS`. Generated Canadian and Dutch addresses had the same fault and the same fix. Peru's pattern allowed a two-digit Callao district but its length limit rejected it. A test now checks every postal locale's samples against that locale's rule.
 - **`identity.person.full_name` accepts a maiden name in parentheses and a nickname in double quotes.** `Abelson, Mrs. Samuel (Hannah Wizosky)` and `McGowan, Miss. Anna "Annie"` failed the type's own pattern, so 177 of the 891 names in the Titanic passenger list counted as rejects, enough for a reader that checks a column against its label to discard a correct one. One of the 891 still fails (`Carl/Charles`). A bracket or quote that is not closed, an empty group, and a digit are still rejected.
 - **Nineteenth-century `YYYYMMDD` columns profile as dates again.** A column such as `18651115`, `18720115` came out as `representation.numeric.integer_number` with a `BIGINT` cast, because the model read it as a year and the validation veto then dropped the date. When the model reads a column as any date or time type and every value is a real calendar date in `YYYYMMDD` form, `profile` now types it `datetime.date.compact_ymd` with its `strptime` transform (rule `compact_ymd_recovery`). This also recovers such columns under a `dob` or `birth_date` header, which named a hyphenated date the values then failed. One value that is not a real date, or a header that names a specific type (`zip`), leaves the column as it was. A header that names only a plain number or code (`count`, `price`, `game_id`) does not: such a column is typed as a date when every value happens to be a valid date and the model reads it as temporal.
-- **The DuckDB extension built on macOS 27 loads again.** A local build with SDK 27 could fail to load with `mis-aligned LINKEDIT string pool`, because the strip step in the pinned Rust release misplaces the library's string table. Release builds for macOS no longer strip debug info, which makes the extension about 4% larger; other platforms are built as before. The published 0.6.70 and 0.6.71 extensions were built with an older SDK and load on macOS 27. The release now refuses a macOS extension that macOS would not load.
 
 ## [0.6.71] - 2026-12-22
 
