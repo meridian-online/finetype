@@ -3968,3 +3968,133 @@ fn full_name_pattern_holds_on_the_titanic_passenger_list() {
         .collect();
     assert_eq!(failed, ["Widegren, Mr. Carl/Charles Peter"]);
 }
+
+/// Month and weekday rules accept a name standing alone (`январь`) as well as
+/// the form CLDR uses inside a date (`января`), and nothing from another language.
+#[test]
+fn month_and_weekday_locale_rules_accept_stand_alone_names() {
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+    let months = tax
+        .get_locale_validators("datetime.component.month_name")
+        .expect("month_name locale rules");
+    for (locale, date_form, stand_alone) in [
+        ("CS", "ledna", "leden"),
+        ("EL", "Ιανουαρίου", "Ιανουάριος"),
+        ("FI", "tammikuuta", "tammikuu"),
+        ("HR", "siječnja", "siječanj"),
+        ("LT", "sausio", "sausis"),
+        ("PL", "stycznia", "styczeń"),
+        ("RU", "января", "январь"),
+        ("SK", "januára", "január"),
+        ("UK", "січня", "січень"),
+    ] {
+        assert!(months[locale].is_valid(date_form), "{locale} {date_form}");
+        assert!(
+            months[locale].is_valid(stand_alone),
+            "{locale} {stand_alone}"
+        );
+        assert!(!months[locale].is_valid("January"), "{locale} January");
+    }
+    let days = tax
+        .get_locale_validators("datetime.component.day_of_week")
+        .expect("day_of_week locale rules");
+    for ok in ["maanantai", "maanantaina", "sunnuntai"] {
+        assert!(days["FI"].is_valid(ok), "{ok}");
+    }
+    assert!(!days["FI"].is_valid("Monday"));
+}
+
+/// Phone rules accept the main landline and mobile layouts libphonenumber writes
+/// for these countries, and still reject wrong digit counts.
+#[test]
+fn phone_locale_rules_accept_libphonenumber_layouts() {
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+    let rules = tax
+        .get_locale_validators("identity.person.phone_number")
+        .expect("phone_number locale rules");
+    let cases: &[(&str, &[&str], &[&str])] = &[
+        (
+            "ES_AR",
+            &[
+                "011 15-2345-6789",
+                "+54 9 11 2345-6789",
+                "+5491123456789",
+                "011 2345-6789",
+                "02966 12-3456",
+                "(02966) 12-3456",
+                "(02966) 15-12-3456",
+                "02966 15-12-3456",
+                "+54 9 2966 12-3456",
+            ],
+            &[
+                "011 16-2345-6789",
+                "9 11 2345-6789",
+                "02966 12-345",
+                "(02966) 12-345",
+                "0(02966) 12-3456",
+                "011 15-2345-67890",
+            ],
+        ),
+        (
+            "ES_CL",
+            &[
+                "(2) 2123 4567",
+                "9 8765 4321",
+                "+56 2 2123 4567",
+                "(45) 212 3456",
+                "+56 45 212 3456",
+            ],
+            &["(45) 212 345", "(2) 2123 456", "(22) 2123 4567"],
+        ),
+        (
+            "ES_CO",
+            &["(601) 2345678", "321 1234567", "+57 601 2345678"],
+            &["(601) 234567", "(60) 2345678"],
+        ),
+        (
+            "TR",
+            &[
+                "(0212) 345 67 89",
+                "0501 234 56 78",
+                "+90 501 234 56 78",
+                "0212 345 6789",
+            ],
+            &["(0212) 345 67 8", "0501 234 56 789"],
+        ),
+        (
+            "PH",
+            &[
+                "(032) 234 5678",
+                "0905 123 4567",
+                "+63 905 123 4567",
+                "+63 32 234 5678",
+                "(02) 8123 4567",
+                "+63 2 8123 4567",
+            ],
+            &[
+                "(03) 8123 4567",
+                "(032) 234 567",
+                "(0905) 123 456",
+                "0905 1234 4567",
+            ],
+        ),
+        (
+            "TW",
+            &["0912 345 678", "+886 912 345 678", "02 2123 4567"],
+            &["0812 345 678", "0912 345 67"],
+        ),
+    ];
+    for (locale, accept, reject) in cases {
+        for ok in *accept {
+            assert!(rules[*locale].is_valid(ok), "{locale} should accept {ok}");
+        }
+        for bad in *reject {
+            assert!(
+                !rules[*locale].is_valid(bad),
+                "{locale} should reject {bad}"
+            );
+        }
+    }
+}

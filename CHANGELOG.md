@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Month and weekday names standing alone pass their locale's rule.** The Czech, Greek, Finnish, Croatian, Lithuanian, Polish, Russian, Slovak and Ukrainian `month_name` rules listed only the form used inside a date (`января`), so a column of plain month names (`январь`) failed them; both forms now pass. Finnish `day_of_week` gains `maanantai` and its siblings, and `sunnuntaina`.
+- **Phone rules for six countries accept their usual layouts.** `identity.person.phone_number` now accepts Argentine mobiles (`011 15-2345-6789`, `+54 9 11 2345-6789`), landlines with one- to four-digit area codes in Argentina, Chile and the Philippines (`(02) 8123 4567`), bracketed area codes in Colombia and Turkey (`(0212) 345 67 89`), Turkish numbers ending in two pairs, and Taiwanese mobiles (`0912 345 678`).
+- **`generate --localized` makes phone numbers and calling codes that fit their locale.** `AR` samples are now all Saudi, the country its rules check, where they mixed in other Arabic-speaking countries. Singapore samples no longer start with 7, Argentine `+54` mobiles have their full digit count, and Philippine mobiles drop the brackets used for landlines. A test now checks every locale's samples against its own rule for each type that has such rules.
+
 ## [0.6.72] - 2026-12-23
 
 ### Changed
