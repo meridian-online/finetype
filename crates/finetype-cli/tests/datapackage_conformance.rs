@@ -113,6 +113,7 @@ fn emitted_descriptor_validates_against_vendored_profile() {
             confidence: Some(0.9),
             locale: None,
             nominated: *nominated,
+            missing_values: &[],
         })
         .collect();
 
@@ -190,6 +191,7 @@ fn every_field_type_format_round_trips_to_the_map() {
             confidence: None,
             locale: None,
             nominated: *nominated,
+            missing_values: &[],
         })
         .collect();
 
@@ -267,6 +269,7 @@ fn descriptor_over(labels: &[(String, String)], taxonomy: &Taxonomy) -> serde_js
             confidence: Some(0.9),
             locale: None,
             nominated: false,
+            missing_values: &[],
         })
         .collect();
     emit_datapackage(&cols, &meta(), taxonomy, 32)
@@ -454,6 +457,7 @@ fn boolean_initials_declares_its_true_and_false_values() {
         confidence: Some(0.9),
         locale: None,
         nominated: false,
+        missing_values: &[],
     }];
     let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
     let field = &descriptor["resources"][0]["schema"]["fields"][0];
@@ -481,6 +485,7 @@ fn boolean_initials_declares_its_true_and_false_values() {
         confidence: Some(0.9),
         locale: None,
         nominated: false,
+        missing_values: &[],
     }];
     let d = emit_datapackage(&cols, &meta(), &taxonomy, 32);
     let f = &d["resources"][0]["schema"]["fields"][0];
@@ -505,6 +510,7 @@ fn boolean_terms_declares_its_true_and_false_values() {
         confidence: Some(0.9),
         locale: None,
         nominated: false,
+        missing_values: &[],
     }];
     let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
     let field = &descriptor["resources"][0]["schema"]["fields"][0];
@@ -539,6 +545,50 @@ fn boolean_terms_declares_its_true_and_false_values() {
 
     let schema = vendored_profile();
     let validator = jsonschema::validator_for(&schema).expect("compile vendored profile");
+    let errors: Vec<String> = validator
+        .iter_errors(&descriptor)
+        .map(|e| format!("{} at {}", e, e.instance_path()))
+        .collect();
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
+}
+
+/// A token the profile counted as missing is declared on its own field, beside
+/// the empty string that a field-level list would otherwise stop covering. A
+/// neighbouring field where the same token is a value declares nothing.
+#[test]
+fn tokens_counted_as_missing_are_declared_on_their_field_only() {
+    let taxonomy = Taxonomy::embedded().expect("embedded taxonomy");
+    let dates: Vec<String> = vec!["2024-01-05".into(), "2024-01-06".into()];
+    let continents: Vec<String> = vec!["NA".into(), "EU".into(), "AS".into()];
+    let column = |name, label, values, missing_values| DatapackageColumn {
+        name,
+        label,
+        values,
+        confidence: Some(0.9),
+        locale: None,
+        nominated: false,
+        missing_values,
+    };
+    let cols = [
+        column("visit_date", "datetime.date.iso", &dates[..], &["NA"][..]),
+        column(
+            "continent",
+            "geography.location.continent",
+            &continents[..],
+            &[][..],
+        ),
+    ];
+    let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
+    let schema = &descriptor["resources"][0]["schema"];
+    assert_eq!(
+        schema["fields"][0]["missingValues"],
+        serde_json::json!(["", "NA"])
+    );
+    assert!(schema["fields"][1].get("missingValues").is_none());
+    assert!(schema.get("missingValues").is_none());
+
+    let profile = vendored_profile();
+    let validator = jsonschema::validator_for(&profile).expect("compile vendored profile");
     let errors: Vec<String> = validator
         .iter_errors(&descriptor)
         .map(|e| format!("{} at {}", e, e.instance_path()))

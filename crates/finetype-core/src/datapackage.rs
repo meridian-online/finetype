@@ -57,6 +57,11 @@ pub struct DatapackageColumn<'a> {
     /// declaration from a guess has to treat both the same way, which is what
     /// the marker exists to prevent.
     pub nominated: bool,
+    /// Tokens the caller counted as missing in this column and left out of
+    /// `values`, such as `NA` in a date column. The field declares them, with
+    /// the empty string, as its `missingValues`. Leave it empty when only empty
+    /// cells are missing: that is the Table Schema default.
+    pub missing_values: &'a [&'a str],
 }
 
 /// Resource-level metadata for the single Data Resource. Computed by the caller
@@ -299,6 +304,15 @@ fn field_object(col: &DatapackageColumn<'_>, taxonomy: &Taxonomy, enum_threshold
         field.insert("format".into(), json!(fmt));
     }
 
+    // `values` leaves these tokens out, so the type and constraints below do not
+    // allow for them and a reader has to be told. A field's own list replaces
+    // the default rather than adding to it, hence the empty string.
+    if !col.missing_values.is_empty() {
+        let mut tokens = vec![""];
+        tokens.extend(col.missing_values);
+        field.insert("missingValues".into(), json!(tokens));
+    }
+
     // A boolean whose values are not the spec's defaults declares its own.
     if ftype == "boolean" {
         if let Some(t) = &published.true_values {
@@ -517,6 +531,7 @@ test.display.shown:
             confidence: Some(0.9),
             locale: None,
             nominated: false,
+            missing_values: &[],
         }];
         let dp = emit_datapackage(&cols, &meta(), &test_taxonomy(), 32);
         dp["resources"][0]["schema"]["fields"][0].clone()
@@ -554,6 +569,7 @@ test.display.shown:
                 confidence: Some(0.875), // exactly representable → stable rounding
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "d",
@@ -562,6 +578,7 @@ test.display.shown:
                 confidence: Some(0.5),
                 locale: Some("UNIVERSAL"), // sentinel → omitted
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "mystery",
@@ -570,6 +587,7 @@ test.display.shown:
                 confidence: None,
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
         ];
         let dp = emit_datapackage(&cols, &meta(), &tax, 32);
@@ -634,6 +652,7 @@ test.display.shown:
             confidence: None,
             locale: None,
             nominated: false,
+            missing_values: &[],
         }];
         let dp = emit_datapackage(&cols, &m, &tax, 32);
         assert!(dp["resources"][0].get("encoding").is_none());
@@ -707,6 +726,7 @@ test.display.shown:
             confidence: Some(0.9),
             locale: None,
             nominated: false,
+            missing_values: &[],
         }];
         let dp = emit_datapackage(&cols, &meta(), &tax, 32);
         let field = &dp["resources"][0]["schema"]["fields"][0];
@@ -851,6 +871,7 @@ test.display.shown:
             confidence: Some(0.42),
             locale: Some("EN_US"),
             nominated: true,
+            missing_values: &[],
         }];
         let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
         let field = &descriptor["resources"][0]["schema"]["fields"][0];
@@ -883,6 +904,7 @@ test.display.shown:
                 confidence: Some(0.95),
                 locale: Some("EN_US"),
                 nominated: false,
+                missing_values: &[],
             }],
             &meta(),
             &taxonomy,
@@ -901,6 +923,7 @@ test.display.shown:
                 confidence: Some(0.95),
                 locale: Some("EN_US"),
                 nominated: true,
+                missing_values: &[],
             }],
             &meta(),
             &taxonomy,
@@ -931,6 +954,7 @@ test.display.shown:
             confidence: None,
             locale: None,
             nominated: true,
+            missing_values: &[],
         }];
         let descriptor = emit_datapackage(&cols, &meta(), &taxonomy, 32);
         let field = &descriptor["resources"][0]["schema"]["fields"][0];
@@ -967,6 +991,7 @@ test.display.shown:
                     confidence: Some(0.9),
                     locale: None,
                     nominated,
+                    missing_values: &[],
                 },
                 DatapackageColumn {
                     name: "observed_on",
@@ -975,6 +1000,7 @@ test.display.shown:
                     confidence: Some(0.9),
                     locale: None,
                     nominated: false,
+                    missing_values: &[],
                 },
             ];
             emit_datapackage(&cols, &meta(), &taxonomy, 32)
@@ -1024,6 +1050,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "second_ts",
@@ -1032,6 +1059,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "mixed_ts",
@@ -1040,6 +1068,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
         ];
         let pkg = emit_datapackage(&cols, &meta(), &taxonomy, 32);
@@ -1079,6 +1108,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "rfc_mixed",
@@ -1087,6 +1117,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
             DatapackageColumn {
                 name: "clf_mixed",
@@ -1095,6 +1126,7 @@ test.display.shown:
                 confidence: Some(0.99),
                 locale: None,
                 nominated: false,
+                missing_values: &[],
             },
         ];
         let pkg = emit_datapackage(&cols, &meta(), &taxonomy, 32);

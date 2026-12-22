@@ -902,9 +902,12 @@ pub(crate) fn cmd_profile(
             .collect::<anyhow::Result<Vec<_>>>()?;
 
         // The schema and datapackage outputs read the values again, so a column
-        // whose `NA` cells are missing must not hand them over as values.
+        // whose `NA` cells are missing must not hand them over as values. The
+        // datapackage output also declares which columns those are.
         let mut profiles: Vec<ColProfile> = Vec::with_capacity(profiled.len());
+        let mut na_is_missing: Vec<bool> = Vec::with_capacity(profiled.len());
         for (i, (profile, kept_values)) in profiled.into_iter().enumerate() {
+            na_is_missing.push(kept_values.is_some());
             if let Some(values) = kept_values {
                 columns[i] = values;
             }
@@ -1222,6 +1225,7 @@ pub(crate) fn cmd_profile(
                             confidence: Some(p.confidence),
                             locale: p.detected_locale.as_deref(),
                             nominated: p.nominated,
+                            missing_values: if na_is_missing[i] { &[NA_TOKEN] } else { &[] },
                         }
                     })
                     .collect();
