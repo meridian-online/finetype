@@ -170,8 +170,9 @@ A LIBRARY MACOS REFUSES
 
     So a misaligned table is refused with SDK 27.0 or later, or with no SDK
     recorded, and reported but passed with an older one: v0.6.71 for osx_arm64
-    is such a build, and it loads. No macOS runner loads a release artefact
-    before it is published, so this reading of its bytes is what stands there.
+    is such a build, and it loads. The release build tests osx_arm64 on macOS 15,
+    which does not enforce the alignment, and does not test osx_amd64 at all, so
+    this reading of the bytes is what catches it before publication.
 
 USAGE
     scripts/check_extension_stamp.py --artifact F [--artifact F ...] --tag TAG
