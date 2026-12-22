@@ -53,6 +53,9 @@ which is why each has its own exit code rather than a shared 1:
         With --release-tags-from REMOTE, a stamp that is a release tag pointing
         at SHA passes too. See A TAG THAT LANDS MID-BUILD.
 
+    Both of the above also refuse a macOS artefact that macOS would not load
+    (exit 10). See A LIBRARY MACOS REFUSES.
+
     --artifact FILE --load          (exit 7)
         The version the extension reports AT RUN TIME and the version in its
         trailer, read off ONE artefact in ONE DuckDB session. `finetype_version()`
@@ -157,6 +160,20 @@ A TAG THAT LANDS MID-BUILD
     nowhere else. The tag is compared verbatim, `v` included, because verbatim
     is how the autodetection writes it -- a bare `0.6.71` was read from a file.
 
+A LIBRARY MACOS REFUSES
+    macOS 27 does not load a library whose symbol string table starts off an
+    8-byte boundary, when the library records SDK 27.0 or later: `mis-aligned
+    LINKEDIT string pool`. The strip step in Rust before 1.98 can produce one,
+    and whether it does depends on the build's contents, so one good build says
+    nothing about the next. Measured on macOS 27.2.1 with one misaligned library
+    and only its recorded SDK changed: 15.5 and 26.5 load, 27.0 and 27.2 do not.
+
+    So a misaligned table is refused with SDK 27.0 or later, or with no SDK
+    recorded, and reported but passed with an older one: v0.6.71 for osx_arm64
+    is such a build, and it loads. The release build tests osx_arm64 on macOS 15,
+    which does not enforce the alignment, and does not test osx_amd64 at all, so
+    this reading of the bytes is what catches it before publication.
+
 USAGE
     scripts/check_extension_stamp.py --artifact F [--artifact F ...] --tag TAG
     scripts/check_extension_stamp.py --artifact F [--artifact F ...] --expect-commit SHA
@@ -179,6 +196,7 @@ EXIT CODES
     7  a loaded extension's run-time version disagrees with its own trailer
     8  the release path no longer invokes this gate where it has to
     9  the release path invokes this gate and does not survive being run
+    10 a macOS artefact is one macOS refuses to load, or is not a Mach-O library
 """
 
 
@@ -191,6 +209,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -242,6 +261,7 @@ EXIT_NO_REGENERATION = 6
 EXIT_RUNTIME_DISAGREES = 7
 EXIT_UNWIRED = 8
 EXIT_REHEARSAL = 9
+EXIT_MACOS_REFUSES = 10
 
 # The name DuckDB has to see. It derives the init symbol it dlsyms from the FILE
 # NAME, stemming at the FIRST dot -- so
@@ -316,6 +336,78 @@ def stamp_fields(path: Path) -> dict[str, str]:
         "duckdb_version": field(OFF_DUCKDB_VERSION),
         "platform": field(OFF_PLATFORM),
     }
+
+
+# The Mach-O fields the macOS check reads, from <mach-o/loader.h>.
+MACHO_MAGIC_64 = 0xFEEDFACF
+MACHO_HEADER_LEN = 32
+LC_SYMTAB = 0x2
+LC_VERSION_MIN_MACOSX = 0x24
+LC_BUILD_VERSION = 0x32
+# The first SDK whose libraries macOS holds to the alignment.
+ALIGNMENT_ENFORCED_SDK = (27, 0)
+
+
+def macho_strings(data: bytes) -> tuple[int, tuple[int, int] | None]:
+    """The string table's file offset and the SDK version a Mach-O file records.
+
+    Raises ValueError for anything but a thin little-endian 64-bit Mach-O with a
+    symbol table, which is every macOS build this project ships.
+    """
+    stroff: int | None = None
+    sdk: int | None = None
+    try:
+        magic, _, _, _, ncmds, _, _, _ = struct.unpack_from("<8I", data)
+        if magic != MACHO_MAGIC_64:
+            raise ValueError("not a thin 64-bit Mach-O file")
+        at = MACHO_HEADER_LEN
+        for _ in range(ncmds):
+            cmd, size = struct.unpack_from("<2I", data, at)
+            if cmd == LC_SYMTAB:
+                (stroff,) = struct.unpack_from("<I", data, at + 16)
+            elif cmd == LC_BUILD_VERSION:
+                (sdk,) = struct.unpack_from("<I", data, at + 16)
+            elif cmd == LC_VERSION_MIN_MACOSX:
+                (sdk,) = struct.unpack_from("<I", data, at + 12)
+            at += size
+    except struct.error as exc:
+        raise ValueError(f"truncated Mach-O file: {exc}") from None
+    if stroff is None:
+        raise ValueError("a Mach-O file with no symbol table")
+    return stroff, None if sdk is None else (sdk >> 16, sdk >> 8 & 0xFF)
+
+
+def check_macos_loads(artifacts: list[Path]) -> list[str]:
+    """No macOS artefact is one macOS refuses. See A LIBRARY MACOS REFUSES."""
+    lines: list[str] = []
+    for path in artifacts:
+        if not stamp_fields(path)["platform"].startswith("osx_"):
+            continue
+        try:
+            stroff, sdk = macho_strings(path.read_bytes())
+        except ValueError as exc:
+            raise Refused(
+                EXIT_MACOS_REFUSES, f"{path} is stamped for macOS and is {exc}"
+            ) from None
+        built = "no recorded SDK" if sdk is None else f"SDK {sdk[0]}.{sdk[1]}"
+        if stroff % 8 == 0:
+            lines.append(f"   {path.name}: string table aligned, {built}")
+        elif sdk is not None and sdk < ALIGNMENT_ENFORCED_SDK:
+            lines.append(
+                f"   {path.name}: string table at {stroff:#x} is not 8-byte aligned; "
+                f"macOS accepts that from {built}, and not from SDK 27.0 or later"
+            )
+        else:
+            raise Refused(
+                EXIT_MACOS_REFUSES,
+                f"{path}: macOS 27 will not load this library. Its string table is at "
+                f"file offset {stroff:#x}, which is not 8-byte aligned, and it was built "
+                f"with {built}.\n"
+                "    Rust before 1.98 leaves it so when it strips debug info. Check that "
+                ".cargo/config.toml still passes `-Cstrip=none` for macOS and that no "
+                "RUSTFLAGS in the build replaces it.",
+            )
+    return lines
 
 
 def core(version: str) -> str:
@@ -1754,6 +1846,47 @@ def self_test(artifact: Path) -> int:
             "--artifact", arg("twotags"), "--tag", "v1.4.7"],
             EXIT_STAMP_DISAGREES, "more than one line")
 
+        # ── A library macOS refuses. Synthetic, because the proof has to run on
+        #    Linux: a Mach-O header and the two load commands the check reads,
+        #    under a real trailer. ─────────────────────────────────────────────
+        def macho(key: str, stroff: int, sdk: tuple[int, int] | None) -> str:
+            commands = [struct.pack("<6I", LC_SYMTAB, 24, 0, 0, stroff, 0)]
+            if sdk is not None:
+                packed = sdk[0] << 16 | sdk[1] << 8
+                commands.append(struct.pack("<6I", LC_BUILD_VERSION, 24, 1, 11 << 16, packed, 0))
+            body = b"".join(commands)
+            header = struct.pack(
+                "<8I", MACHO_MAGIC_64, 0x0100000C, 0, 6, len(commands), len(body), 0, 0)
+            return raw_macos(key, header + body)
+
+        def raw_macos(key: str, content: bytes) -> str:
+            source = tmp_path / f"{key}.bin"
+            source.write_bytes(content)
+            out = tmp_path / key / CANONICAL_NAME
+            out.parent.mkdir()
+            _stamp(source, out, "1.4.7", base, "osx_arm64")
+            return str(out)
+
+        misaligned_new = macho("macho-misaligned-27", 0x9F308C, (27, 0))
+        case("a macOS build with an aligned string table", [
+            "--artifact", macho("macho-aligned", 0x9F3088, (27, 2)), "--tag", "v1.4.7"],
+            EXIT_OK, "string table aligned")
+        case("a misaligned macOS build from an SDK macOS does not hold to it", [
+            "--artifact", macho("macho-misaligned-26", 0x9F308C, (26, 5)), "--tag", "v1.4.7"],
+            EXIT_OK, "is not 8-byte aligned")
+        case("a misaligned macOS build from SDK 27", [
+            "--artifact", misaligned_new, "--tag", "v1.4.7"],
+            EXIT_MACOS_REFUSES, "0x9f308c")
+        case("...and among good artefacts", [
+            "--artifact", arg("bare"), "--artifact", misaligned_new, "--tag", "v1.4.7"],
+            EXIT_MACOS_REFUSES, "0x9f308c")
+        case("a misaligned macOS build that records no SDK", [
+            "--artifact", macho("macho-no-sdk", 0x9F308C, None), "--tag", "v1.4.7"],
+            EXIT_MACOS_REFUSES, "no recorded SDK")
+        case("a macOS stamp on something that is not a Mach-O library", [
+            "--artifact", raw_macos("macho-not", b"\x7fELF" + bytes(64)), "--tag", "v1.4.7"],
+            EXIT_MACOS_REFUSES, "not a thin 64-bit Mach-O")
+
         # ── The untagged expectation, which is what every pull request build
         #    of this repository is checked against. The committed literal is
         #    refused here too, which is what makes the fix observable without
@@ -2499,6 +2632,7 @@ def main(argv: list[str] | None = None) -> int:
                 reported += check_against_commit(
                     args.artifact, args.expect_commit, args.root, args.release_tags_from
                 )
+            reported += check_macos_loads(args.artifact)
             did_something = True
 
         if not did_something:

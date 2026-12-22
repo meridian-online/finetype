@@ -2,3 +2,12 @@
 # external MSVC runtime dependency (community-extensions build contract).
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-Ctarget-feature=+crt-static"]
+
+# No debug-info stripping on macOS. Cargo's release default runs rust-objcopy
+# after linking, and before Rust 1.98 that can leave the string table of a library
+# 4-byte aligned. macOS 27 refuses such a library when it was built with SDK 27 or
+# later: "mis-aligned LINKEDIT string pool". Remove this, the Makefile's
+# CARGO_PROFILE_RELEASE_STRIP and the one in release.yml once rust-toolchain.toml
+# is at 1.98 or later.
+[target.'cfg(target_vendor = "apple")']
+rustflags = ["-Cstrip=none"]

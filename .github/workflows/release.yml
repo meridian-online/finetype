@@ -87,6 +87,13 @@ jobs:
         if: matrix.cross
         run: cargo install cross --git https://github.com/cross-rs/cross
 
+      # Keeps proc macros loadable on SDK 27 and later. See .cargo/config.toml,
+      # whose flags do not reach them under `--target`. A step of its own so that
+      # the other platforms keep whatever Cargo does by default.
+      - name: Turn off debug-info stripping on macOS
+        if: contains(matrix.target, 'apple')
+        run: echo "CARGO_PROFILE_RELEASE_STRIP=none" >> "$GITHUB_ENV"
+
       - name: Build
         shell: bash
         run: |
