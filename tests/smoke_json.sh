@@ -70,7 +70,7 @@ output=$("$FINETYPE" profile -f "$FIXTURES/empty_arrays.json" 2>/dev/null)
 assert_contains "empty array: name still profiled" "$output" "name"
 assert_contains "empty array: email still profiled" "$output" "email"
 # Empty arrays should not produce a path (no values to classify)
-if echo "$output" | grep -q "hobbies"; then
+if grep -q "hobbies" <<<"$output"; then
     # If it appears, it should be unknown (no values)
     pass "empty array: hobbies handled (present but likely unknown)"
 else

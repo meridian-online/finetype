@@ -52,7 +52,7 @@ OUT=$("$FINETYPE" infer -i "192.168.1.1" --mode column 2>/dev/null)
 assert_contains "IPv4 classified" "$OUT" "ip_v4"
 
 OUT=$("$FINETYPE" infer -i "https://example.com" --mode column 2>/dev/null)
-if echo "$OUT" | grep -qF "url" || echo "$OUT" | grep -qF "uri"; then
+if grep -qF "url" <<<"$OUT" || grep -qF "uri" <<<"$OUT"; then
     pass "URL classified"
 else
     fail "URL classified" "expected output to contain 'url' or 'uri', got '$OUT'"
@@ -111,7 +111,7 @@ assert_contains "json has samples_used field" "$OUT" '"samples_used"'
 
 # CSV output
 OUT=$("$FINETYPE" infer -i "https://example.com" --mode column -o csv 2>/dev/null)
-if echo "$OUT" | grep -qF "url" || echo "$OUT" | grep -qF "uri"; then
+if grep -qF "url" <<<"$OUT" || grep -qF "uri" <<<"$OUT"; then
     pass "csv contains url label"
 else
     fail "csv contains url label" "expected 'url' or 'uri', got '$OUT'"
@@ -150,12 +150,12 @@ cp "$FINETYPE" "$TMPBIN"
 chmod +x "$TMPBIN"
 
 OUT=$("$TMPBIN" infer -i "https://example.com" --mode column 2>/dev/null) || true
-if echo "$OUT" | grep -qiE "url|uri"; then
+if grep -qiE "url|uri" <<<"$OUT"; then
     pass "binary works from /tmp without models/ dir"
 else
     # Check if it failed with model error
     ERR=$("$TMPBIN" infer -i "https://example.com" --mode column 2>&1) || true
-    if echo "$ERR" | grep -qi "model\|taxonomy\|not found"; then
+    if grep -qi "model\|taxonomy\|not found" <<<"$ERR"; then
         fail "binary works from /tmp without models/ dir" "model not embedded: $ERR"
     else
         fail "binary works from /tmp without models/ dir" "unexpected output: $OUT / $ERR"
@@ -169,7 +169,7 @@ cp "$FINETYPE" "$TMPBIN2"
 chmod +x "$TMPBIN2"
 
 OUT=$(printf "john@example.com\njane@test.org\nbob@company.io\n" | "$TMPBIN2" infer --mode column 2>/dev/null) || true
-if echo "$OUT" | grep -qi "email"; then
+if grep -qi "email" <<<"$OUT"; then
     pass "column mode works from /tmp without models/ dir"
 else
     fail "column mode works from /tmp without models/ dir" "got: $OUT"
@@ -185,7 +185,7 @@ Bob Wilson,bob@company.io,45
 CSVEOF
 
 OUT=$("$TMPBIN2" profile -f "$TMPCSV" 2>/dev/null) || true
-if echo "$OUT" | grep -qi "email\|Column Profile"; then
+if grep -qi "email\|Column Profile" <<<"$OUT"; then
     pass "profile works from /tmp without models/ dir"
 else
     ERR=$("$TMPBIN2" profile -f "$TMPCSV" 2>&1) || true
@@ -199,7 +199,7 @@ cp "$FINETYPE" "$TMPBIN3"
 chmod +x "$TMPBIN3"
 
 OUT=$("$TMPBIN3" taxonomy 2>/dev/null) || true
-if echo "$OUT" | grep -qi "Total labels"; then
+if grep -qi "Total labels" <<<"$OUT"; then
     pass "taxonomy works from /tmp without labels/ dir"
 else
     ERR=$("$TMPBIN3" taxonomy 2>&1) || true
