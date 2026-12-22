@@ -136,6 +136,8 @@ cargo run -p finetype-build-tools --bin append-duckdb-metadata -- \
 
 The metadata format follows DuckDB's extension specification: a custom section (`duckdb_signature`) carrying platform, version, and ABI type fields, plus 256 bytes reserved for signing.
 
+**Stripping is off on macOS.** Cargo strips debug info from a release build by default, and on macOS it does so with `rust-objcopy`. Before Rust 1.98 that can leave the library's string table off an 8-byte boundary ([rust-lang/rust#157750](https://github.com/rust-lang/rust/issues/157750)), and macOS 27 refuses to load such a library when it was built with SDK 27 or later: `mis-aligned LINKEDIT string pool`. So `.cargo/config.toml` passes `-Cstrip=none` for macOS targets. The `Makefile` and the macOS jobs of `release.yml` also set `CARGO_PROFILE_RELEASE_STRIP=none`, because a build with `--target` does not pass those flags to proc macros, which macOS can refuse in the same way. The macOS extension grows by about 4%, and other platforms build as before. Setting `RUSTFLAGS` replaces the flags in `.cargo/config.toml`, so add `-Cstrip=none` to it on a Mac. Remove all three when `rust-toolchain.toml` reaches 1.98.
+
 ### 2. Community-extensions build contract (extension-ci-tools)
 
 This is the path `duckdb/community-extensions` CI uses when it rebuilds the registered extension. It is driven by the vendored `extension-ci-tools` submodule (pinned to the head of its `v2.0-cyanoptera` branch on 2026-10-22, since it has no tag for DuckDB 2.0) plus the `configure/` directory and the contract targets in the root `Makefile`. It needs Python 3 (for the venv + metadata script) and a Rust toolchain.

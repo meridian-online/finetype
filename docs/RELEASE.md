@@ -19,6 +19,8 @@ A pull request, a push to `main` and a scheduled workflow start no job on a GitH
 
 The project owner ruled this on 2026-11-18. GitHub's free plan runs at most five macOS jobs at a time across the whole organisation, and every other repository's runs queue behind them. Every development session already builds and tests on a Mac, so hosted CI covers Linux and Windows and the macOS check is local. A change that only breaks the macOS build therefore shows up on the developer's Mac or, failing that, on the release tag, before anything is published.
 
+No macOS runner loads the extension before it is published. `scripts/check_extension_stamp.py` reads the macOS binaries' bytes instead, on the tag, and refuses one that macOS 27 would not load because its string table is misaligned (exit 10). It passes a misaligned library built with an SDK older than 27.0, which macOS accepts, and says so. Command-line binaries are not checked: macOS runs a misaligned executable.
+
 ## What a release tag must be
 
 A pushed tag starts a release only when it is `v` followed by three dot-separated numbers, such as `v0.6.63`. Both `release.yml` and `MainDistributionPipeline.yml` filter their tag trigger on `v[0-9]+.[0-9]+.[0-9]+`, so a tag such as `v19-train-state` or `v0.7.0-rc1` starts neither workflow.

@@ -89,6 +89,11 @@ jobs:
 
       - name: Build
         shell: bash
+        env:
+          # `none` on macOS keeps proc macros loadable on SDK 27 and later; see
+          # .cargo/config.toml, whose flags do not reach them under `--target`.
+          # `debuginfo` is what Cargo does by default in a release build.
+          CARGO_PROFILE_RELEASE_STRIP: ${{ contains(matrix.target, 'apple') && 'none' || 'debuginfo' }}
         run: |
           if [ "${{ matrix.cross }}" = "true" ]; then
             cross build --release --target ${{ matrix.target }} -p finetype-cli

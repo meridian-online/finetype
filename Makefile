@@ -5,6 +5,13 @@ SHELL := /bin/bash
 TAXONOMY_DIR   := labels
 EXTENSION      := target/release/finetype.duckdb_extension
 
+# .cargo/config.toml turns stripping off for macOS targets. With `--target`, which
+# the community-extensions build passes, its flags do not reach proc macros, and
+# macOS can refuse to load a stripped proc macro too. The profile setting does.
+ifeq ($(shell uname -s),Darwin)
+export CARGO_PROFILE_RELEASE_STRIP := none
+endif
+
 # ─── Dataset paths (override via env vars or eval/config.env) ────
 # These defaults match eval/config.env. Export env vars to override.
 GITTABLES_DIR  ?= $(HOME)/datasets/gittables
