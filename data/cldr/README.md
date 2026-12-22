@@ -90,12 +90,16 @@ enumerations (7 values per locale) for 6 locales (EN, FR, DE, ES, IT, PT).
 Sourced from `cldr-json/cldr-dates-full/main/{locale}/ca-gregorian.json`,
 wide format sections. Added.
 
+CS, EL, FI, HR, LT, PL, RU, SK and UK month names, and FI weekday names, also list
+the wide `stand-alone` form where it differs from the `format` one (`январь` beside
+`января`).
+
 ### Refreshing Enumerations
 
 If CLDR updates month/day names:
 
 1. Check the [cldr-json repository](https://github.com/unicode-org/cldr-json) for changes
-2. Extract wide-format month/day names from `cldr-dates-full/main/{locale}/ca-gregorian.json`
+2. Extract the wide `format` and `stand-alone` month/day names from `cldr-dates-full/main/{locale}/ca-gregorian.json`
 3. Update `validation_by_locale` enum entries in `labels/definitions_datetime.yaml`
 4. Run `cargo test` and `cargo run -- check` to verify alignment
 

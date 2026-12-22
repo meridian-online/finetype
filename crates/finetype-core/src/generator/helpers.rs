@@ -841,52 +841,17 @@ impl Generator {
                 }
             }
             "AR" => {
-                // Arabic locale covers Saudi Arabia, UAE, Egypt
-                let region = self.rng.gen_range(0..3);
-                match region {
-                    0 => {
-                        // Saudi Arabia: mobile 05A AAA AAAA
-                        let p = self.rng.gen_range(50..59);
-                        let a = self.rng.gen_range(100..999);
-                        let b = self.rng.gen_range(1000..9999);
-                        Ok(match fmt {
-                            PhoneFmt::National => {
-                                format!("0{:02} {:03} {:04}", p, a, b)
-                            }
-                            PhoneFmt::International => {
-                                format!("+966 {:02} {:03} {:04}", p, a, b)
-                            }
-                            PhoneFmt::E164 => format!("+966{:02}{:03}{:04}", p, a, b),
-                        })
+                // Saudi Arabia, the country the AR rule validates: mobile 05A AAA AAAA
+                let p = self.rng.gen_range(50..59);
+                let a = self.rng.gen_range(100..999);
+                let b = self.rng.gen_range(1000..9999);
+                Ok(match fmt {
+                    PhoneFmt::National => format!("0{:02} {:03} {:04}", p, a, b),
+                    PhoneFmt::International => {
+                        format!("+966 {:02} {:03} {:04}", p, a, b)
                     }
-                    1 => {
-                        // UAE: mobile 050 AAA AAAA
-                        let p = self.rng.gen_range(50..56);
-                        let a = self.rng.gen_range(100..999);
-                        let b = self.rng.gen_range(1000..9999);
-                        Ok(match fmt {
-                            PhoneFmt::National => {
-                                format!("0{:02} {:03} {:04}", p, a, b)
-                            }
-                            PhoneFmt::International => {
-                                format!("+971 {:02} {:03} {:04}", p, a, b)
-                            }
-                            PhoneFmt::E164 => format!("+971{:02}{:03}{:04}", p, a, b),
-                        })
-                    }
-                    _ => {
-                        // Egypt: mobile 010 AAAAAAAA
-                        let p = self.rng.gen_range(10..15);
-                        let a = self.rng.gen_range(10000000..99999999);
-                        Ok(match fmt {
-                            PhoneFmt::National => format!("0{:02} {:08}", p, a),
-                            PhoneFmt::International => {
-                                format!("+20 {:02} {:08}", p, a)
-                            }
-                            PhoneFmt::E164 => format!("+20{:02}{:08}", p, a),
-                        })
-                    }
-                }
+                    PhoneFmt::E164 => format!("+966{:02}{:03}{:04}", p, a, b),
+                })
             }
             "PT_BR" => {
                 // Brazil: (AA) AAAAA-AAAA
@@ -953,8 +918,9 @@ impl Generator {
                 })
             }
             "SG" => {
-                // Singapore: AAAA AAAA
-                let a = self.rng.gen_range(6000..9999);
+                // Singapore: AAAA AAAA, starting 6 (landline), 8 or 9 (mobile)
+                let lead = [6, 8, 9][self.rng.gen_range(0..3)];
+                let a = lead * 1000 + self.rng.gen_range(100..999);
                 let b = self.rng.gen_range(1000..9999);
                 Ok(match fmt {
                     PhoneFmt::National => format!("{:04} {:04}", a, b),
@@ -963,13 +929,13 @@ impl Generator {
                 })
             }
             "PH" => {
-                // Philippines: 0AAA AAA AAAA
+                // Philippines: mobile 0AAA AAA AAAA (only landlines bracket the area code)
                 let a = self.rng.gen_range(900..999);
                 let b = self.rng.gen_range(100..999);
                 let c = self.rng.gen_range(1000..9999);
                 Ok(match fmt {
                     PhoneFmt::National => {
-                        format!("(0{:03}) {:03} {:04}", a, b, c)
+                        format!("0{:03} {:03} {:04}", a, b, c)
                     }
                     PhoneFmt::International => {
                         format!("+63 {:03} {:03} {:04}", a, b, c)
@@ -1244,7 +1210,7 @@ impl Generator {
                     PhoneFmt::International => {
                         format!("+54 9 11 {:04}-{:04}", a, b)
                     }
-                    PhoneFmt::E164 => format!("+5491{:04}{:04}", a, b),
+                    PhoneFmt::E164 => format!("+54911{:04}{:04}", a, b),
                 })
             }
             "FI" => {

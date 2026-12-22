@@ -336,17 +336,17 @@ identity.person.phone_number:
       maxLength: 35
     ES_AR:
       type: string
-      pattern: "^(\\+?54[\\s\\-./\u2013]*)?0?\\(?\\d{2,4}\\)?[\\s\\-./\u2013]*\\d{3,4}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?54[\\s\\-./\u2013]*(9[\\s\\-./\u2013]*)?)?(0?\\(?\\d{2,4}\\)?([\\s\\-./\u2013]+15)?[\\s\\-./\u2013]*\\d{3,4}|(0?\\(?|\\(0)[23]\\d{3}\\)?([\\s\\-./\u2013]+15)?[\\s\\-./\u2013]*\\d{2})[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_CL:
       type: string
-      pattern: "^(\\+?56[\\s\\-./\u2013]*)?\\d([\\s\\-./\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?56[\\s\\-./\u2013]*)?(\\(?\\d\\)?[\\s\\-./\u2013]*\\d{4}|\\(?[3-8]\\d\\)?[\\s\\-./\u2013]*\\d{3})[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     ES_CO:
       type: string
-      pattern: "^(\\+?57[\\s\\-./\u2013]*)?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?57[\\s\\-./\u2013]*)?\\(?\\d{3}\\)?([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ES_PE:
@@ -396,7 +396,7 @@ identity.person.phone_number:
       maxLength: 35
     TR:
       type: string
-      pattern: "^(\\+?90[\\s\\-./\u2013]*)?0?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?90[\\s\\-./\u2013]*)?\\(?0?\\d{3}\\)?[\\s\\-./\u2013]*\\d{3}([\\s\\-./\u2013]*\\d{2}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     IL:
@@ -421,7 +421,7 @@ identity.person.phone_number:
       maxLength: 35
     PH:
       type: string
-      pattern: "^(\\+?63[\\s\\-./\u2013]*)?0?\\d{3}([\\s\\-./\u2013]*\\d{3}){1}[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?63[\\s\\-./\u2013]*)?(\\(?0?2\\)?[\\s\\-./\u2013]*\\d{4}|\\(?0?([3-8]\\d|\\d{3})\\)?[\\s\\-./\u2013]*\\d{3})[\\s\\-./\u2013]*\\d{4}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 10
       maxLength: 35
     ID:
@@ -431,7 +431,7 @@ identity.person.phone_number:
       maxLength: 35
     TW:
       type: string
-      pattern: "^(\\+?886[\\s\\-./\u2013]*)?0?\\d([\\s\\-./\u2013]*\\d{4}){2}(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
+      pattern: "^(\\+?886[\\s\\-./\u2013]*)?0?(\\d([\\s\\-./\u2013]*\\d{4}){2}|9\\d{2}([\\s\\-./\u2013]*\\d{3}){2})(\\s*(ext\\.?|Ext\\.?|x|#)\\s*\\d{1,5})?(\\s*(Work|Cell|Fax|Home|Office))?$"
       minLength: 9
       maxLength: 35
     NZ:
