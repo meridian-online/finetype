@@ -56,6 +56,11 @@
 //!      validate alongside Recommendation 16's 2-9 codes. The 2-letter country
 //!      prefix and 5-character uppercase ASCII length are unchanged.
 //!
+//!   8. `identity.person.full_name`: a name may be followed by a maiden or birth
+//!      name in parentheses or a nickname in double quotes, as passenger lists
+//!      and registers write them. Each group must be closed, hold name
+//!      characters and follow a name, so a stray bracket or quote still rejects.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -3890,4 +3895,76 @@ fn postal_code_peru_accepts_two_digit_callao_districts() {
     for bad in ["CALLAO 15", "CALLAO 005", "LIMA 100", "35001"] {
         assert!(!rules["ES_PE"].is_valid(bad), "{bad}");
     }
+}
+
+// ---------------------------------------------------------------------------
+// identity.person.full_name: maiden names in parentheses, nicknames in quotes
+// ---------------------------------------------------------------------------
+
+const FULL_NAME_LABEL: &str = "identity.person.full_name";
+
+#[test]
+fn full_name_accepts_closed_groups_and_rejects_stray_marks() {
+    assert_pattern_boundary(
+        FULL_NAME_LABEL,
+        &[
+            "John Smith",
+            "O'Dwyer, Miss. Ellen",
+            "Abelson, Mrs. Samuel (Hannah Wizosky)",
+            "Cumings, Mrs. John Bradley (Florence Briggs Thayer)",
+            "McGowan, Miss. Anna \"Annie\"",
+            "Petroff, Mr. Pastcho (\"Pentcho\")",
+            "John \"Jack\" Smith",
+            "Watt, Mrs. James (Elizabeth \"Bessie\" Inglis Milne)",
+        ],
+        &[
+            "Smith (UK",
+            "Smith)",
+            "Smith ()",
+            "Smith (\"unclosed)",
+            "Smith (\"\")",
+            "Smith (\"\"\")",
+            "(Smith)",
+            "John \"Smith",
+            "John \"\" Smith",
+            "Acme (2019)",
+            "5\" pipe",
+        ],
+    );
+
+    // A plain name needs neither mark, so the type must not read as precise.
+    let tax = load_taxonomy();
+    let validation = tax.get(FULL_NAME_LABEL).unwrap().validation.as_ref();
+    assert!(!validation.expect("full_name validation").is_precise());
+}
+
+/// Every name in the Titanic passenger list is a person's, and a reader that
+/// drops a label once a tenth of its values fail used to drop this one: 177 of
+/// the 891 failed. `Carl/Charles` is the one name still outside the pattern.
+#[test]
+fn full_name_pattern_holds_on_the_titanic_passenger_list() {
+    let tax = load_taxonomy();
+    let path = workspace_root().join("eval/datasets/csv/titanic.csv");
+    let mut reader = csv::Reader::from_path(&path).expect("open titanic.csv");
+    let name = reader
+        .headers()
+        .expect("titanic.csv header")
+        .iter()
+        .position(|h| h == "Name")
+        .expect("Name column");
+    let names: Vec<String> = reader
+        .records()
+        .map(|r| r.expect("titanic.csv row")[name].to_string())
+        .collect();
+    assert_eq!(names.len(), 891);
+
+    let failed: Vec<&String> = names
+        .iter()
+        .filter(|v| {
+            !validate_value_for_label(v, FULL_NAME_LABEL, &tax)
+                .expect("full_name validator")
+                .is_valid
+        })
+        .collect();
+    assert_eq!(failed, ["Widegren, Mr. Carl/Charles Peter"]);
 }

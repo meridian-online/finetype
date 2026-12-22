@@ -192,7 +192,7 @@ identity.person.blood_type	false	^(A|B|AB|O)[+\-−]?$	true
 identity.person.email	false	^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$	true
 identity.person.email_display	false	^"?[^"<>]+"?\s*<[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}>$	true
 identity.person.first_name	false	^[\p{L}\s'\-]+$	false
-identity.person.full_name	false	^[\p{L}\s'\-.,]+$	false
+identity.person.full_name	false	^[\p{L}\s'\-.,]+(?:(?:[(](?:[\p{L}\s'\-.,]|["][\p{L}\s'\-.,]+["])+[)]|["][\p{L}\s'\-.,]+["])[\p{L}\s'\-.,]*)*$	false
 identity.person.gender	true		true
 identity.person.gender_code	true		true
 identity.person.height	false	^[0-9]+(\.[0-9]+)?\s*(cm|in|ft|inches|feet)?$|^[0-9]+'[0-9]+"$	true
