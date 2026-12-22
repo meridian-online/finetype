@@ -294,12 +294,14 @@ SELECT * FROM customers
 WHERE finetype_infer(phone_number) = 'identity.person.phone_number';
 ```
 
-From the CLI, where a `locale` field IS emitted:
+From the CLI, where a `locale` field IS emitted. `infer` gives one answer per column, so send each value as its own one-value column, then put the answers back beside the values:
 
 ```bash
-finetype infer -f phones.txt --output json \
-  | jq 'select(.locale == "DE")' \
-  | jq -r '.value'
+jq -Rc '{header: "phone_number", values: [.]}' phones.txt \
+  | finetype infer --mode column --batch \
+  | jq -r '.locale // "none"' \
+  | paste - phones.txt \
+  | awk -F '\t' '$1 == "DE" { print $2 }'
 ```
 
 ### Pattern 2: Validate Consistency
@@ -316,19 +318,27 @@ finetype profile -f data.csv --output json \
 # so an absent `locale` is expected there and is not a data quality issue.
 ```
 
-### Pattern 3: Normalize by Locale
+### Pattern 3: Check Values Against One Locale
 
-Convert locale-specific values to a canonical format:
+Make sample values for one locale, then count the values in your own file that do not match it:
 
 ```bash
-# Generate synthetic samples with consistent locale
-finetype generate --type geography.address.postal_code.CA --samples 100 > ca_postal_codes.txt
+# generate writes every type; --localized adds the locale to each label
+finetype generate --localized --samples 100 --output samples.ndjson
 
-# Use as reference for validation
-finetype infer -f customer_postal_codes.txt --output json \
-  | jq 'select(.locale != "CA")' \
-  | wc -l  # Count non-CA values
+# Keep the Canadian postal codes: 100 synthetic values, one per line
+jq -r 'select(.classification == "geography.address.postal_code.EN_CA") | .text' \
+  samples.ndjson > ca_postal_codes.txt
+
+# Count the values in your file that are not detected as Canadian. infer gives one
+# answer per column, so send each value as its own one-value column.
+jq -Rc '{header: "postal_code", values: [.]}' customer_postal_codes.txt \
+  | finetype infer --mode column --batch \
+  | jq -r 'select(.locale != "EN_CA") | .label' \
+  | wc -l
 ```
+
+The samples are synthetic test data, not a list of real postal codes, and many contain letters that Canadian postal codes never use (such as `I` or `O`), so do not validate against them.
 
 ### Pattern 4: Internationalize Datasets
 
