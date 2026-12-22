@@ -1,0 +1,44 @@
+name: New type
+description: Propose a kind of value FineType should recognise and has no label for.
+title: "New type: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please wait for a maintainer to agree before writing code for a new
+        type. A new locale or a corrected pattern for a type that already exists
+        needs no issue: see
+        [CONTRIBUTING.md](https://github.com/meridian-online/finetype/blob/main/CONTRIBUTING.md#adding-a-locale-or-a-pattern).
+  - type: textarea
+    id: what
+    attributes:
+      label: What is it, and where do you meet it?
+      description: What the values mean, and the kind of data they turn up in. Link a public dataset if you know one.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example values
+      description: Ten or more, one per line, and the column names they appear under. Don't include personal or private values.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: apart
+    attributes:
+      label: How can you tell it from other values?
+      description: A fixed format, a check digit, or a published list of codes. Say what looks similar and isn't this type.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: A link to the standard or list that defines it, if there is one.
+  - type: input
+    id: today
+    attributes:
+      label: What does FineType say today?
+      description: The type `finetype profile` gives such a column now.

@@ -347,6 +347,59 @@ jq '.columns[] | {column, detected_locale: .locale}' profile.json
 
 Values that match several locale patterns equally (such as bare 5-digit postal codes) omit `locale` rather than picking one arbitrarily. Columns whose type was declared via `--nominations` also carry no inferred `locale` or `x-finetype-locale`.
 
+## Adding a locale
+
+You can send a new locale for one of the types in [Current Locale Coverage](#current-locale-coverage-v06) as a pull request, with no issue first. This example adds Uruguayan postal codes.
+
+**1. Find a source.** Use the one the type already follows, listed in [LOCALE_DETECTION_ARCHITECTURE.md](LOCALE_DETECTION_ARCHITECTURE.md#current-locale-coverage): libaddressinput for postal codes, libphonenumber for phone numbers, ITU-T E.164 for calling codes and Unicode CLDR for month and day names. [data/cldr/README.md](../data/cldr/README.md) says how to look values up. Link the source in your pull request.
+
+**2. Add the rule.** Find the type in `labels/definitions_*.yaml` and add an entry under `validation_by_locale`. Write the locale the way its neighbours do: a language (`FR`), or a language and a country (`ES_MX`).
+
+```yaml
+    ES_UY:
+      type: string
+      pattern: "^\\d{5}$"
+      minLength: 5
+      maxLength: 5
+```
+
+Leave the type's main `validation` block alone. It applies to all locales, so loosening it to let one locale in weakens the check for the rest.
+
+**3. Teach the generator.** Add the locale to the type's `locales:` list, then add its format to the matching function in `crates/finetype-core/src/locale_data/`. For postal codes that is `postal_format` in `address.rs`. A locale that is listed but has no format there falls back to another locale's values without an error.
+
+**4. Add a test** in `crates/finetype-core/tests/precision_widenings.rs`, with real values the rule must accept and near misses it must reject:
+
+```rust
+#[test]
+fn postal_code_uruguay_accepts_five_digits_only() {
+    let mut tax = load_taxonomy();
+    tax.compile_locale_validators();
+    let rules = tax
+        .get_locale_validators("geography.address.postal_code")
+        .expect("postal_code locale rules");
+    for ok in ["11000", "20000"] {
+        assert!(rules["ES_UY"].is_valid(ok), "{ok}");
+    }
+    for bad in ["1100", "110000", "1100A"] {
+        assert!(!rules["ES_UY"].is_valid(bad), "{bad}");
+    }
+}
+```
+
+**5. Update the counts.** The README and these guides say how many locales each type has. `make check-doc-counts` lists each line that is now out of date.
+
+**6. Run the checks:**
+
+```bash
+cargo run -- check
+cargo test -p finetype-core -p finetype-model
+make check-doc-counts
+```
+
+A new locale does not always show up in the output. FineType names a locale only when one fits a column better than all the others, and five-digit postal codes fit many countries. The rule is still worth having, and it helps to say so in the pull request.
+
+To correct a rule that is wrong, follow steps 1, 2, 4 and 6.
+
 ## Locale Coverage Expansion
 
 FineType continuously expands locale support. The expansion roadmap includes:

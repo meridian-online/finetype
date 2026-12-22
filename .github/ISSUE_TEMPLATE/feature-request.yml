@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something new for the command line, the DuckDB extension or the Rust crates.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please wait for a maintainer to agree before writing the code. To
+        propose a kind of value FineType should recognise, use the New type form.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The task, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like FineType to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What else have you tried?
