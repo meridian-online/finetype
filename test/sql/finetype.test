@@ -339,6 +339,29 @@ SELECT total, rejects FROM finetype_validate('ips', '{"properties": {"value": {"
 ----
 4	2
 
+# NA is missing in a column of numbers or dates, as in `finetype validate`: under
+# a date label, and beside nothing but plain numbers. Anywhere else it is a value.
+statement ok
+CREATE TABLE with_na AS SELECT * FROM (
+    VALUES ('2024-01-05', '90210', 'A1'), ('NA', ' NA ', 'NA'), ('N/A', NULL, 'B2')
+) AS t(day, postcode, code);
+
+query TII
+SELECT column_name, total, rejects FROM finetype_validate('with_na', '{"properties": {
+    "day": {"type": "string", "pattern": "^[0-9-]+$", "x-finetype-label": "datetime.date.iso"},
+    "postcode": {"type": "string", "pattern": "^[0-9]{5}$"},
+    "code": {"type": "string", "pattern": "^[A-Z][0-9]$"}}}');
+----
+code	3	1
+day	3	1
+postcode	2	0
+
+query T
+SELECT sample_message IS NULL FROM finetype_validate('with_na', '{"properties": {"postcode": {"type": "string", "pattern": "^[0-9]{5}$"}}}')
+WHERE column_name = 'postcode';
+----
+true
+
 # finetype_validate is the table macro, not the scalar of that name removed in
 # 0.6.57, so a call written for the old scalar fails at bind.
 statement error

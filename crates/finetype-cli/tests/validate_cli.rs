@@ -679,6 +679,50 @@ fn test_vrp_null_staging_passes_to_typed_null() {
     assert_eq!(null_dates, "1");
 }
 
+/// `NA` is missing in a date column and in a column of digit codes: the rows
+/// pass in check-only mode, and load as NULL. A country column keeps it.
+#[test]
+#[ignore]
+fn test_validate_na_is_missing_in_number_and_date_columns() {
+    let tmp = tempfile::tempdir().unwrap();
+    let schema = write_schema(
+        tmp.path(),
+        r#"{
+  "type": "object",
+  "properties": {
+    "day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "x-finetype-label": "datetime.date.iso"},
+    "post code": {"type": "string", "pattern": "^[0-9]{5}$", "x-finetype-label": "geography.address.postal_code"},
+    "country": {"type": "string", "pattern": "^[A-Z]{2}$", "x-finetype-label": "geography.location.country_code"}
+  }
+}"#,
+    );
+    let csv = write_csv(
+        tmp.path(),
+        "in.csv",
+        "day,post code,country\n2024-01-15,90210,DE\nNA, NA ,NA\n2024-03-20,10001,ZA\n",
+    );
+    let (csv, schema) = (csv.to_str().unwrap(), schema.to_str().unwrap());
+
+    let (code, stdout, stderr) = run_validate(&[csv, schema]);
+    assert_eq!(code, 0, "check-only: stdout={stdout} stderr={stderr}");
+
+    let db = tmp.path().join("out.db");
+    let (code, stdout, stderr) =
+        run_validate(&[csv, schema, "--db", db.to_str().unwrap(), "--table", "t"]);
+    assert_eq!(code, 0, "materialise: stdout={stdout} stderr={stderr}");
+    assert_eq!(
+        duckdb_query(
+            &db,
+            "SELECT count(*), count(day), count(\"post code\"), count(country), typeof(any_value(day)) FROM t;",
+        ),
+        "3|2|2|3|DATE"
+    );
+    assert_eq!(
+        duckdb_query(&db, "SELECT count(*) FROM finetype_reject_errors;"),
+        "0"
+    );
+}
+
 /// ac-02: A clean run (no transform failures) round-trips through the
 /// typed projection — the user table's `delivery_date` is DATE, the
 /// `order_id` column passes through as VARCHAR (its label

@@ -1140,13 +1140,15 @@ jobs:
         # rejects, validate keeping a one-column table's NULL or blank
         # rows, in line with the table it materialises, and validate checking
         # an NBSP-padded or NBSP-only value rather than trimming or skipping
-        # it. The goldens ran here two at a time before, and the rest drifted
-        # unseen.
+        # it, and `NA` counted as missing in number and date columns, in the
+        # report and in the materialised table. The goldens ran here two at a
+        # time before, and the rest drifted unseen.
         run: |
           cargo test -p finetype-cli --test cli_golden -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_json_reports_noted_values_apart_from_rejects -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_one_column_ -- --ignored
           cargo test -p finetype-cli --test validate_cli test_validate_keeps_nbsp_padding -- --ignored
+          cargo test -p finetype-cli --test validate_cli test_validate_na_is_missing -- --ignored
       - name: A single quote in a CSV header or path
         # duckdb's sniffer writes both into its read_csv(...) call unescaped.
         # These check that profile reads such a file, and that the sniff stays

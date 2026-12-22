@@ -11,7 +11,7 @@ pub(crate) fn cmd_validate_table(
     lenient: bool,
     output: OutputFormat,
 ) -> Result<()> {
-    use finetype_core::table_validator::validate_table;
+    use finetype_core::table_validator::{na_missing_columns, validate_table};
 
     // ── (1) Load + parse schema, fail-fast per ac-08 ─────────────────────────
     eprintln!("Loading schema from {}", schema_path.display());
@@ -342,11 +342,31 @@ pub(crate) fn cmd_validate_table(
             reject_values.push(tuple);
         }
 
+        // Cells the engine counted as missing load as NULL: `NA` in a column
+        // of numbers or dates. Nulled in staging, so the transform sweep skips
+        // them and a digit-code column kept as VARCHAR gets NULL too.
+        let na_to_null: Vec<String> = na_missing_columns(&headers, &rows, &schema)
+            .into_iter()
+            .map(|i| {
+                let col = format_column_name(&headers[i]);
+                format!(
+                    "CASE WHEN trim({col}, E' \\t\\r\\n') = {na} THEN NULL ELSE {col} END AS {col}",
+                    na = sql_quote(finetype_core::missing::NA_TOKEN),
+                )
+            })
+            .collect();
+        let staging_columns = if na_to_null.is_empty() {
+            "*".to_string()
+        } else {
+            format!("* REPLACE ({})", na_to_null.join(", "))
+        };
+
         let mut script = String::with_capacity(1024 + 128 * reject_values.len());
         script.push_str("BEGIN TRANSACTION;\n");
         script.push_str(&format!(
-            "CREATE TEMPORARY TABLE {} AS SELECT row_number() OVER () - 1 AS __row_idx, * FROM {};\n",
+            "CREATE TEMPORARY TABLE {} AS SELECT row_number() OVER () - 1 AS __row_idx, {} FROM {};\n",
             sql_ident(&staging_ident),
+            staging_columns,
             read_fn
         ));
         // Transform-failure detection table is always emitted, even when
