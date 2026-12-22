@@ -1902,3 +1902,70 @@ fn golden_profile_uppercase_uuid_column() {
     let cols = extract_columns(&profile);
     assert_column_type(&cols, "id", "representation.identifier.uuid");
 }
+
+/// `NA` is missing in a column of numbers or dates and a value in a column of
+/// codes. A half-`NA` date column used to read as country codes.
+#[test]
+#[ignore]
+fn test_profile_na_is_missing_only_beside_numbers_and_dates() {
+    let continents = ["EU", "AS", "AF", "NA", "SA", "OC"];
+    let countries = ["US", "NA", "ZA", "DE", "FR", "GB", "AU", "JP"];
+    let mut csv = String::from("visit_date,amount,continent,country\n");
+    for i in 0..200usize {
+        let (date, amount) = if i % 2 == 0 {
+            ("NA".to_string(), "NA".to_string())
+        } else {
+            (
+                format!("20{:02}-{:02}-{:02}", 10 + i % 14, 1 + i % 12, 1 + i % 28),
+                format!("{}.{:02}", 3 + i * 7, i % 100),
+            )
+        };
+        csv.push_str(&format!(
+            "{date},{amount},{},{}\n",
+            continents[i % 6],
+            countries[i % 8]
+        ));
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("visits.csv");
+    std::fs::write(&path, csv).unwrap();
+
+    let profile = run_profile_json(&path);
+    let summary: Vec<(&str, &str, u64, u64)> = profile["columns"]
+        .as_array()
+        .expect("columns")
+        .iter()
+        .map(|c| {
+            (
+                c["column"].as_str().unwrap(),
+                c["type"].as_str().unwrap(),
+                c["non_null"].as_u64().unwrap(),
+                c["null"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("visit_date", "datetime.date.iso", 100, 100),
+            ("amount", "representation.numeric.decimal_number", 100, 100),
+            ("continent", "geography.location.continent", 200, 0),
+            ("country", "geography.location.country_code", 200, 0),
+        ]
+    );
+
+    // The schema re-reads the values, so it must see the same missing cells.
+    let output = Command::new("cargo")
+        .args(["run", "-p", "finetype-cli", "--", "profile", "-f"])
+        .arg(&path)
+        .args(["-o", "json-schema", "--stats"])
+        .current_dir(workspace_root())
+        .output()
+        .expect("failed to run finetype profile");
+    assert!(output.status.success());
+    let schema: Value = serde_json::from_slice(&output.stdout).expect("schema parses");
+    assert_eq!(schema["required"], json!(["continent", "country"]));
+    let amount = &schema["properties"]["amount"];
+    assert_eq!(amount["x-finetype-null-rate"], json!(0.5));
+    assert_eq!(amount["x-finetype-cardinality"], json!(100));
+}

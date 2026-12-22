@@ -118,6 +118,8 @@ pub(crate) fn read_json_input(
 /// `.nullvalue ''`. A literal such as `NA`, `None` or `null` is data: `NA` is
 /// North America's continent code and Namibia's country code, so dropping it
 /// would tell a reader of the profile that those values are absent.
+/// `profile` drops `NA` later, and only from a column whose other values are
+/// numbers or dates, once it has typed those values.
 fn is_missing(trimmed: &str) -> bool {
     trimmed.is_empty()
 }
@@ -452,7 +454,8 @@ fn choose_sniff(
 /// `/dev/stdout`). We parse that canonical CSV with
 /// the `csv` crate — quoting/escaping is well-defined, so no value is mangled —
 /// and drop only missing values (NULL, which renders as the empty string) into
-/// per-column `Vec<String>`. Literal tokens such as `NA` are kept as values.
+/// per-column `Vec<String>`. Literal tokens such as `NA` are kept as values here;
+/// `profile` decides per column whether `NA` means missing.
 ///
 /// HARD DEPENDENCY: `duckdb` must be on PATH (ac-02). When it is absent we fail
 /// with the same actionable error shape validate already uses.
