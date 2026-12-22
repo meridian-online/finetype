@@ -190,17 +190,17 @@ collecting {
 should_skip_command() {
     local cmd="$1"
     # Skip commands with pipes (multi-command pipelines)
-    if echo "$cmd" | grep -qF '|'; then return 0; fi
+    if grep -qF '|' <<<"$cmd"; then return 0; fi
     # Skip commands with output redirects
-    if echo "$cmd" | grep -qF '>'; then return 0; fi
+    if grep -qF '>' <<<"$cmd"; then return 0; fi
     # Skip commands that reference files we don't have (data.csv, customers.csv, etc.)
-    if echo "$cmd" | grep -qE '(data\.csv|customers\.csv|phones\.txt|profile\.json)'; then return 0; fi
+    if grep -qE '(data\.csv|customers\.csv|phones\.txt|profile\.json)' <<<"$cmd"; then return 0; fi
     # Skip commands using --mode column with file args (need real data)
-    if echo "$cmd" | grep -qE '\-\-mode column'; then return 0; fi
+    if grep -qE '\-\-mode column' <<<"$cmd"; then return 0; fi
     # Skip profile commands (need real CSV files)
-    if echo "$cmd" | grep -qF 'profile'; then return 0; fi
+    if grep -qF 'profile' <<<"$cmd"; then return 0; fi
     # Skip generate commands
-    if echo "$cmd" | grep -qF 'generate'; then return 0; fi
+    if grep -qF 'generate' <<<"$cmd"; then return 0; fi
     return 1
 }
 
