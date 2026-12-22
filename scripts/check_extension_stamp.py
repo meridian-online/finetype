@@ -50,6 +50,9 @@ which is why each has its own exit code rather than a shared 1:
         rather than a handful of times a year -- and the committed literal
         fails it, because `0.6.23` abbreviates no commit.
 
+        With --release-tags-from REMOTE, a stamp that is a release tag pointing
+        at SHA passes too. See A TAG THAT LANDS MID-BUILD.
+
     --artifact FILE --load          (exit 7)
         The version the extension reports AT RUN TIME and the version in its
         trailer, read off ONE artefact in ONE DuckDB session. `finetype_version()`
@@ -141,9 +144,23 @@ UNTAGGED BUILDS
     pass with a fallback stamp: a short sha does not equal the tag, so the
     comparison refuses and says which of the two it is looking at.
 
+A TAG THAT LANDS MID-BUILD
+    A release merges to main, which starts a build of that commit, and the tag
+    is pushed minutes later, while the build is still running. Each platform
+    asks git for its stamp when it checks out, so the ones that start after the
+    tag exists stamp `v0.6.71` and the ones before it stamp the commit. Both
+    are true statements about one commit, and refusing the first turned main
+    red after four of the five releases from v0.6.67 to v0.6.71 while each
+    release's own run passed. The stamp job therefore passes
+    --release-tags-from origin, and a stamp that names a release is looked up
+    there: it passes when that tag points at the commit that was built, and
+    nowhere else. The tag is compared verbatim, `v` included, because verbatim
+    is how the autodetection writes it -- a bare `0.6.71` was read from a file.
+
 USAGE
     scripts/check_extension_stamp.py --artifact F [--artifact F ...] --tag TAG
     scripts/check_extension_stamp.py --artifact F [--artifact F ...] --expect-commit SHA
+                                     [--release-tags-from REMOTE]
     scripts/check_extension_stamp.py --artifact F --load [--tag TAG]
     scripts/check_extension_stamp.py --untracked-version-file
     scripts/check_extension_stamp.py --regenerates-version-file
@@ -235,6 +252,10 @@ EXIT_REHEARSAL = 9
 CANONICAL_NAME = "finetype.duckdb_extension"
 
 SHORT_SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+# A tag that starts a release: the shape both release workflows filter their tag
+# trigger on, and scripts/check_release_tag.py refuses anything else.
+RELEASE_TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
 
 # The platforms this project distributes -- the `exclude_archs` input in
 # .github/workflows/MainDistributionPipeline.yml is what decides the set. Used
@@ -342,7 +363,33 @@ def check_against_tag(artifacts: list[Path], tag: str) -> list[str]:
     return lines
 
 
-def check_against_commit(artifacts: list[Path], sha: str) -> list[str]:
+def release_tags_at(root: Path, remote: str, sha: str) -> set[str]:
+    """The release tags `remote` holds that point at commit `sha`.
+
+    Asked of the remote rather than of this checkout, which on a runner is one
+    commit deep and holds no tags. `ls-remote` lists an annotated tag twice, as
+    the tag object's own sha and again, suffixed `^{}`, as the commit it points
+    at, so the suffix is dropped and the sha decides which line counts.
+    """
+    listed = _git(root, "ls-remote", "--tags", remote)
+    if listed.returncode != 0:
+        raise Refused(
+            EXIT_CANNOT_RUN,
+            f"could not list the tags of {remote}, so whether a release tag points at "
+            f"{sha} is unknown: {listed.stderr.strip()}",
+        )
+    tags: set[str] = set()
+    for line in listed.stdout.splitlines():
+        target, _, ref = line.partition("\t")
+        name = ref.removeprefix("refs/tags/").removesuffix("^{}")
+        if target == sha and RELEASE_TAG.match(name):
+            tags.add(name)
+    return tags
+
+
+def check_against_commit(
+    artifacts: list[Path], sha: str, root: Path = ROOT, tags_from: str | None = None
+) -> list[str]:
     """Each artefact's trailer version is the abbreviated sha of the commit built.
 
     This is what a build from an UNTAGGED ref must produce, and it is the only
@@ -355,6 +402,11 @@ def check_against_commit(artifacts: list[Path], sha: str) -> list[str]:
     repository, so the stamp is required to be a hex PREFIX of the full sha
     rather than a slice of a chosen length -- with a floor, because a one
     character prefix is also a prefix.
+
+    `tags_from` names a remote whose release tags at the commit pass as well,
+    for a tag that lands while the build is running. It is asked only about a
+    stamp that has a release tag's shape, so a build that raced no tag needs no
+    network.
     """
     sha = sha.strip().lower()
     if not SHORT_SHA.match(sha) or len(sha) < 40:
@@ -364,17 +416,22 @@ def check_against_commit(artifacts: list[Path], sha: str) -> list[str]:
     lines: list[str] = []
     for path in artifacts:
         stamped = stamp_fields(path)["extension_version"]
-        if not (
-            len(stamped) >= 7 and SHORT_SHA.match(stamped) and sha.startswith(stamped)
-        ):
-            raise Refused(
-                EXIT_STAMP_DISAGREES,
-                f"{path} is stamped {stamped!r} and was built from commit {sha} with no "
-                "tag on it, so its stamp must be that commit's abbreviated sha.\n"
-                "    A version number here means the build did not derive the stamp at "
-                "all -- it read a file that was already in the tree.",
-            )
-        lines.append(f"   {path.name}: {stamped}, an abbreviation of {sha}")
+        if len(stamped) >= 7 and SHORT_SHA.match(stamped) and sha.startswith(stamped):
+            lines.append(f"   {path.name}: {stamped}, an abbreviation of {sha}")
+            continue
+        looked = ""
+        if tags_from and RELEASE_TAG.match(stamped):
+            if stamped in release_tags_at(root, tags_from, sha):
+                lines.append(f"   {path.name}: {stamped}, the release tag at {sha}")
+                continue
+            looked = f"\n    {tags_from} has no such release tag at that commit."
+        raise Refused(
+            EXIT_STAMP_DISAGREES,
+            f"{path} is stamped {stamped!r} and was built from commit {sha}, so its "
+            f"stamp must be that commit's abbreviated sha.{looked}\n"
+            "    A version number here means the build did not derive the stamp at "
+            "all -- it read a file that was already in the tree.",
+        )
     return lines
 
 
@@ -1720,6 +1777,77 @@ def self_test(artifact: Path) -> int:
             "--artifact", arg("sha"), "--expect-commit", head, "--tag", "v1.4.7"],
             EXIT_CANNOT_RUN, "exactly one of")
 
+        # ── A release tag that lands while main's build is running. The
+        #    platforms that check out after it exists stamp the tag and the ones
+        #    before it stamp the commit, so one run holds both. Asked of a REAL
+        #    remote, because which commit a tag points at is git's answer: an
+        #    annotated tag is listed under its own object's sha as well. ─────
+        remote = tmp_path / "tagged-remote"
+        remote.mkdir()
+
+        def remote_git(*args: str) -> str:
+            # No hook, signature or identity of the machine running this.
+            proc = _git(
+                remote,
+                "-c", "user.name=stamp-selftest", "-c", "user.email=stamp@selftest.invalid",
+                "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
+                "-c", "core.hooksPath=/dev/null", *args,
+            )
+            if proc.returncode != 0:
+                raise Refused(EXIT_CANNOT_RUN, f"git {args[0]}: {proc.stderr.strip()}")
+            return proc.stdout.strip()
+
+        remote_git("init", "-q")
+        remote_git("commit", "-q", "--allow-empty", "-m", "annotated")
+        annotated = remote_git("rev-parse", "HEAD")
+        remote_git("tag", "-a", "v1.4.7", "-m", "v1.4.7")
+        remote_git("commit", "-q", "--allow-empty", "-m", "lightweight")
+        tagged = remote_git("rev-parse", "HEAD")
+        remote_git("tag", "v1.4.8")
+        remote_git("tag", "v19-train-state")
+        for key, version in (
+            ("tagcommit", tagged[:7]),
+            ("vtagged", "v1.4.8"),
+            ("baretagged", "1.4.8"),
+            ("nonrelease", "v19-train-state"),
+        ):
+            paths[key] = fixture(key, version)
+        from_remote = ["--release-tags-from", str(remote)]
+
+        case("a release tag that landed during the build of its commit", [
+            "--artifact", arg("tagcommit"), "--artifact", arg("vtagged"),
+            "--expect-commit", tagged, *from_remote], EXIT_OK, "v1.4.8, the release tag at")
+        case("an annotated release tag at the commit", [
+            "--artifact", arg("vprefixed"), "--expect-commit", annotated, *from_remote],
+            EXIT_OK, "v1.4.7, the release tag at")
+        case("a release tag that points at another commit", [
+            "--artifact", arg("vprefixed"), "--expect-commit", tagged, *from_remote],
+            EXIT_STAMP_DISAGREES, "no such release tag")
+        case("the committed literal at a commit that has a release tag", [
+            "--artifact", arg("tagcommit"), "--artifact", arg("committed"),
+            "--expect-commit", tagged, *from_remote],
+            EXIT_STAMP_DISAGREES, "'0.6.23'")
+        # The autodetection writes the tag verbatim, so a bare number is a
+        # version read out of a file, whatever release it happens to name.
+        case("the tag's number without its `v`, which no tagged build stamps", [
+            "--artifact", arg("baretagged"), "--expect-commit", tagged, *from_remote],
+            EXIT_STAMP_DISAGREES, "'1.4.8'")
+        case("a tag at the commit that is not a release", [
+            "--artifact", arg("nonrelease"), "--expect-commit", tagged, *from_remote],
+            EXIT_STAMP_DISAGREES, "'v19-train-state'")
+        case("a remote that cannot be asked is not a remote without the tag", [
+            "--artifact", arg("vtagged"), "--expect-commit", tagged,
+            "--release-tags-from", str(tmp_path / "no-such-remote")],
+            EXIT_CANNOT_RUN, "could not list the tags")
+        # The commit's own stamp needs no tag, so an unreachable remote cannot
+        # redden the builds that never raced one.
+        case("a remote is not asked about a build stamped with its commit", [
+            "--artifact", arg("tagcommit"), "--expect-commit", tagged,
+            "--release-tags-from", str(tmp_path / "no-such-remote")], EXIT_OK)
+        case("release tags asked for without the commit they must point at", [
+            "--artifact", arg("vtagged"), "--tag", "v1.4.8", *from_remote],
+            EXIT_CANNOT_RUN, "only with --expect-commit")
+
         # ── Not a trailer at all: exit 3, never the version rung ───────────
         case("an unstamped shared library", [
             "--artifact", str(plain), "--tag", "v1.4.7"],
@@ -2295,6 +2423,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--artifact", action="append", default=[], type=Path)
     parser.add_argument("--tag")
     parser.add_argument("--expect-commit")
+    parser.add_argument("--release-tags-from", metavar="REMOTE")
     # The modes, added from MODES rather than one by one, because
     # --release-wiring requires every entry in it to be invoked by a workflow
     # step. Two lists would let a mode be added to the parser and to nothing
@@ -2344,6 +2473,13 @@ def main(argv: list[str] | None = None) -> int:
             did_something = True
             args.artifact = []
 
+        if args.release_tags_from and not args.expect_commit:
+            raise Refused(
+                EXIT_CANNOT_RUN,
+                "--release-tags-from goes only with --expect-commit: it widens what a "
+                "commit's own stamp may be, and nothing else here reads it",
+            )
+
         if args.load:
             if len(args.artifact) != 1:
                 raise Refused(EXIT_CANNOT_RUN, "--load needs exactly one --artifact")
@@ -2360,7 +2496,9 @@ def main(argv: list[str] | None = None) -> int:
             if args.tag:
                 reported += check_against_tag(args.artifact, args.tag)
             else:
-                reported += check_against_commit(args.artifact, args.expect_commit)
+                reported += check_against_commit(
+                    args.artifact, args.expect_commit, args.root, args.release_tags_from
+                )
             did_something = True
 
         if not did_something:
