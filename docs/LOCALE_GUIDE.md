@@ -363,7 +363,7 @@ You can send a new locale for one of the types in [Current Locale Coverage](#cur
 
 **1. Find a source.** Use the one the type already follows, listed in [LOCALE_DETECTION_ARCHITECTURE.md](LOCALE_DETECTION_ARCHITECTURE.md#current-locale-coverage): libaddressinput for postal codes, libphonenumber for phone numbers, ITU-T E.164 for calling codes and Unicode CLDR for month and day names. [data/cldr/README.md](../data/cldr/README.md) says how to look values up. Link the source in your pull request.
 
-**2. Add the rule.** Find the type in `labels/definitions_*.yaml` and add an entry under `validation_by_locale`. Write the locale the way its neighbours do: a language (`FR`), or a language and a country (`ES_MX`).
+**2. Add the rule.** Find the type in `labels/definitions_*.yaml` and add an entry under `validation_by_locale`. Write the locale the way its neighbours do: a language (`FR`), or a language and a country (`ES_MX`). In the phone number and calling code rules a language stands for one country: `AR` is Saudi Arabia, `+966`. For month and day names, list both CLDR forms where they differ: the one used inside a date (`января`, under `format`) and the one used alone (`январь`, under `stand-alone`).
 
 ```yaml
     ES_UY:
@@ -387,7 +387,7 @@ Leave the type's main `validation` block alone. It applies to all locales, so lo
 | `long_full_month` | `month_names` and `date_format_pattern` in `locale_data/datetime.rs` |
 | `state_code` | the `("location", "state_code")` arm in `generator/geography.rs` |
 
-A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. Only `postal_code` and `long_full_month` have tests that catch this, by checking each locale's samples against that locale's rule. For the other types, `finetype check` makes samples in the default English locale only, so look at the new locale's samples yourself:
+A locale that is listed but has no format there gets another locale's values, or a generic form, without an error. `cargo test -p finetype-core` catches this for every type with per-locale rules, by checking each locale's samples against that locale's rule. `finetype check` makes samples in the default English locale only, so to see the new locale's samples yourself:
 
 ```bash
 cargo run -- generate --localized -s 5 -o /tmp/samples.ndjson

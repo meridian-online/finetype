@@ -433,6 +433,50 @@ fn test_locale_aware_months() {
     gen.locale = None;
 }
 
+/// For every type with per-locale rules, each listed locale's samples satisfy
+/// that locale's own rule.
+#[test]
+fn test_localized_samples_pass_their_locale_rule() {
+    let mut taxonomy = Taxonomy::from_directory("../../labels").unwrap();
+    taxonomy.compile_locale_validators();
+    let mut labels: Vec<String> = taxonomy
+        .definitions()
+        .filter(|(_, d)| d.validation_by_locale.is_some())
+        .map(|(label, _)| label.clone())
+        .collect();
+    labels.sort();
+    assert!(labels.len() >= 7, "types with locale rules: {labels:?}");
+
+    let mut gen = Generator::with_seed(taxonomy.clone(), 42);
+    let mut failures = Vec::new();
+    for label in &labels {
+        let rules = taxonomy.get_locale_validators(label).unwrap();
+        for locale in &taxonomy.get(label).unwrap().locales {
+            // `EN` generates US values, so a type with no `EN` rule is held to
+            // the `EN_US` one.
+            let Some(rule) = rules
+                .get(locale)
+                .or_else(|| rules.get("EN_US").filter(|_| locale == "EN"))
+            else {
+                failures.push(format!("{label}.{locale}: no rule"));
+                continue;
+            };
+            gen.locale = Some(locale.clone());
+            let bad: Vec<String> = (0..1000)
+                .map(|_| gen.generate_value(label).unwrap())
+                .filter(|v| !rule.is_valid(v))
+                .collect();
+            if let Some(example) = bad.first() {
+                failures.push(format!(
+                    "{label}.{locale}: {} of 1000, e.g. {example:?}",
+                    bad.len()
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
 #[test]
 fn test_localized_generation() {
     let taxonomy = Taxonomy::from_directory("../../labels").unwrap();
