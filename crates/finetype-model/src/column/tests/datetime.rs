@@ -1458,12 +1458,20 @@ fn compact_ymd_recovery_outlasts_date_headers_but_not_postal_headers() {
     let cc =
         ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
     let dates = vals(&["18651115", "18661130", "18720115"]);
-    for header in ["date", "dob", "CLM_THRU_DT", "Date_ID", "game_id", ""] {
-        let r = cc
-            .compose_from_sense(header, &dates, "datetime.component.year", 0.4)
-            .unwrap();
-        assert_eq!(r.label, "datetime.date.compact_ymd", "{header:?}");
-        assert_eq!(r.confidence, 0.4, "{header:?}");
+    // Even steps and consecutive days read as a sequence before the guards run.
+    let monthly = vals(&["18650115", "18650215", "18650315"]);
+    let daily = vals(&["20240101", "20240102", "20240103", "20240104", "20240105"]);
+    for column in [&dates, &monthly, &daily] {
+        for header in ["date", "dob", "CLM_THRU_DT", "Date_ID", "game_id", ""] {
+            let r = cc
+                .compose_from_sense(header, column, "datetime.component.year", 0.4)
+                .unwrap();
+            assert_eq!(
+                r.label, "datetime.date.compact_ymd",
+                "{header:?} {column:?}"
+            );
+            assert_eq!(r.confidence, 0.4, "{header:?} {column:?}");
+        }
     }
     let r = cc
         .compose_from_sense("zip", &dates, "datetime.component.year", 0.4)
