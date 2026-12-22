@@ -42,5 +42,6 @@ embedded-taxonomy = []
 tokenizer = ["dep:tokenizers"]
 
 [dev-dependencies]
+csv = { workspace = true }
 pretty_assertions = "1.4"
 rand_chacha = "0.3"
