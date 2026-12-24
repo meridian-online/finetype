@@ -238,7 +238,7 @@ def manufacture_datetime(rows: list, rng: random.Random) -> None:
 #  Manufacture them from deterministic number-format rules (per-locale
 #  grouping separator, decimal separator, symbol position). Each formatter
 #  was verified to satisfy its taxonomy validator 300/300; the precision
-#  funnel is the authoritative check downstream.
+#  funnel that re-checked them downstream is removed (in git history).
 # ────────────────────────────────────────────────────────────────────
 
 def _grp(n: int, sep: str) -> str:

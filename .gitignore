@@ -272,8 +272,8 @@ eval/gittables/corpus_pass_latdec/corpus_pass/columns.parquet
 eval/gittables/corpus_pass_latdec/corpus_pass/files.parquet
 eval/gittables/corpus_pass_latdec/corpus_pass/execute_log.jsonl
 eval/gittables/corpus_pass_latdec/corpus_pass/execute_summary.json
-# Mining-factory distilled training inputs (regenerable from
-# scripts/mining_factory/manufacture.py + distillation pipeline).
+# Mining-factory distilled training inputs, built from
+# scripts/mining_factory/ (its precision funnel stage is removed; in git history).
 output/mining-factory/*.csv.gz
 # Mining-factory working CharCNN models (campaign-local, like the
 # char-cnn-v13/v14/v15 experiment dirs above).
