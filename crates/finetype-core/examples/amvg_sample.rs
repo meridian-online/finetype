@@ -5,9 +5,8 @@
 //!   cargo run --example amvg_sample -- <key> <count> <seed>
 //!
 //! Prints `count` values for taxonomy `key`, one per line, using a seeded RNG.
-//! This is the deterministic surface ac-02 (Jaccard) and ac-04 (confidence)
-//! Python orchestrators consume — so sample shapes are bit-reproducible across
-//! runs given the same (key, count, seed).
+//! Sample shapes are bit-reproducible across runs given the same
+//! (key, count, seed). The script that called this is gone; run it by hand.
 
 use std::env;
 use std::path::PathBuf;
