@@ -1279,8 +1279,9 @@ identity.medical.icd10:
 
     International Classification of Diseases, 10th Revision code used to
     classify diagnoses. Procedures are coded in a separate companion system,
-    ICD-10-PCS. Format: letter + 2 digits + optional dot + up to 4
-    alphanumeric characters.
+    ICD-10-PCS. Format: a 3-character category (a letter, a digit, then a digit
+    or A or B; QA0 and QA1 are the exceptions), then up to 4 alphanumeric
+    characters, with or without a dot between them.
   designation: universal
   locales: [UNIVERSAL]
   broad_type: VARCHAR
@@ -1292,7 +1293,10 @@ identity.medical.icd10:
   decompose: null
   validation:
     type: string
-    pattern: "^[A-TV-Z][0-9][0-9AB](\\.[0-9A-TV-Z]{1,4})?$"
+    # NCHS's own code files and US claims leave the dot out. Those codes conform but
+    # do not count toward choosing the type: see
+    # finetype_core::discrimination::is_icd10_discrimination_shape.
+    pattern: "^(?:[A-Z][0-9][0-9AB]|QA[0-9])(?:\\.?[0-9A-TV-Z]{1,4})?$"
   tier: [VARCHAR, medical]
   aliases: [icd, diagnosis_code]
   samples:
@@ -1304,9 +1308,14 @@ identity.medical.icd10:
   icon: medical-cross
   references: null
   notes: >
-    ICD-10-CM codes used in US healthcare. First character is a letter
-    (excluding U), followed by two digits, then optional decimal with
-    up to 4 additional characters for specificity.
+    ICD-10-CM codes used in US healthcare, as NCHS publishes them
+    (https://www.cdc.gov/nchs/icd/icd-10-cm/files.html). A 3-character category,
+    then up to 4 more characters for specificity. Clinical systems write a dot
+    after the category (S00.00XA); NCHS's code files and US claims leave it out
+    (S0000XA), and both are accepted. Chapter 22 uses the letter U (U07.1 is
+    COVID-19), and fiscal year 2027 added the categories QA0 and QA1. A column of
+    undotted codes is not recognised as this type from its values alone, because
+    they look like any other short alphanumeric code.
 
 identity.medical.loinc:
   title: "LOINC Code"
