@@ -58,3 +58,5 @@ expected to run: some need inputs or commands that are gone.
   removed `scripts/value_ydf/` pipeline.
 - **Distillation v2/v3 and the Tier 2 benchmark**: `distill_run`,
   `distill_agent_prompt`, `distillation_status`, `score_tier2`.
+- **CharCNN training**: `train.sh`, for a model type that has been removed. To
+  train the current default, use `scripts/research_potion.sh`.
