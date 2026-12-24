@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build a GOLD-column FTMB with the potion embed slot, for offline scoring (ac-02).
 
-Potion sibling of build_gold_ftmb.py. One record per gold column as a singleton group;
+Potion eval-feature builder. One record per gold column as a singleton group;
 char/stats/header/validation come from `finetype extract-features` (Rust, unaffected), and
 the embed slot from build_ftmb_v5_potion's Python potion aggregation (full width — NOT the
 truncated Rust path). Scored offline by `predict_multibranch --model <m> --data <this>`.
