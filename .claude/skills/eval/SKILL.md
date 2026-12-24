@@ -17,20 +17,22 @@ Run from the finetype repo root (`~/github/meridian-online/finetype/`).
 ./scripts/eval.sh
 
 # Evaluate a specific model
-./scripts/eval.sh --model models/char-cnn-v13
+./scripts/eval.sh --model models/m2v8m-s43
 ```
 
 ## What It Does
 
-1. **Profile eval** — Tests against 21 datasets (120 columns). Measures label and domain accuracy.
+1. **Profile eval** — Tests against the datasets in `eval/datasets/manifest.csv`. Measures label and domain accuracy.
 2. **Actionability eval** — Tests datetime format_string parse rates across predicted types.
 3. **Report generation** — Produces unified markdown dashboard.
 
 ## Key Metrics
 
-- **Label accuracy** — Exact type match (e.g., 95.7% = 111/116 columns correct)
-- **Domain accuracy** — Domain-level match (e.g., 98.3% = 114/116)
-- **Actionability** — Format string parse rate for datetime types (e.g., 96.2%)
+- **Label accuracy** — Exact type match
+- **Domain accuracy** — Domain-level match
+- **Actionability** — Format string parse rate for datetime types
+
+This suite measures breadth. The headline accuracy figure comes from the gold corpus instead: `scripts/score_gold_anchor.py` on `eval/gold/gold_corpus.tsv` (`docs/ARCHITECTURE.md`, "Evaluation Infrastructure").
 
 ## How Model Swap Works
 
@@ -50,6 +52,6 @@ eval/eval_output/report.md                  # Unified dashboard
 
 ## Interpreting Results
 
-- Compare against baseline in CLAUDE.md (currently 95.7% label, 98.3% domain, 96.2% actionability)
+- Compare against a run of the current default: `./scripts/eval.sh` with no `--model`
 - Regressions of >1% label accuracy warrant investigation before shipping
 - Check `report.md` for per-type precision breakdown

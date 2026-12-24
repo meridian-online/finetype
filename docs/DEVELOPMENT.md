@@ -363,16 +363,16 @@ Whole-table `FROM finetype_profile('tbl')` stays one row per top-level column an
 
 ---
 
-## CLI Surface (v0.6.23)
+## CLI Surface
 
-`finetype --help` lists **only the 5 public commands**. Hidden subcommands stay callable for internal use (CI, training data prep, sweep wrappers, eval scripts) but never appear in the help surface — they're not part of the stable contract and may move or change shape between minor versions without a deprecation cycle.
+`finetype --help` lists **only the 4 public commands**. Hidden subcommands stay callable for internal use (CI, training data prep, sweep wrappers, eval scripts) but never appear in the help surface — they're not part of the stable contract and may move or change shape between minor versions without a deprecation cycle.
 
 ```
 | Tier            | Commands                                                       |
 |-----------------|----------------------------------------------------------------|
-| Public (v0.6.23)| `infer`, `profile`, `validate`, `taxonomy`                     |
-| Internal (hidden)| `check`, `generate`, `train`, `train-multi-branch`*,          |
-|                  | `eval`, `infer-batch`                                         |
+| Public          | `infer`, `profile`, `validate`, `taxonomy`                     |
+| Internal (hidden)| `check`, `generate`, `resharpen`, `validate-value`,           |
+|                  | `extract-features`, `mcp`, `train-multi-branch`*              |
 ```
 
 \* `train-multi-branch` is feature-gated behind `train` (or `cuda`/`metal`,
@@ -395,12 +395,11 @@ The hide mechanism is `#[command(hide = true)]` on the clap variant — no wrapp
 | Command | Purpose |
 |---|---|
 | `finetype infer` | Classify values (single/column/batch mode) |
-| `finetype profile <file>` | Profile all columns in CSV/Parquet (`-o plain\|json\|csv\|markdown\|arrow\|json-schema\|datapackage`, `--enum-threshold N`, `--verbose`). Emits **`x-finetype-enum`** per column — the observed OPEN bounded domain `{ open, domain, distinct, rows, cohesion }` for any non-denylisted column whose full-column cardinality is bounded (`distinct ≤ 32`, `distinct/rows ≤ 0.5`), **decoupled from the label** (a `country_code` column gets its domain too; choice 0102). It is DESCRIPTIVE — validators ignore `x-finetype-*`, so it never constrains `validate`; the closed validation-enforced `enum` keyword stays conservative (categorical/boolean). Present in `-o json` and `-o json-schema --stats`; json-schema and datapackage share one policy (`finetype_core::enum_domain`). **`-o datapackage`** (choice 0105) emits a conformant Frictionless **Data Package** descriptor — one Data Resource (`name`/`path`/`format`/`mediatype`/`encoding`/`bytes`/`sha256` hash) wrapping a Table Schema whose field `type`/`format` come from the authoritative per-leaf `frictionless:` map in the taxonomy (the canonical 244→16 fold FineType owns for the Meridian family; dovetail/arcform consume it via `finetype_core::frictionless_for`). Constraints come from the type's validation; a field whose `NA` cells were counted as missing declares `missingValues: ["", "NA"]`; FineType richness rides as `x-finetype-*` custom properties (`label`/`confidence`/`pii`/`locale`/`enum-domain`/`display`). `$schema` pins the v2.0 profile (vendored at `vendor/frictionless/`); descriptors validate against it (conformance test in `finetype-cli/tests/datapackage_conformance.rs`). Additive — the `json-schema` output is unchanged; the executable DuckDB `transform` is deliberately NOT in the descriptor (a Data Package *describes*, it does not *execute*). |
+| `finetype profile -f <file>` | Profile all columns in CSV/Parquet (`-o plain\|json\|csv\|markdown\|arrow\|json-schema\|datapackage`, `--enum-threshold N`, `--verbose`). Emits **`x-finetype-enum`** per column — the observed OPEN bounded domain `{ open, domain, distinct, rows, cohesion }` for any non-denylisted column whose full-column cardinality is bounded (`distinct ≤ 32`, `distinct/rows ≤ 0.5`), **decoupled from the label** (a `country_code` column gets its domain too; choice 0102). It is DESCRIPTIVE — validators ignore `x-finetype-*`, so it never constrains `validate`; the closed validation-enforced `enum` keyword stays conservative (categorical/boolean). Present in `-o json` and `-o json-schema --stats`; json-schema and datapackage share one policy (`finetype_core::enum_domain`). **`-o datapackage`** (choice 0105) emits a conformant Frictionless **Data Package** descriptor — one Data Resource (`name`/`path`/`format`/`mediatype`/`encoding`/`bytes`/`sha256` hash) wrapping a Table Schema whose field `type`/`format` come from the authoritative per-leaf `frictionless:` map in the taxonomy (the canonical 244→16 fold FineType owns for the Meridian family; dovetail/arcform consume it via `finetype_core::frictionless_for`). Constraints come from the type's validation; a field whose `NA` cells were counted as missing declares `missingValues: ["", "NA"]`; FineType richness rides as `x-finetype-*` custom properties (`label`/`confidence`/`pii`/`locale`/`enum-domain`/`display`). `$schema` pins the v2.0 profile (vendored at `vendor/frictionless/`); descriptors validate against it (conformance test in `finetype-cli/tests/datapackage_conformance.rs`). Additive — the `json-schema` output is unchanged; the executable DuckDB `transform` is deliberately NOT in the descriptor (a Data Package *describes*, it does not *execute*). |
 | `finetype taxonomy [KEY]` | Print taxonomy summary, or filter to a single type / glob (`KEY` = `identity.person.email` or `identity.person.*`). Output formats: `-o plain\|json\|csv\|json-schema\|ossie`. Per-type JSON Schema export (formerly the `schema KEY` verb) lives here; output is always a JSON array even for single matches. Schema export carries `x-finetype-label` + `x-finetype-pii`, plus `x-finetype-icon` when the definition names an icon (no key otherwise), and `x-finetype-docs` / `x-finetype-docs-markdown` beside `$id`. `-o json` gives each type `schema_id`, `docs_url` and `docs_markdown_url`, and the plain listing prints `docs_url` under each type. The docs page is `https://meridian.online/docs/finetype/types/` plus the key with each dot made a slash; the markdown copy is that URL plus `.md`. **`-o ossie`** writes one Apache Ossie ontology document (spec `0.3.0.dev0`, a draft; schema vendored at `vendor/ossie/`, conformance test `finetype-cli/tests/ossie_conformance.rs`) with each type as a `ValueType` concept; the mapping is in `docs/ARCHITECTURE.md`. `profile -o ossie` is an error: the Ossie model across sources is dovetail's. |
 | `finetype validate <file> <schema>` | Schema-driven quality gate. Defaults to **check-only mode** — runs the validation engine, prints a summary, exits 0/1/2 (no rejects / rejects / error). Pass `--db <out.db> --table <name>` to also materialise the user's **typed** table (per-column transforms applied via TRY-wrapped projection from each column's `x-finetype-label`) plus `finetype_reject_errors` sidecar (13-col DuckDB `reject_errors` shape + FineType extensions `type_confidence`, `expected_type`, `constraint_failed`, `constraint_value`). Reject ontology: `error_type='SEMANTIC_TYPE'` for engine validation failures; `error_type='TRANSFORM_FAILED'` (`constraint_failed='transform'`) for cells that passed validation but failed the typed cast. Engine `constraint_failed` tokens: `pattern`, `min_length`, `max_length`, `enum`, `checksum`, `type`, `required`, `other`. `checksum` is emitted where the column's `x-finetype-label` names a taxonomy leaf carrying a `checksum:` directive and a shape-valid value's check digit does not verify — distinct from `pattern` because the value HAS the leaf's shape. Staging-NULL → typed-NULL is not a transform failure. `NA` is missing, and loads as NULL, in a column of numbers or dates: one whose `x-finetype-label` is a number, date, time or timestamp type, or whose other values are all plain numbers. It is a value in every other column (`finetype_core::na_missing_columns`). ENUM emission is dropped — low-cardinality columns retain the schema's `duckdb_type`. Flags: `--append` (reuse db, scan_id++; requires `--db`), `--lenient` (force exit 0). Both modes read the input through `duckdb`, which must be on PATH. See MADR 0064 (reject pipeline) and MADR 0071 (load fold). |
 | `finetype check` *(hidden)* | Validate taxonomy ↔ generator alignment. Used by `make ci`. |
 | `finetype generate` *(hidden)* | Generate synthetic training data. Used by training data prep. |
-| `finetype train` *(hidden)* | Train CharCNN models (flat/tiered). `--seed N` for deterministic. Auto-snapshots. |
 ```
 
 ### Type nominations (`profile --nominations`)
@@ -435,7 +434,7 @@ The nominated label reaches the emitters as a label and nothing else, so it goes
 
 **`-o csv`, `-o markdown` and `-o arrow` carry no marker, and that is a known gap.** `-o csv` writes a fixed fourteen-column header whose `confidence` and `quality_band` cells have no place for one without changing the header, which is its own contract change; `markdown` and `arrow` have the same shape problem. A nominated column in those three formats still shows the classifier's discarded confidence. Use `plain`, `json`, `json-schema` or `datapackage` when the distinction matters.
 
-An unknown key at any level and a missing `label` are checked once, before any file is profiled, naming the JSON path to the offence. A label the taxonomy does not carry and a label whose Frictionless type the Data Package v2 profile does not admit (`container.array.comma_separated` is the one of 259 that maps to `list`) are checked in that same pass, naming the column, the stem and the label. A declared stem no input matches is checked there too, naming the stem. A declared column the file does not have is checked per file, after that file is read: in a `--files` batch, a file declared later in the nominations file can fail this check after earlier files in the run have already been profiled and written to `--out-dir`. The reverse is not an error — an input with no entry in the file is profiled by inference, which is the ordinary `--files` batch case. The asymmetry with inference is deliberate: an *inferred* `list` still emits, because that is a mid-run model answer about data the caller cannot change, while a *nominated* `list` is a deliberate declaration made before any work starts and can be refused while the person is still holding the file they can fix.
+An unknown key at any level and a missing `label` are checked once, before any file is profiled, naming the JSON path to the offence. A label the taxonomy does not carry and a label whose Frictionless type the Data Package v2 profile does not admit (`container.array.comma_separated` is the one that maps to `list`) are checked in that same pass, naming the column, the stem and the label. A declared stem no input matches is checked there too, naming the stem. A declared column the file does not have is checked per file, after that file is read: in a `--files` batch, a file declared later in the nominations file can fail this check after earlier files in the run have already been profiled and written to `--out-dir`. The reverse is not an error — an input with no entry in the file is profiled by inference, which is the ordinary `--files` batch case. The asymmetry with inference is deliberate: an *inferred* `list` still emits, because that is a mid-run model answer about data the caller cannot change, while a *nominated* `list` is a deliberate declaration made before any work starts and can be refused while the person is still holding the file they can fix.
 
 ## Model-Name Env Vars
 
@@ -451,7 +450,7 @@ Three env vars name the model. Do not conflate. A fourth, `FINETYPE_MODEL_REVISI
 
 CLI/DuckDB/eval code does NOT read `FINETYPE_CI_MODEL`. The runtime default remains `models/default` for every non-CI consumer.
 
-## Build & Test (v0.6.23)
+## Build & Test
 
 ```bash
 make setup              # Install git hooks (first time)
@@ -464,14 +463,14 @@ make workspace-test     # test across all workspace crates
 cargo build -p finetype_duckdb --release  # DuckDB extension
 make eval-report        # Profile eval + actionability + dashboard
 
-# Golden integration tests (profile, load, taxonomy, schema — ~2min)
+# Golden integration tests (infer, profile, validate, taxonomy)
 cargo test -p finetype-cli --test cli_golden -- --ignored
 
-# Training workflow scripts (Metal auto-detected on macOS)
-./scripts/train.sh --samples 1000 --size small --epochs 5   # Quick training run
-./scripts/train.sh --samples 5000 --size large --epochs 15  # Large model (M1 Metal)
-./scripts/eval.sh --model models/char-cnn-v13               # Evaluate a trained model
-./scripts/package.sh models/char-cnn-v13                     # Package for distribution
+# Train and evaluate a model. The script stops unless the config's valid_dim equals the
+# taxonomy's label count, so for today's taxonomy make a config of that width first. The
+# shipped 244-label recipe runs only from a checkout whose taxonomy has 244 labels.
+./scripts/research_potion.sh --config models/<config>.json --tag <tag>   # Three seeds
+./scripts/eval.sh --model models/m2v8m-s43   # Evaluate a trained model
 ```
 
 ## Check digits in a browser (`finetype-checksum-wasm`)

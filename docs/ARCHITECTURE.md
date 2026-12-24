@@ -4,95 +4,68 @@ This document covers the internal architecture for contributors and developers. 
 
 ## Inference Pipeline
 
-FineType operates in three modes — single-value, column, and profile — each building on the previous.
-
-The default **Sense→Sharpen** column pipeline:
+FineType types a column in two stages. **Sense** is the multi-branch model: one forward pass over the whole column gives a label and a confidence. **Sharpen** is deterministic: rules that check the values, and header hints, correct that label where the values settle it. `finetype infer` skips the model when the values settle the type on their own, as emails, IP addresses and ISO timestamps do (`finetype_core::deterministic_fast_path`), unless a header is given.
 
 ```mermaid
 flowchart TB
-    subgraph sense ["Sense→Sharpen Pipeline (default)"]
+    subgraph column ["One column"]
         direction TB
-        A["Column values + header"] --> B["Sample 100 values,
-        encode header + 50 values
-        with Model2Vec"]
-        B --> B2["Extract 36 deterministic
-        features per value"]
-        B2 --> C["Sense classifier →
-        broad category
-        (temporal/numeric/geographic/
-        entity/format/text)"]
-        C --> D["Flat CharCNN v14 batch
-        on all 100 values"]
-        D --> E["Masked vote aggregation
-        (filter to category-eligible labels)"]
-        E --> F{"Disambiguation rules
-        + validation elimination"}
-        F --> F2["Feature disambiguation
-        (F1: leading-zero, F2: slash-segments,
-        F3: digit-ratio, F4: git-sha, F5: numeric-code)"]
-        F2 --> G["Entity demotion
-        (non-person → entity_name)"]
-        G --> H["Header hints
-        (hardcoded + Model2Vec)"]
+        A["Column values + header"] --> B["Sample up to 100 values,
+        evenly spaced"]
+        B --> C["Extract features:
+        characters, value embeddings,
+        column statistics, header,
+        taxonomy validation"]
+        C --> D["Sense: multi-branch model
+        (label + confidence)"]
+        D --> E["Sharpen: feature rules,
+        then value rules"]
+        E --> F["Sharpen: datetime and
+        structured-string formats
+        read from the values"]
+        F --> G["Sharpen: header hints,
+        then guards on the result"]
+        G --> H["Locale, from the type's
+        per-locale validation"]
         H --> I["Column type
         + confidence + locale"]
     end
 
-    subgraph profile ["Profile Mode"]
+    subgraph profile ["finetype profile"]
         direction TB
-        L["CSV/Parquet file"] --> M["Parse columns
+        L["CSV/Parquet file"] --> M["Read through the duckdb CLI
         + null detection"]
-        M --> N["Sense→Sharpen
-        per column"]
+        M --> N["Each column in parallel"]
         N --> O["Column type table"]
     end
 
-    sense -.->|"used by"| profile
+    column -.->|"used by"| profile
 
-    style sense fill:#f0f7ff,stroke:#4a90d9
+    style column fill:#f0f7ff,stroke:#4a90d9
     style profile fill:#fff8f0,stroke:#d9904a
 ```
 
 ### Pipeline Stages
 
-> **Stale — pending rewrite.** The table below describes the *pre-consolidation* value-level flow
-> (Flat CharCNN voting, masked vote aggregation, hardcoded header hints). Those value-level paths were
-> **removed (choice 0107)** — multi-branch is now the only inference path, and hardcoded regex header
-> hints are deprecated in favour of learned approaches (decision 0042). Read the **Multi-Branch**
-> section below and CLAUDE.md for the shipped architecture; treat this table as historical until it is
-> rewritten.
-
 | Stage | What it does |
 |---|---|
-| **Model2Vec encoding** | Encodes column header and sample values into 128-dim embeddings using potion-base-4M. |
-| **Feature extraction** | Computes 36 deterministic features per value: parse tests, character statistics, structural features. |
-| **Sense classifier** | Cross-attention over Model2Vec embeddings predicts broad category (6 classes) and entity subtype (4 classes). ~3.6ms/column. |
-| **Sibling-context attention** | Training only: a 2-layer pre-norm transformer over all column headers, loaded frozen by the multi-branch trainer. No released binary embeds it, so inference does not use it. |
-| **Flat CharCNN** | Character-level CNN (250 classes) classifies each sample value independently. |
-| **Masked vote aggregation** | Filters CharCNN votes to Sense-eligible labels via `LabelCategoryMap`. Safety valve: falls back to unmasked when confidence is low. |
-| **Disambiguation** | Rule-based overrides for ambiguous type pairs. Validation-based candidate elimination rejects types where >50% of values fail JSON Schema validation. |
-| **Feature disambiguation** | Post-vote rules using deterministic features: F1–F5 (leading-zero, slash-segments, digit-ratio, git-sha, numeric-code). |
-| **Entity demotion** | When Sense detects non-person entity subtype and CharCNN votes full_name, demotes to entity_name. |
-| **Header hints** | Hardcoded header mappings (priority) + Model2Vec semantic similarity matching. Geography protection and measurement disambiguation guards. |
+| **Feature extraction** | Five inputs for the model: 960 character statistics, 1,024 values pooled from potion-8M embeddings of the sampled values, 27 column statistics, a 128-value potion-4M embedding of the header, and how well the values pass each of the 244 labels' validation. |
+| **Multi-branch model (Sense)** | One branch per input, merged into one flat layer of 244 labels. One pass per column, not one per value. |
+| **Feature and value rules (Sharpen)** | `feature_sharpen()` then `value_sharpen()`: rules on the label, the confidence and what the values look like, such as leading zeros or the shape of a decimal. |
+| **Format reading (Sharpen)** | `datetime_format_refinement()` and `structured_string_refinement()` read a delimited timestamp or a structured string from the values and name its exact type, including types the model does not predict. |
+| **Header hints and guards (Sharpen)** | `apply_header_sharpen()` applies the header-hint table, then `apply_post_sharpen_guards()` checks the label it produced, check digits and code lists included. Both are skipped when there is no header. |
+| **Locale** | `detect_locale_from_validation()` picks the locale whose patterns the values pass. It is reported beside the type and is not part of the label. |
 | **Profile** | CSV/Parquet parsing with null detection, then column-mode inference on each column. A value is missing when it is NULL (an empty CSV cell, or a Parquet NULL), and when it is the literal `NA` in a column whose other values are numbers or dates. Anywhere else `NA` is kept as a value, because it is North America's continent code and Namibia's country code. The column is typed on its other values: when that type is stored as a number, date, time or timestamp, or every other value is a plain number, the `NA` cells count as missing in every output, and the datapackage output declares `missingValues: ["", "NA"]` on that field (never on the whole schema, where it would cover the continent column too). The cost is that a number column using `NA` as a real code loses it. The other null-like strings (`N/A`, `null`, `None`) are always values, and so is `NA` in a column of nothing but `NA` or of flags written as words (`TRUE`/`FALSE`, `Y`/`N`); a 0/1 flag column is numbers, so its `NA` is missing. `validate` and the extension's `finetype_validate` apply the same test, taking the type from the schema's `x-finetype-label`; the rule lives in `finetype_core::missing`, whose label table a test compares with `labels/`. |
 
 `profile` JSON reports the validation veto's evidence as `validation_pass_rate`. For a type with a discrimination detector (`username`, `npi`, `tsid`; see `finetype_core::discrimination::detector_for`) that rate counts values by the detector, which is stricter than the type's published rule, so it can differ from what `finetype validate` reports for the same column.
 
 ### Why Sense→Sharpen?
 
-Column classification is a two-stage problem: first determine *what kind* of data a column contains (temporal, numeric, geographic, etc.), then identify the *specific type* within that category.
-
-1. **Sense** uses Model2Vec embeddings of the column header and sample values to predict a broad category. This is fast (~3.6ms) and leverages semantic information (column names like "timestamp" or "latitude") that character-level models miss.
-
-2. **Sharpen** runs a flat CharCNN on individual values but masks the output to only category-eligible labels. This combines the character-pattern strength of CNNs (colons in MACs/IPv6, `@` in emails, dashes in UUIDs) with Sense's category guidance to eliminate impossible predictions.
-
-3. **Feature disambiguation** applies 36 deterministic features post-vote to resolve confusable type pairs that share character patterns but differ in structural properties (leading zeros, segment counts, digit ratios).
-
-A legacy tiered architecture (34 specialized CharCNNs in a T0→T1→T2 hierarchy) is available via `--sharp-only` for cases where Sense model files are absent.
+The two stages do different jobs. The model weighs weak evidence across the whole column, the header included, which suits questions no single value answers. Rules suit the questions a value does answer: a delimited timestamp has one reading, and a failed check digit is a fact. New rules check values, not headers (decision 0048), and retraining is preferred to adding a rule (decision 0038).
 
 ### Why Candle?
 
-Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly with the DuckDB extension as a single binary with embedded weights. Good Metal/CUDA support for training.
+Pure Rust, no Python runtime, no external C++ dependencies. The command line is a single binary with embedded weights, and the DuckDB extension uses the same code and downloads its model on first use. Good Metal/CUDA support for training.
 
 ## Crates
 
@@ -101,12 +74,12 @@ Pure Rust, no Python runtime, no external C++ dependencies. Integrates cleanly w
 | `finetype-checksum` | Check-digit schemes (ISBN, IBAN, ISIN, LEI, Luhn, GS1 and the rest) and the label-to-scheme table; re-exported as `finetype_core::checksum`; builds for wasm32 | — |
 | `finetype-checksum-wasm` | `wasm-bindgen` wrapper so a browser gets finetype's check-digit verdicts; shipped as an npm package built by `wasm-pack`, not on crates.io | `wasm-bindgen` |
 | `finetype-core` | Taxonomy parsing, tokenizer, synthetic data generation, validation, JSON Schema, Data Package and Ossie ontology emitters | `serde_yaml`, `fake`, `chrono`, `uuid`, `jsonschema`, `sha2` |
-| `finetype-model` | Flat CharCNN + Sense→Sharpen inference, feature extraction, column-mode disambiguation, Model2Vec | `candle-core`, `candle-nn` |
-| `finetype-cli` | Binary: CLI commands (infer, profile, validate, check, generate, taxonomy, train) | `clap`, `csv` |
-| `finetype-duckdb` | DuckDB extension: 5 scalar functions + 2 aggregates + 3 table macros with embedded model | `finetype-duckdb-sys` |
+| `finetype-model` | Multi-branch inference, feature extraction, the Sharpen rules, Model2Vec. The older CharCNN, Sense and entity classifiers are still in the crate; no shipped command uses them | `candle-core`, `candle-nn` |
+| `finetype-cli` | Binary: CLI commands (infer, profile, validate, taxonomy, and hidden ones such as check and generate) | `clap`, `csv` |
+| `finetype-duckdb` | DuckDB extension: 5 scalar functions + 2 aggregates + 3 table macros; the model is downloaded on first use | `finetype-duckdb-sys` |
 | `finetype-duckdb-sys` | Bindings to DuckDB 2.0.1's v2 C extension API, generated from the two headers vendored in the crate and committed; not published | — |
 | `finetype-eval` | Evaluation binaries (profile, actionability, GitTables, SOTAB) | `csv`, `duckdb`, `arrow` |
-| `finetype-train` | Pure Rust ML training (Sense, Entity, CharCNN, sibling-context attention, data pipeline) | `candle-core`, `candle-nn`, `duckdb` |
+| `finetype-train` | Pure Rust ML training (multi-branch, sibling-context attention, the older Sense and entity classifiers, data pipeline) | `candle-core`, `candle-nn`, `duckdb` |
 | `finetype-build-tools` | Build utilities (DuckDB extension metadata) | — |
 
 ### Dependency graph
@@ -118,7 +91,7 @@ finetype-checksum  (no deps — check-digit schemes)
     |
 finetype-core  (depends on checksum — taxonomy, generators, validation)
     |
-finetype-model (depends on core — CharCNN, tiered inference, column mode)
+finetype-model (depends on core — multi-branch inference, column mode)
     |
     +--- finetype-cli   (depends on core + model — CLI binary)
     +--- finetype-duckdb (depends on core + model — DuckDB extension)
@@ -133,7 +106,7 @@ finetype-train (depends on core + model — training pipelines)
 finetype/
 ├── crates/                         # Rust workspace members (see Crates above)
 ├── labels/                         # Taxonomy definitions (265 types, 7 domains, YAML)
-├── models/                         # Pre-trained models (Sense, CharCNN, Model2Vec, Entity)
+├── models/                         # Pre-trained models (`default` links to the shipped one)
 ├── eval/                           # Evaluation infrastructure (gold corpus, GitTables, SOTAB)
 ├── docs/                           # Architecture and development guides
 └── .github/workflows/              # CI/CD: fmt, clippy, test, check; release cross-compile
@@ -169,7 +142,7 @@ Key fields: `broad_type` (target DuckDB type), `transform` (DuckDB SQL expressio
 
 **A description opens for a reader.** The first paragraph of every `description` is a plain sentence or two saying what the type is and where you would meet it, with an example value, in at most 160 characters. It is the description's first line once YAML folds it, and it is what the type's page on meridian.online shows first and uses as its search description, so a rewrite here reaches the site on its next taxonomy refresh with no change there. The opening claims nothing the type's rule does not check: it never calls a value valid, registered or real. The technical detail (format, standard, check digit, how it is told apart) follows in later paragraphs. `crates/finetype-core/tests/description_openings.rs` holds every opening to the length, a closing full stop and the banned words.
 
-**No priority field; three leaves generate on request.** A definition carries no rank: every leaf is released, so a rank would distinguish nothing. Three leaves carry `generate: on_request` instead (`container.object.s_expression`, `identity.person.password`, `representation.text.plain_text`). `finetype generate` leaves them out unless passed `--all`, which `scripts/prepare_multibranch_data.py` passes so the training set covers every label. Plain text and password are catch-all leaves whose synthetic values have no shape; the S-expression leaf is recovered at profile time by a rule, and the model does not predict it. Each leaf's `notes` gives its reason. `on_request` is the only value the field takes, and a taxonomy carrying any other fails to load.
+**No priority field; nine leaves generate on request.** A definition carries no rank: every leaf is released, so a rank would distinguish nothing. Nine leaves carry `generate: on_request` instead: `container.object.s_expression`, `identity.person.password`, `representation.text.plain_text`, and the six produced from DuckDB's own types (`container.object.struct`, `.variant` and `.union`, `container.array.list`, `container.key_value.map`, `geography.format.geometry`). `finetype generate` leaves them out unless passed `--all`, which `scripts/prepare_multibranch_data.py` passes so the training set covers every label. Plain text and password are catch-all leaves whose synthetic values have no shape; the S-expression leaf is recovered at profile time by a rule, and the model does not predict it. Each leaf's `notes` gives its reason. `on_request` is the only value the field takes, and a taxonomy carrying any other fails to load.
 
 ### The four roles of a type's rule
 
@@ -281,27 +254,15 @@ Decisions: 0041 (multi-branch implementing the Sense stage), 0042 (regex header 
 ### Column-level inference (multi-branch in the Sense stage)
 
 Vector of strings + header → single column type:
-1. Sample 100 values, extract 4-branch features (960 char + 512 embed + 36 stats + header)
+1. Sample up to 100 values, extract the five branches' features (960 char + 1,024 embed + 27 stats + 128 header + 244 validation)
 2. Multi-branch forward pass → type label + confidence (single pass per column)
-3. Sharpen post-processing (shared with the Sense path; no neural inference):
-   - `feature_sharpen()`: F1–F6 rules on label + 36-dim ColumnFeatures
-   - `value_sharpen()`: R1–R31 rules on label + values + confidence
+3. Sharpen post-processing (no neural inference), in `run_sharpen()`:
+   - `feature_sharpen()`: rules on label + `ColumnFeatures`
+   - `value_sharpen()`: rules on label + values + confidence
    - `apply_header_sharpen()`: hardcoded header-hint table matching
 4. Post-hoc locale detection via `validation_by_locale` patterns
 
 Key implementation files: `column/mod.rs` (Sharpen rules + pipeline), `column/header_sharpen.rs` (the header-hint table).
-
-### Tiered model architecture (alternative fallback)
-
-Available via `--sharp-only` when Sense files are absent:
-
-```
-Tier 0 (root): DuckDB-type router (VARCHAR, BIGINT, DOUBLE, DATE, etc.)
-  → Tier 1: Domain routers (VARCHAR → address/code/person/internet/...)
-    → Tier 2: Leaf classifiers (VARCHAR_person → email/full_name/username/...)
-```
-
-34 specialised CharCNN models. Graph in `models/tiered-v2/tier_graph.json`.
 
 ### Current taxonomy
 
@@ -374,7 +335,7 @@ Read `results.json` or `epochs.jsonl` directly — research-run scripts, compari
 
 ## Evaluation Infrastructure
 
-**Gold corpus — canonical headline eval (choice 0095).** `eval/gold/gold_corpus.tsv` (~988 human-or-calibrated-verified columns, leakage-firewalled via `make leakage-guard`, per-row provenance) scored by `scripts/score_gold_anchor.py` (`build-gold` → `predict` → `score`; per-type precision/recall with Wilson CIs plus one headline number). The full promotion order (choice 0095): gold-anchor efficacy → destination-drift proxy precheck → **gold corpus + rare-type scoreboard** (headline) → representative band (`eval/repr/representative_corpus.tsv`, advisory) → paired-disagreement gate for a model retrain (`scripts/paired_disagreement_gate.py`, advisory; see `docs/PAIRED_DISAGREEMENT_GATE.md`) → **corpus-honest gate** (`scripts/corpus_honest_gate.py`, the blocking relocation detector, run fresh-vs-fresh via `--gate-baseline`) → swap. The legacy `eval/profile_eval.sh` + m-19 manifest (448 curated columns, 7-col schema) remains as a curated-breadth instrument, not the headline.
+**Gold corpus — canonical headline eval (choice 0095).** `eval/gold/gold_corpus.tsv` (1,038 human-or-calibrated-verified columns, leakage-firewalled via `make leakage-guard`, per-row provenance) scored by `scripts/score_gold_anchor.py` (`build-gold` → `predict` → `score`; per-type precision/recall with Wilson CIs plus one headline number). The full promotion order (choice 0095): gold-anchor efficacy → destination-drift proxy precheck → **gold corpus + rare-type scoreboard** (headline) → representative band (`eval/repr/representative_corpus.tsv`, advisory) → paired-disagreement gate for a model retrain (`scripts/paired_disagreement_gate.py`, advisory; see `docs/PAIRED_DISAGREEMENT_GATE.md`) → **corpus-honest gate** (`scripts/corpus_honest_gate.py`, the blocking relocation detector, run fresh-vs-fresh via `--gate-baseline`) → swap. The legacy `eval/profile_eval.sh` + m-19 manifest (448 curated columns, 7-col schema) remains as a curated-breadth instrument, not the headline.
 
 **Changing a `file_path` in the gold corpus.** That column is a join key: the corpus-pass parquets match on it, and rewriting it on one side only makes the join match fewer rows without an error. Before and after any edit that could touch those strings, run `scripts/gold_join_count.sh <gold_corpus.tsv>` on each version; every count must be the same. It needs the two gitignored parquets, so it runs where they live and not in CI.
 
@@ -393,8 +354,8 @@ The CLI uses `FINETYPE_MODEL` env var (default: `models/default`); the eval scri
 | What | Where |
 |---|---|
 | Taxonomy definitions | `labels/definitions_*.yaml` (7 domain files) |
-| Column disambiguation + pipeline | `crates/finetype-model/src/column.rs` |
-| Sense classifier | `crates/finetype-model/src/sense.rs` |
+| Column disambiguation + pipeline | `crates/finetype-model/src/column/mod.rs` |
+| Multi-branch model (Sense) | `crates/finetype-model/src/multi_branch/` |
 | Header hints | `crates/finetype-model/src/column/header_sharpen.rs` |
 | Sibling-context attention (training only) | `crates/finetype-model/src/sibling_context.rs` |
 | Table validator (core engine) | `crates/finetype-core/src/table_validator.rs` |
