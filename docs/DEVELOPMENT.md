@@ -466,8 +466,10 @@ make eval-report        # Profile eval + actionability + dashboard
 # Golden integration tests (infer, profile, validate, taxonomy)
 cargo test -p finetype-cli --test cli_golden -- --ignored
 
-# Train and evaluate the shipped model's recipe
-./scripts/research_potion.sh                 # Three seeds of the dual-encoder model
+# Train and evaluate a model. The script stops unless the config's valid_dim equals the
+# taxonomy's label count, so for today's taxonomy make a config of that width first. The
+# shipped 244-label recipe runs only from a checkout whose taxonomy has 244 labels.
+./scripts/research_potion.sh --config models/<config>.json --tag <tag>   # Three seeds
 ./scripts/eval.sh --model models/m2v8m-s43   # Evaluate a trained model
 ```
 

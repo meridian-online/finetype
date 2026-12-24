@@ -22,9 +22,11 @@ technology.internet.ip_v4
 
 $ finetype infer -i "2024-01-15T10:30:00Z"
 datetime.timestamp.iso_8601
+  disambiguation: deterministic_fast_path
 
 $ finetype infer -i "hello@example.com"
 identity.person.email
+  disambiguation: deterministic_fast_path
 ```
 
 ## Features
@@ -75,6 +77,7 @@ cargo build --release
 printf '541511\n541512\n236220\n' | finetype infer --confidence
 #   representation.numeric.integer_number
 #     confidence: 0.7933 (3 samples)
+#     disambiguation: feature_no_leading_zero:0.00
 finetype infer -f column_values.txt --mode column
 
 # Classify a single value (conclusive for value-determinable types)

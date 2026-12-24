@@ -123,4 +123,4 @@ At production base rates (~96% of full_name predictions are non-person):
 
 ## Implementation Status
 
-All integration tasks are complete. The entity classifier is implemented in `crates/finetype-model/src/entity.rs` with shared Model2Vec resources, statistical feature computation, and auto-detection from model directory.
+The classifier is implemented in `crates/finetype-model/src/entity.rs`, with shared Model2Vec resources and statistical feature computation. A caller loads it (`EntityClassifier::load` or `load_shared`) and attaches it with `set_entity_classifier`; nothing in this repository does.

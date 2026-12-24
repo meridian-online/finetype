@@ -36,7 +36,7 @@ Types where FineType has a direct or close equivalent in schema.org:
 |---|---|---|---|
 | `identity.person.email` | `schema:email` | Direct | Both identify email format |
 | `identity.person.full_name` | `schema:name` | Close | schema.org `name` is broader (includes org names) |
-| `identity.person.gender` | `schema:gender` | Direct | FineType also has `gender_code` and `gender_symbol` |
+| `identity.person.gender` | `schema:gender` | Direct | FineType also has `gender_code` |
 | `geography.address.postal_code` | `schema:postalCode` | Direct | FineType detects format; schema.org describes semantics |
 | `geography.location.country` | `schema:Country` | Close | FineType detects country name strings |
 | `geography.location.state_code` | `schema:State` | Close | FineType detects state and province codes; names are `geography.location.region` |
@@ -62,8 +62,8 @@ Types where FineType has a direct or close equivalent in schema.org:
 | `schema:Rating` | Semantic role — looks like a number to FineType |
 | `schema:Role` | Semantic role — format varies |
 | `schema:status` | Semantic role — any string value |
-| `schema:description` | Semantic role — FineType sees it as `plain_text` or `sentence` |
-| `schema:comment` | Semantic role — FineType sees it as `plain_text` or `sentence` |
+| `schema:description` | Semantic role — FineType sees it as `plain_text` |
+| `schema:comment` | Semantic role — FineType sees it as `plain_text` |
 | `schema:Action` | Entity type — no distinctive format |
 | `schema:manufacturer` | Semantic role — same format as any organization name |
 | `schema:serialNumber` | Could be detectable — format varies by manufacturer |
@@ -147,7 +147,7 @@ Types where format provides some signal but isn't definitive:
 | `id` / `identifier` | Both | `representation.identifier.increment` (if sequential) | IDs can be any format |
 | `serial number` | schema.org | Could detect with patterns | Varies by manufacturer |
 | `file format` / `content type` | Both | `representation.file.mime_type` (if MIME) | Sometimes free text |
-| `version` | Both | Could detect semver pattern | Many formats exist |
+| `version` | Both | `technology.development.version` | Many formats exist |
 | `color` | schema.org | `representation.format.color_hex` (if hex) | Also RGB, named colors |
 | `start date` / `end date` | Both | `datetime.date.*` or `datetime.timestamp.*` | Dates detectable, semantics not |
 | `address` | DBpedia | Partial via components | Full addresses are complex |
@@ -158,10 +158,10 @@ FineType covers many format-specific types that external systems don't distingui
 
 | Domain | FineType Types | Why External Systems Don't Need These |
 |---|---|---|
-| **Network** | `ip_v4`, `ip_v6`, `mac_address`, `hostname`, `port`, `slug`, `user_agent` | schema.org/Wikidata model network concepts differently |
-| **Cryptographic** | `uuid`, `hash`, `token_hex`, `jwt` | These are infrastructure formats, not semantic types |
-| **DateTime formats** | 95 types in the `datetime` domain: `iso_8601`, `rfc_3339`, `rfc_2822`, `us_slash`, `eu_slash`, `short_dmy`, etc. | External systems have one "Date" or "DateTime" type |
-| **Container formats** | `json_object`, `json_array`, `csv_row`, `key_value_pair`, `query_string` | External systems describe content, not container format |
+| **Network** | `ip_v4`, `ip_v6`, `mac_address`, `hostname`, `ip_v4_with_port`, `user_agent` | schema.org/Wikidata model network concepts differently |
+| **Cryptographic** | `uuid`, `hash`, `token_urlsafe`, `jwt` | These are infrastructure formats, not semantic types |
+| **DateTime formats** | 95 types in the `datetime` domain: `iso_8601`, `rfc_3339`, `rfc_2822`, `mdy_slash`, `dmy_slash`, `dmy_short_slash`, etc. | External systems have one "Date" or "DateTime" type |
+| **Container formats** | `json`, `json_array`, `csv`, `query_string` | External systems describe content, not container format |
 | **Scientific** | `dna_sequence`, `rna_sequence`, `protein_sequence` | Specialized formats not in general ontologies |
 | **Financial identifiers** | `isin`, `cusip`, `sedol`, `swift_bic`, `lei` | Wikidata has some (ISIN, ISSN); schema.org doesn't |
 

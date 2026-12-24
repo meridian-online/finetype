@@ -53,7 +53,8 @@ The model pins and `.github/model-revision` move in the same pull request (`docs
 ## Typical Full Workflow
 
 ```bash
-./scripts/research_potion.sh                 # Train three seeds of the shipped recipe
+# Train three seeds. The config's valid_dim must equal the taxonomy's label count.
+./scripts/research_potion.sh --config models/<config>.json --tag <tag>
 ./scripts/eval.sh --model models/<name>      # Breadth check
 # Clear the promotion gates in docs/RELEASE.md, then follow its promotion flow
 ```
