@@ -4098,3 +4098,91 @@ fn phone_locale_rules_accept_libphonenumber_layouts() {
         }
     }
 }
+
+const ICD10_LABEL: &str = "identity.medical.icd10";
+
+/// `identity.medical.icd10` accepts the forms NCHS publishes in ICD-10-CM
+/// (fiscal year 2027): codes written without their dot, as in NCHS's own code
+/// files and on US claims; chapter 22 (`U07.1`); and the categories `QA0` and
+/// `QA1`, whose second character is a letter.
+#[test]
+fn icd10_accepts_undotted_u_and_qa_codes() {
+    assert_pattern_boundary(
+        ICD10_LABEL,
+        &[
+            // Accepted before the widening.
+            "I10", "E11.9", "C4A", "C7A.00", "Z3A.01", "S00.00XA", "T36.0X1A",
+            // Without the dot.
+            "E119", "C7A00", "Z3A01", "S0000XA", "T360X1A",
+            // Chapter 22 (U), and a letter as the second character (QA).
+            "U07", "U07.1", "U071", "U09.9", "QA0", "QA00", "QA0.0", "QA0.0101", "QA00101",
+        ],
+        &[
+            "",
+            "E1",
+            "E",
+            "e11.9",
+            "E11.",
+            "E11.12345",
+            "E1112345",
+            "E.119",
+            "E1.19",
+            "E11..9",
+            "E11 9",
+            "E11-9",
+            "1119",
+            "EA1.9",
+            "QB0",
+            "XA0.1",
+            "E1C",
+            "S00.0UXA",
+            "S000UXA",
+            // Other short codes, such as GLEIF's legal forms.
+            "XTIQ",
+            "8888",
+            "T91T.",
+            "9999",
+        ],
+    );
+}
+
+/// The `icd10` detector holds to the shape the type was first defined by, plus
+/// dotted `U` and `QA` codes. A code without its dot is any short alphanumeric
+/// string (GLEIF's legal-form code `T91T`, a seat, a part number), so it
+/// conforms without counting toward choosing the type.
+#[test]
+fn icd10_detector_does_not_count_undotted_codes() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(ICD10_LABEL, &tax).expect("icd10 rule");
+    let detector = detector_for(ICD10_LABEL);
+    assert!(detector.is_some(), "icd10 must register a detector");
+
+    for counted in [
+        "I10", "C4A", "E11.9", "S00.00XA", "U07.1", "QA0.0", "QA0.0101",
+    ] {
+        assert!(
+            passes_detector_or_rule(detector, &rule, counted),
+            "{counted:?} counts for discrimination"
+        );
+    }
+    for conforming_only in [
+        "E119", "S0000XA", "T91T", "B123", "U07", "U071", "QA0", "QA00",
+    ] {
+        assert!(
+            rule.is_valid(conforming_only),
+            "{conforming_only:?} conforms"
+        );
+        assert!(
+            !passes_detector_or_rule(detector, &rule, conforming_only),
+            "{conforming_only:?} must NOT count for discrimination"
+        );
+    }
+    for rejected in ["", "E11.", "XTIQ", "8888", "e11.9", "é10", "E1é"] {
+        assert!(
+            !passes_detector_or_rule(detector, &rule, rejected),
+            "{rejected:?} rejected"
+        );
+    }
+}

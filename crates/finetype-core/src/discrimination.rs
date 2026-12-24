@@ -38,6 +38,7 @@ pub fn detector_for(label: &str) -> Option<fn(&str) -> bool> {
         "identity.person.gender_code" => Some(is_gender_code_discrimination_shape),
         "identity.government.ein" => Some(is_ein_discrimination_shape),
         "identity.medical.ndc" => Some(is_ndc_discrimination_shape),
+        "identity.medical.icd10" => Some(is_icd10_discrimination_shape),
         "finance.currency.currency_code" => Some(is_currency_code_discrimination_shape),
         "datetime.date.abbreviated_month" => Some(is_abbreviated_month_discrimination_shape),
         "technology.cryptographic.jwt" => Some(is_jwt_discrimination_shape),
@@ -500,6 +501,21 @@ mod abbreviated_month_locales {
                 "{locale} entries are lower-case without a full stop"
             );
         }
+    }
+}
+
+/// `icd10`: a code written with its dot (`E11.9`, `U07.1`, `QA0.0`), or a bare
+/// 3-character category outside `U` and `QA` (`I10`, `C4A`). The published rule
+/// also admits codes without their dot (`S0000XA`), as NCHS's code files and US
+/// claims write them; those are any short alphanumeric string that opens with a
+/// letter and a digit (a legal-form code, a seat, a part number), so they conform
+/// without being counted. Nor are bare `U` and `QA` categories, which the shape
+/// the type was first defined by left out.
+fn is_icd10_discrimination_shape(value: &str) -> bool {
+    match value.as_bytes() {
+        [_, _, _, b'.', ..] => true,
+        [first, second, _] => *first != b'U' && second.is_ascii_digit(),
+        _ => false,
     }
 }
 
@@ -1221,6 +1237,7 @@ mod tests {
             "finance.securities.cusip",
             "identity.government.ein",
             "identity.medical.ndc",
+            "identity.medical.icd10",
             "identity.person.gender_code",
             "finance.currency.currency_code",
             "datetime.date.abbreviated_month",
