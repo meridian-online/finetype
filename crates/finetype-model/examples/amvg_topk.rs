@@ -1,5 +1,5 @@
 //! amvg_topk — dump the v16 multi-branch model's top-k predictions for a
-//! specified column of a CSV file. Used by scripts/amvg/ac04_confidence.py to
+//! specified column of a CSV file. Used by scripts/archive/ac04_confidence.py to
 //! build the per-subtype confidence distribution (11 subtypes × top-5).
 //!
 //! Usage:

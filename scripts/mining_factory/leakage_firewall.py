@@ -191,6 +191,9 @@ def load_gold(gold_path: Path) -> tuple[dict[str, set[str]], set[tuple[str, str]
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    # The default input was written by precision_funnel.py, which checked each
+    # value against its own label's schema. That stage is removed (in git
+    # history). manufacture.py's raw output has not had that check.
     ap.add_argument("--in", dest="inp", type=Path,
                     default=OUT_DIR / "filtered_values.ndjson")
     ap.add_argument("--out", type=Path,

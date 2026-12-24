@@ -72,6 +72,24 @@ make eval-1m
 
 This re-runs classification against the pre-extracted column values.
 
+### Check the Corpus Pass Is Reproducible
+
+After changing `scripts/gittables_corpus_pass.py`, or the mechanism decomposition, corroborated-gaps or diagnostic-report builders, run:
+
+```bash
+source eval/gittables/.venv/bin/activate
+bash scripts/test_corpus_pass_reproducibility.sh
+```
+
+It runs the pass twice on 100 files and fails if `columns.parquet`, `mechanism_decomposition.parquet`, `report.md` or the pass id differs between the runs. It does not compare `corroborated_gaps.parquet` directly. It does not run in CI, because it needs all of these on disk:
+
+- the GitTables corpus and its path index, `eval/gittables/corpus_paths.txt`
+- the YDF model, built by `scripts/train_ydf.py`
+- `eval/gittables/corpus_pass/dbpedia_annotations.parquet`, built by `scripts/extract_dbpedia_annotations.py`
+- `duckdb` and `finetype` on `PATH`; it tests the `finetype` it finds there, not the repo build
+
+If a run stops without a message, read the `.log` files under `eval/gittables/corpus_pass_calibrate_reprocheck/`.
+
 ## Output Files
 
 Generated in `~/git-tables/eval_output/`:

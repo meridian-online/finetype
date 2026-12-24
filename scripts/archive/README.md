@@ -43,3 +43,20 @@ the shipped taxonomy, gates, and gold fixtures. Run any of them in place:
   `extract_per_column_rejects`, `finetune_value_encoder`,
   `synth_prescreen_manifest`, `training_data_audit`, `validate_label_remap`,
   `validate_sources_yaml`.
+
+## Added December 2026
+
+These lost their last caller when the closed-round scripts that ran them were
+deleted (those are in git history). They are kept as a record only and are not
+expected to run: some need inputs or commands that are gone.
+
+- **Amount-variant diagnosis**: `ac03_confusion`, `ac04_confidence` and their
+  artefact test `test_amvg`.
+- **Late fusion**: `fusion_predict` (calls the removed
+  `finetype dump-fusion-features`).
+- **Value-level labelling**: `value_ydf_common`, the shared helpers of the
+  removed `scripts/value_ydf/` pipeline.
+- **Distillation v2/v3 and the Tier 2 benchmark**: `distill_run`,
+  `distill_agent_prompt`, `distillation_status`, `score_tier2`.
+- **CharCNN training**: `train.sh`, for a model type that has been removed. To
+  train the current default, use `scripts/research_potion.sh`.
