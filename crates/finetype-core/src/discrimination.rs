@@ -1237,6 +1237,7 @@ mod tests {
             "finance.securities.cusip",
             "identity.government.ein",
             "identity.medical.ndc",
+            "identity.medical.icd10",
             "identity.person.gender_code",
             "finance.currency.currency_code",
             "datetime.date.abbreviated_month",
