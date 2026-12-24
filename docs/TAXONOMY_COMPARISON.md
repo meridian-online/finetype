@@ -39,17 +39,17 @@ Types where FineType has a direct or close equivalent in schema.org:
 | `identity.person.gender` | `schema:gender` | Direct | FineType also has `gender_code` and `gender_symbol` |
 | `geography.address.postal_code` | `schema:postalCode` | Direct | FineType detects format; schema.org describes semantics |
 | `geography.location.country` | `schema:Country` | Close | FineType detects country name strings |
-| `geography.location.state` | `schema:State` | Close | FineType detects US state / region strings |
+| `geography.location.state_code` | `schema:State` | Close | FineType detects state and province codes; names are `geography.location.region` |
 | `geography.location.city` | `schema:City` | Close | FineType detects city name strings |
 | `technology.internet.url` | `schema:URL` | Direct | Both identify URL format |
 | `datetime.date.*` | `schema:dateIssued`, `schema:purchaseDate` | Partial | FineType distinguishes 12+ date formats; schema.org has one `Date` type |
 | `datetime.timestamp.*` | `schema:startTime`, `schema:endTime`, `schema:Time` | Partial | FineType distinguishes ISO 8601, RFC 3339, Unix, etc. |
-| `identity.payment.credit_card_number` | `schema:identifier` (broad) | Loose | schema.org has no specific credit card type |
+| `finance.payment.credit_card_number` | `schema:identifier` (broad) | Loose | schema.org has no specific credit card type |
 | `representation.numeric.percentage` | `schema:value` (broad) | Loose | schema.org doesn't distinguish numeric formats |
 | `representation.numeric.decimal_number` | `schema:price`, `schema:depth`, `schema:height`, `schema:width` | Semantic gap | FineType sees format (decimal); schema.org sees meaning (price, height) |
 | `representation.text.plain_text` | `schema:Text`, `schema:description` | Loose | FineType detects text format; schema.org describes role |
 | `technology.code.doi` | — | No match | schema.org has no DOI type |
-| `technology.code.isbn` | — | No match | schema.org has no ISBN type (uses `identifier`) |
+| `identity.commerce.isbn` | — | No match | schema.org has no ISBN type (uses `identifier`) |
 
 **schema.org types with no FineType equivalent:**
 
@@ -80,14 +80,14 @@ Wikidata properties describe relationships between entities. Some have format co
 | `geography.coordinate.latitude` | coordinate location (lat) | P625 | Direct |
 | `geography.coordinate.longitude` | coordinate location (lon) | P625 | Direct |
 | `technology.code.doi` | DOI | P356 | Direct |
-| `technology.code.isbn` | ISBN-13 / ISBN-10 | P212 / P957 | Direct |
-| `technology.code.issn` | ISSN | P236 | Direct |
-| `identity.payment.isin` | ISIN | P946 | Direct |
+| `identity.commerce.isbn` | ISBN-13 / ISBN-10 | P212 / P957 | Direct |
+| `identity.commerce.issn` | ISSN | P236 | Direct |
+| `finance.securities.isin` | ISIN | P946 | Direct |
 | `identity.person.phone_number` | phone number | P1329 | Direct |
 | `technology.internet.ip_v4` | IPv4 address | — | No Wikidata property |
 | `technology.internet.ip_v6` | IPv6 address | — | No Wikidata property |
 | `technology.internet.mac_address` | — | — | No Wikidata property |
-| `technology.cryptographic.uuid` | — | — | No Wikidata property |
+| `representation.identifier.uuid` | — | — | No Wikidata property |
 | `identity.person.gender` | sex or gender | P21 | Semantic gap — Wikidata uses entity links, not format |
 | `geography.location.country` | country | P17 | Semantic gap — Wikidata uses entity IDs (Q30), not names |
 | `datetime.component.year` | inception / date of birth | P571 / P569 | Partial — Wikidata uses full dates, not bare years |
@@ -113,7 +113,7 @@ These GitTables types have distinctive formats that FineType can detect:
 | `gender` | Both | `identity.person.gender` | **100%** |
 | `postal code` / `zip code` | Both | `geography.address.postal_code` | Variable |
 | `email` | schema.org | `identity.person.email` | Limited data |
-| `issn` | DBpedia | `technology.code.issn` | Limited data |
+| `issn` | DBpedia | `identity.commerce.issn` | Limited data |
 | `year` | DBpedia | `datetime.component.year` | **28.4%** (column-mode) |
 | `percentage` | DBpedia | `representation.numeric.percentage` | Variable |
 
@@ -123,8 +123,8 @@ These GitTables types describe meaning, not format — FineType cannot detect th
 
 | GitTables Label | Source | Why Not Detectable | FineType Sees Instead |
 |---|---|---|---|
-| `description` / `abstract` | Both | Free text — no format pattern | `representation.text.sentence` |
-| `comment` / `note` | Both | Free text | `representation.text.sentence` |
+| `description` / `abstract` | Both | Free text — no format pattern | `representation.text.plain_text` |
+| `comment` / `note` | Both | Free text | `representation.text.plain_text` |
 | `category` / `class` / `type` | Both | Arbitrary strings | `representation.text.word` |
 | `rank` / `order` | Both | Numbers with semantic meaning | `representation.numeric.integer_number` |
 | `species` / `genus` | DBpedia | Domain vocabulary | `representation.text.word` |
@@ -144,11 +144,11 @@ Types where format provides some signal but isn't definitive:
 
 | GitTables Label | Source | FineType Potential | Challenge |
 |---|---|---|---|
-| `id` / `identifier` | Both | `representation.numeric.increment` (if sequential) | IDs can be any format |
+| `id` / `identifier` | Both | `representation.identifier.increment` (if sequential) | IDs can be any format |
 | `serial number` | schema.org | Could detect with patterns | Varies by manufacturer |
 | `file format` / `content type` | Both | `representation.file.mime_type` (if MIME) | Sometimes free text |
 | `version` | Both | Could detect semver pattern | Many formats exist |
-| `color` | schema.org | `representation.text.color_hex` (if hex) | Also RGB, named colors |
+| `color` | schema.org | `representation.format.color_hex` (if hex) | Also RGB, named colors |
 | `start date` / `end date` | Both | `datetime.date.*` or `datetime.timestamp.*` | Dates detectable, semantics not |
 | `address` | DBpedia | Partial via components | Full addresses are complex |
 
@@ -176,10 +176,7 @@ Based on real-world GitTables data and the Titanic profiling analysis:
 | Proposed Type | Informed By | Priority | Backlog |
 |---|---|---|---|
 | `representation.categorical` | GitTables: category, class, type, status | High | — |
-| `representation.ordinal` | GitTables: rank, rating, score | High | — |
-| `representation.code.alphanumeric_id` | GitTables: id, serial number, code | High | — |
 | `identity.person.age` (disambiguation) | DBpedia: age; Titanic analysis | Medium | — |
-| Semver / version string | schema.org: version; DBpedia: version | Low | — |
 | Language code (ISO 639) | schema.org: language; DBpedia: language | Low | — |
 
 ### Types That Will Always Be Semantic Gaps

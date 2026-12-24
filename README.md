@@ -13,10 +13,12 @@ Precision format detection for text data. FineType classifies strings into a ric
 # context than a single isolated value.
 $ printf '541511\n541512\n236220\n' | finetype infer
 representation.numeric.integer_number
+  disambiguation: feature_no_leading_zero:0.00
 
 # Single values work too — conclusive for value-determinable types:
 $ finetype infer -i "192.168.1.1"
 technology.internet.ip_v4
+  disambiguation: deterministic_fast_path
 
 $ finetype infer -i "2024-01-15T10:30:00Z"
 datetime.timestamp.iso_8601
@@ -269,16 +271,16 @@ FineType recognizes **265 types** across **7 domains**:
 | Domain | Types | Examples |
 |--------|-------|----------|
 | `datetime` | 95 | ISO 8601, RFC 2822, Unix timestamps, CJK dates, Apache CLF, timezones, month/day names (27 locales) |
-| `representation` | 32 | Integers, floats, booleans, numeric codes, hex colors, JSON, CAS numbers, SMILES, InChI |
-| `technology` | 30 | IPv4/v6, MAC, URLs, UUIDs, ULIDs, DOIs, hashes, JWTs, AWS ARNs, Docker refs, CIDRs, git SHAs |
-| `identity` | 35 | Names, emails, phone numbers (46 locales), credit cards, SSNs, VINs, medical codes (ICD-10, CPT, LOINC), occupation codes (SOC) |
-| `finance` | 29 | IBAN, SWIFT/BIC, ISIN, CUSIP, SEDOL, LEI, FIGI, currency amounts (7 format variants), routing numbers |
+| `representation` | 32 | Integers, floats, booleans, numeric codes, hex colors, UUIDs, CAS numbers, SMILES, InChI |
+| `technology` | 30 | IPv4/v6, MAC, URLs, ULIDs, DOIs, hashes, JWTs, AWS ARNs, Docker refs, CIDRs |
+| `identity` | 35 | Names, emails, phone numbers (46 locales), SSNs, VINs, medical codes (ICD-10, CPT, LOINC), occupation codes (SOC) |
+| `finance` | 29 | IBAN, SWIFT/BIC, ISIN, CUSIP, SEDOL, LEI, FIGI, currency amounts, credit cards, routing numbers |
 | `geography` | 27 | Lat/lon, countries, cities, postal codes (65 locales), WKT, native GEOMETRY, H3, geohash, Plus Codes, MGRS |
 | `container` | 17 | JSON objects, CSV rows, query strings, native DuckDB STRUCT, LIST, MAP, UNION, VARIANT |
 
 Each type is a **transformation contract** — if FineType predicts `datetime.date.mdy_slash`, that guarantees `strptime(value, '%m/%d/%Y')::DATE` will succeed.
 
-Label format: `{domain}.{category}.{type}` (e.g., `technology.internet.ip_v4`). Locale-specific types append a locale suffix: `identity.person.phone_number.EN_AU`.
+Label format: `{domain}.{category}.{type}` (e.g., `technology.internet.ip_v4`). Where a type varies by locale the label stays the same, and the locale is reported beside it: `identity.person.phone_number`, locale `EN_AU`.
 
 See [`labels/`](labels/) for the complete taxonomy definitions.
 

@@ -10,6 +10,8 @@ allowed-tools: Bash, Read
 
 Run from the finetype repo root (`~/github/meridian-online/finetype/`).
 
+> **The script does not accept a current model yet.** `scripts/package.sh` requires `config.yaml` and `labels.json`, and a multi-branch model has `config.json` and `label_map.json`. To publish a multi-branch model, follow "Promotion flow" in `docs/RELEASE.md`, which uploads the model directory itself.
+
 ## Quick Start
 
 ```bash
@@ -32,11 +34,8 @@ Run from the finetype repo root (`~/github/meridian-online/finetype/`).
 ### Upload to HuggingFace
 
 ```bash
-# Upload individual model files (what CI expects)
-huggingface-cli upload hughcameron/finetype models/char-cnn-v13/ char-cnn-v13/
-
-# Or upload the archive
-huggingface-cli upload hughcameron/finetype finetype-char-cnn-v13.tar.gz
+# Upload the model directory (what CI expects)
+huggingface-cli upload meridian-online/finetype-model models/<name>/ <name>/
 ```
 
 ### Update Homebrew Tap
@@ -46,15 +45,15 @@ The SHA256 from the package output is needed when updating the Homebrew formula.
 ### Update models/default Symlink
 
 ```bash
-cd models && rm default && ln -s char-cnn-v13 default
+ln -sfn <name> models/default
 ```
+
+The model pins and `.github/model-revision` move in the same pull request (`docs/RELEASE.md`).
 
 ## Typical Full Workflow
 
 ```bash
-./scripts/train.sh --samples 5000 --size large --epochs 15
-./scripts/eval.sh --model models/char-cnn-v13
-# Check eval results, then:
-./scripts/package.sh models/char-cnn-v13
-# Upload to HuggingFace, update symlink, tag release
+./scripts/research_potion.sh                 # Train three seeds of the shipped recipe
+./scripts/eval.sh --model models/<name>      # Breadth check
+# Clear the promotion gates in docs/RELEASE.md, then follow its promotion flow
 ```

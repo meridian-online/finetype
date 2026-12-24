@@ -617,16 +617,6 @@ ACKNOWLEDGED: list[tuple[str, str, str]] = [
         "actionability evaluation coverage — an eval run, not the taxonomy size",
     ),
     (
-        "docs/SENSE_AND_SHARPEN_PIPELINE.md",
-        "trained to recognize 250 semantic types",
-        "CharCNN output width — a model artifact, not the taxonomy",
-    ),
-    (
-        "docs/SENSE_AND_SHARPEN_PIPELINE.md",
-        "trying to predict 250 types from scratch",
-        "CharCNN output width — a model artifact, not the taxonomy",
-    ),
-    (
         "docs/TAXONOMY_COMPARISON.md",
         "schema.org (59 types) and DBpedia (122 types)",
         "external label spaces (GitTables annotations), not FineType's taxonomy",

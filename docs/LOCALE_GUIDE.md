@@ -249,28 +249,16 @@ CREATE TABLE french_dates (month_col VARCHAR);
 INSERT INTO french_dates VALUES
   ('janvier'), ('février'), ('mars'), ('avril'), ('mai'), ('juin');
 
--- French dataset. finetype_profile is an aggregate, so it reads the whole column and
--- answers once — one row, not one per input row.
-SELECT finetype_profile(month_col).type FROM french_dates;
--- → datetime.component.month_name.FR (not EN)
-
--- Then map the name to a month number, per locale. DuckDB's strptime('%B') is
--- English-only, so a non-English locale needs its own list. The column's type is
--- a single value, so join it back across the rows rather than calling the
--- aggregate inside the CASE.
-WITH col AS (SELECT finetype_profile(month_col).type AS col_type FROM french_dates)
+-- Map the name to a month number. DuckDB's strptime('%B') is English-only, so
+-- another language needs its own list, and you choose the list: the DuckDB functions
+-- do not report which language a column is in.
 SELECT
   month_col,
-  CASE col_type
-    WHEN 'datetime.component.month_name.FR'
-      THEN list_position(
-             ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-              'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-             lower(month_col))
-    WHEN 'datetime.component.month_name.EN'
-      THEN month(try_strptime(month_col, '%B'))
-  END AS month_number
-FROM french_dates, col;
+  list_position(
+    ['janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+     'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    lower(month_col)) AS month_number
+FROM french_dates;
 ```
 
 ## Working with Locale Data
@@ -617,5 +605,3 @@ ORDER BY validated DESC;
 
 - **LOCALE_DETECTION_ARCHITECTURE.md** — Why FineType uses post-hoc validation instead of model-based locale classification
 - **TAXONOMY_COMPARISON.md** — How FineType's locale system compares to other data typing systems
-- **CLI Reference** — `finetype --help` for locale-related flags
-- **DuckDB Functions** — `SELECT finetype_version()` to see supported locales
