@@ -146,7 +146,7 @@ enum Commands {
         #[arg(short, long, default_value = "100")]
         samples: usize,
 
-        /// Emit every leaf, including the three marked `generate: on_request`
+        /// Emit every leaf, including those marked `generate: on_request`
         /// in the taxonomy (the default output leaves them out)
         #[arg(long)]
         all: bool,

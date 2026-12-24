@@ -2,6 +2,8 @@
 
 ## Overview
 
+> **Not in the shipped pipeline.** The multi-branch model is the only inference path, and no command or the DuckDB extension loads this classifier (nothing calls `set_entity_classifier`). The code is still in `crates/finetype-model/src/entity.rs`, trained by `crates/finetype-train/src/bin/train_entity.rs`. This page records how it works when loaded into the older CharCNN path.
+
 The entity classifier is a post-vote column-level model that determines whether a
 column of values contains person names or other entity types (places, organizations,
 creative works). It fires as a **binary demotion gate** in FineType's column inference
@@ -47,9 +49,8 @@ The model takes a 300-dimensional feature vector per column:
 
 ### Statistical Features (44)
 
-These must be reimplemented in Rust for inference. See `config.json:stat_feature_names`
-for the ordered list, and `scripts/train_entity_classifier.py:compute_column_features()`
-for the reference implementation.
+See `config.json:stat_feature_names` for the ordered list, and
+`compute_stat_features` in `crates/finetype-model/src/entity.rs` for the implementation.
 
 **Length distribution (5):** mean_len, std_len, median_len, p25_len, p75_len
 
@@ -59,7 +60,7 @@ for the reference implementation.
 
 **Structural patterns (8):** title_case_ratio, all_caps_ratio, has_comma_ratio, has_parens_ratio, has_ampersand_ratio, has_apostrophe_ratio, has_hyphen_ratio, has_dot_ratio
 
-**Domain patterns (6):** org_suffix_ratio, person_title_ratio, place_indicator_ratio, creative_indicator_ratio, the_prefix_ratio, numeric_prefix_ratio. Regex patterns defined in training script — must be ported to Rust.
+**Domain patterns (6):** org_suffix_ratio, person_title_ratio, place_indicator_ratio, creative_indicator_ratio, the_prefix_ratio, numeric_prefix_ratio. The patterns are in `entity.rs`.
 
 **Value diversity (5):** uniqueness, token_diversity, avg_word_len, cap_words_mean, cap_word_ratio
 
@@ -69,7 +70,7 @@ for the reference implementation.
 
 ## Integration Point
 
-In `crates/finetype-model/src/column.rs`, the entity classifier fires in `classify_column()`
+In `crates/finetype-model/src/column/mod.rs`, the entity classifier fires in `classify_column()`
 **after** vote aggregation and disambiguation rules, **before** header hint application.
 
 ### Trigger Condition
@@ -122,4 +123,4 @@ At production base rates (~96% of full_name predictions are non-person):
 
 ## Implementation Status
 
-All integration tasks are complete. The entity classifier is implemented in `crates/finetype-model/src/entity.rs` with shared Model2Vec resources, statistical feature computation, and auto-detection from model directory.
+The classifier is implemented in `crates/finetype-model/src/entity.rs`, with shared Model2Vec resources and statistical feature computation. A caller loads it (`EntityClassifier::load` or `load_shared`) and attaches it with `set_entity_classifier`; nothing in this repository does.
