@@ -64,7 +64,9 @@ COLS="eval/gittables/corpus_pass/columns.parquet"
 POTION="minishlab/potion-base-8M"
 TWO_VIEW=""
 CONFIG="models/m2v8m-244-config.json"
+CEDE_LABELS=""
 TAG="m2v8m"
+WORKERS="${WORKERS:-8}"
 EPOCHS=100
 SCORE_ONLY=false
 SEEDS=(42 43 44)
@@ -85,8 +87,9 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --potion)     POTION="$2"; shift 2 ;;
     --two-view)   TWO_VIEW="$2"; shift 2 ;;
-    --config)     CONFIG="$2"; shift 2 ;;
-    --tag)        TAG="$2"; shift 2 ;;
+    --config)      CONFIG="$2"; shift 2 ;;
+    --cede-labels) CEDE_LABELS="$2"; shift 2 ;;
+    --tag)         TAG="$2"; shift 2 ;;
     --epochs)     EPOCHS="$2"; shift 2 ;;
     --score-only) SCORE_ONLY=true; shift ;;
     -h|--help)    sed -n '2,/^set -/p' "$0" | grep '^#' | sed -E 's/^# ?//'; exit 0 ;;
@@ -108,6 +111,7 @@ EXPECT_VALID=$("$PY" -c "import json;print(json.load(open('$CONFIG'))['valid_dim
 # cannot reuse or overwrite a file built at another.
 FTMB="output/multibranch-training/${TAG}-${EXPECT_VALID}.ftmb"
 TV_ARG=(); [[ -n "$TWO_VIEW" ]] && TV_ARG=(--two-view "$TWO_VIEW")
+CEDE_ARG=(); [[ -n "$CEDE_LABELS" ]] && CEDE_ARG=(--cede-labels "$CEDE_LABELS")
 
 echo "================ POTION RESEARCH RUN [$TAG] — $(date) ================"
 echo " potion: $POTION ${TWO_VIEW:+++ $TWO_VIEW}"
@@ -120,6 +124,7 @@ cargo build --bin predict_multibranch -p finetype-train --no-default-features --
 LIVE_TAX=$("$BIN" taxonomy 2>/dev/null | grep -cE "^[a-z]")
 [[ "$LIVE_TAX" == "$EXPECT_VALID" ]] || { echo "FAIL: live taxonomy $LIVE_TAX != config valid_dim $EXPECT_VALID"; exit 1; }
 for f in "$CONFIG" "$GOLD" "$COLS"; do [[ -e "$f" ]] || { echo "FAIL: missing $f"; exit 1; }; done
+[[ -z "$CEDE_LABELS" || -f "$CEDE_LABELS" ]] || { echo "FAIL: missing $CEDE_LABELS"; exit 1; }
 
 if [[ "$SCORE_ONLY" != "true" ]]; then
   echo "--- STEP 1: build training FTMB (potion embed, full width) ---"
@@ -135,7 +140,7 @@ if [[ "$SCORE_ONLY" != "true" ]]; then
     # Freeze the rules first (a rule that does not compile fails before the build),
     # then refuse the build if labels/ changed while it ran.
     "${SNAP_BIN[@]}" --keys-from "$KEYS_FILE" --out "$SIDECAR"
-    "$PY" scripts/build_ftmb_v5_potion.py --potion "$POTION" "${TV_ARG[@]}" "${SV_ARG[@]}" --output "$FTMB" --workers 8
+    "$PY" scripts/build_ftmb_v5_potion.py --potion "$POTION" "${TV_ARG[@]}" "${SV_ARG[@]}" "${CEDE_ARG[@]}" --output "$FTMB" --workers "$WORKERS"
     "${SNAP_BIN[@]}" --keys-from "$KEYS_FILE" --check "$SIDECAR" \
       || { echo "FAIL: labels/ changed while $FTMB was being built, so its features and $SIDECAR disagree. Delete both and rerun."; exit 1; }
   elif ! "${SNAP_BIN[@]}" --keys-from "$KEYS_FILE" --check "$SIDECAR"; then
@@ -196,7 +201,7 @@ PYGATE
       VE_ARG=(); [[ "$STORE_VALUES" -gt 0 ]] && VE_ARG=(--value-encoder "$VALUE_ENCODER")
       "$BIN" train-multi-branch --data "$FTMB" --output "$OUT" --model-config "$CONFIG" \
         --epochs "$EPOCHS" --batch-size 32 --lr 0.0001 --weight-decay 0.0001 --dropout 0.35 \
-        --seed "$S" --head flat --patience 15 "${VE_ARG[@]}"
+        --seed "$S" --head flat --patience 15 "${VE_ARG[@]}" "${CEDE_ARG[@]}"
     fi
 
     # Post-train (also for an existing model that lacks them): inject type_index_keys

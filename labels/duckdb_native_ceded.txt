@@ -1,0 +1,19 @@
+# DuckDB-native logical-type leaves ceded out of the text Sense model's output space.
+#
+# These six leaves are recognised deterministically from DuckDB's logical type
+# (STRUCT, LIST, MAP, VARIANT, UNION, GEOMETRY) rather than text inference. Each
+# carries `validation: null` and `generate: on_request` so default text training
+# datasets do not ingest synthetic DuckDB display strings (for example,
+# container.object.union generates plain words and integers).
+#
+# Passed to scripts/build_ftmb_v5_potion.py and `finetype train-multi-branch` via
+# --cede-labels so n_classes covers the 259 text-classifiable taxonomy leaves
+# while valid_dim stays aligned with the live 265-definition taxonomy.
+#
+# Count: 6. One leaf per line; # comments ignored.
+container.array.list
+container.key_value.map
+container.object.struct
+container.object.union
+container.object.variant
+geography.format.geometry
