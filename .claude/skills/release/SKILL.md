@@ -119,10 +119,12 @@ older extension builds and older models too); step 2 does not re-upload it, so u
 changes.
 
 The repo root (`model.safetensors`, `config.json`, `label_map.json`, `validation_snapshot.json`)
-remains only for already-published older extension builds (0.6.70 and earlier, which did not fetch
-`value_embed_model/`). Leave the root files untouched unless backfilling an older single-encoder
-release. For a model trained before validation snapshots existed, generate its snapshot from the
-labels of **that model's training commit**, never from the current `labels/`:
+remains only for older extension builds from before the extension followed `models/default` (0.6.72
+and earlier, which did not fetch `value_embed_model/`; builds from 0.6.70 to 0.6.72 read the
+root at their compiled-in commit, while earlier builds read it from `main`). Leave the root files
+untouched unless backfilling an older single-encoder release. For a model trained before validation
+snapshots existed, generate its snapshot from the labels of **that model's training commit**, never
+from the current `labels/`:
 ```bash
 git worktree add ../finetype-train-labels <training-commit>
 cargo run -q -p finetype-build-tools --bin write_validation_snapshot -- <model_dir> --labels ../finetype-train-labels/labels
