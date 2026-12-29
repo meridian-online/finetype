@@ -22,10 +22,12 @@ on:
   # A pull request builds the five binaries only when it changes something the
   # build reads; every push to main and every release tag still builds all five.
   # The build compiles finetype_duckdb and the crates it depends on, embeds
-  # the taxonomy and membership sets from labels/, runs the SQL tests in
-  # test/sql, and the stamp job runs scripts/check_extension_stamp.py. Model
-  # weights are fetched at first use, not embedded, so models/ is not an input;
-  # the SQL tests fetch them at the commit .github/model-revision pins, so that is.
+  # the taxonomy and membership sets from labels/, compiles in the default
+  # model name from models/default and the commit from .github/model-revision,
+  # runs the SQL tests in test/sql, and the stamp job runs
+  # scripts/check_extension_stamp.py. Model weights are fetched at first use,
+  # not embedded, so only models/default (not the weights under models/) is an
+  # input alongside .github/model-revision.
   # No required check comes from this workflow, so a skipped run blocks no merge.
   # Adding a workspace crate to finetype_duckdb's dependencies means adding it here.
   pull_request:
@@ -37,6 +39,7 @@ on:
       - 'crates/finetype-core/**'
       - 'crates/finetype-model/**'
       - 'labels/**'
+      - 'models/default'
       - 'test/sql/**'
       - 'test/data/**'
       - 'Cargo.toml'

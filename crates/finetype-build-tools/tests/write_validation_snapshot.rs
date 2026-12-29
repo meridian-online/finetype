@@ -103,8 +103,8 @@ fn keys_from_without_out_fails() {
     assert!(!run(&["--keys-from", s(&bare)]).status.success());
 }
 
-/// The snapshot to publish beside the root model the DuckDB extension serves
-/// (`models/hf-root/`) covers exactly that model's `type_index_keys`, in order.
+/// The snapshot beside the legacy repo-root model (`models/hf-root/`, served by
+/// older extension builds) covers exactly that model's `type_index_keys`, in order.
 #[test]
 fn hf_root_snapshot_holds_the_root_configs_keys() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../models/hf-root");

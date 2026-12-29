@@ -359,8 +359,10 @@ impl MultiBranchClassifier {
         &self.identity
     }
 
-    /// Load Model2Vec resources. Tries model_dir/model2vec/ first, then
-    /// falls back to models/model2vec/ (shared location).
+    /// Load Model2Vec resources. Tries `model_dir/model2vec/` first, then
+    /// `<model_dir>/../model2vec/` (co-located sibling in a HuggingFace cache
+    /// snapshot or `models/` directory), then falls back to `models/model2vec/`
+    /// relative to the current working directory.
     fn load_model2vec(model_dir: &Path) -> Result<Model2VecResources, InferenceError> {
         // Try model-local first
         let local_m2v = model_dir.join("model2vec");
@@ -368,14 +370,23 @@ impl MultiBranchClassifier {
             return Model2VecResources::load(&local_m2v);
         }
 
-        // Try shared location
+        // Try sibling directory beside model_dir (e.g. <snapshot>/m2v8m-s43 -> <snapshot>/model2vec,
+        // or <repo>/models/m2v8m-s43 -> <repo>/models/model2vec, or bare `m2v8m-s43` -> `model2vec`).
+        if let Some(parent) = model_dir.parent() {
+            let sibling_m2v = parent.join("model2vec");
+            if sibling_m2v.join("model.safetensors").exists() {
+                return Model2VecResources::load(&sibling_m2v);
+            }
+        }
+
+        // Try shared location (CWD-relative)
         let shared_m2v = std::path::PathBuf::from("models/model2vec");
         if shared_m2v.join("model.safetensors").exists() {
             return Model2VecResources::load(&shared_m2v);
         }
 
         Err(InferenceError::InvalidPath(
-            "Model2Vec resources not found. Checked: model_dir/model2vec/, models/model2vec/"
+            "Model2Vec resources not found. Checked: model_dir/model2vec/, model_dir/../model2vec/, models/model2vec/"
                 .into(),
         ))
     }

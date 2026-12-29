@@ -105,54 +105,31 @@ curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/{m
 A reader that cannot fetch the snapshot does not fail; it falls back to its compiled-in rules, so a missing
 upload only shows up as a model that disagrees with its training.
 
-#### 2b. Serve the model to the DuckDB extension (only when the extension should switch to it)
+#### 2b. DuckDB extension model parity
 
-The DuckDB extension reads the repo **root**: `model.safetensors`, `config.json`, `label_map.json`,
-`model2vec/` and `validation_snapshot.json`. It does not fetch `value_model2vec/`
-(`resolve_model_dir` in `crates/finetype-duckdb/src/lib.rs`), so a **dual-encoder model** (one whose
-`config.json` sets `value_embed_model`, as the current default does) cannot be served at the root until
-the extension fetches that directory; serve a single-encoder model, or change the extension first.
+The DuckDB extension reads the same default model as the CLI: `crates/finetype-duckdb/build.rs`
+compiles in `models/default` alongside the HuggingFace commit from `.github/model-revision`, and
+`resolve_model_dir` in `crates/finetype-duckdb/src/lib.rs` downloads `<models/default>/` (weights,
+config, label map, optional `validation_snapshot.json`, and any `value_embed_model` encoder declared
+in `config.json`) together with the shared `model2vec/` header encoder. No separate repo-root model
+upload is needed for new extension builds: step 2 uploads `<models/default>/` and step 3 moves the
+pins. The shared `model2vec/` header encoder is already published at the repo root (and read by
+older extension builds and older models too); step 2 does not re-upload it, so upload
+`models/model2vec/{tokenizer.json,model.safetensors}` separately if the shared header encoder ever
+changes.
 
-Publish the root set as one set, from the same model, in one commit: a root snapshot paired with another
-model's weights validates that model against the wrong rules without any warning, and separate uploads
-leave a window where the root is mixed. Stage the files and commit them together:
-```python
-import os
-from huggingface_hub import HfApi, CommitOperationAdd, CommitOperationDelete
-api = HfApi()
-files = ["model.safetensors", "config.json", "label_map.json", "validation_snapshot.json"]
-ops = [CommitOperationAdd(path_in_repo=name, path_or_fileobj=f"{model_dir}/{name}")
-       for name in files if os.path.exists(f"{model_dir}/{name}")]
-# The header encoder is shared across models, at models/model2vec.
-header_dir = "models/model2vec"
-if not os.path.isdir(header_dir):
-    raise SystemExit(f"header encoder not found at {header_dir}; the root set needs model2vec/")
-ops += [CommitOperationAdd(path_in_repo=f"model2vec/{f}", path_or_fileobj=f"{header_dir}/{f}")
-        for f in os.listdir(header_dir)]
-# A model with no snapshot must not leave an old root snapshot in place, but there
-# is only something to delete when the root has one:
-if (not os.path.exists(f"{model_dir}/validation_snapshot.json")
-        and api.file_exists("meridian-online/finetype-model", "validation_snapshot.json", repo_type="model")):
-    ops.append(CommitOperationDelete(path_in_repo="validation_snapshot.json"))
-api.create_commit(repo_id="meridian-online/finetype-model", repo_type="model", operations=ops,
-                  commit_message=f"Serve {model_name} at the root")
-```
-(`upload_folder` from a directory holding just those files also commits once.)
-
-`models/hf-root/validation_snapshot.json` is the exception: it freezes the rules the extension served
-at 0.6.63, before validation snapshots existed, so publishing it changes no extension output. For any other model trained before
-snapshots existed, which has none, write its snapshot from the labels of **that
-model's training commit**, never from the current `labels/`, whose rules the model was not trained under:
+The repo root (`model.safetensors`, `config.json`, `label_map.json`, `validation_snapshot.json`)
+remains only for older extension builds from before the extension followed `models/default` (0.6.72
+and earlier, which did not fetch `value_embed_model/`; builds from 0.6.70 to 0.6.72 read the
+root at their compiled-in commit, while earlier builds read it from `main`). Leave the root files
+untouched unless backfilling an older single-encoder release. For a model trained before validation
+snapshots existed, generate its snapshot from the labels of **that model's training commit**, never
+from the current `labels/`:
 ```bash
 git worktree add ../finetype-train-labels <training-commit>
 cargo run -q -p finetype-build-tools --bin write_validation_snapshot -- <model_dir> --labels ../finetype-train-labels/labels
 git worktree remove ../finetype-train-labels
 ```
-Then check the root copy:
-```bash
-curl -sfI "https://huggingface.co/meridian-online/finetype-model/resolve/main/validation_snapshot.json"
-```
-Release the extension afterwards; it logs a warning when it finds no snapshot.
 
 ### 3. Update All Five Model Pins & Revision Pin
 
@@ -213,11 +190,11 @@ Report:
 ```
 Released {model_name} to HuggingFace.
 
-  HF repo:  meridian-online/finetype-model
-  Files:    {model_name}/model.safetensors, config.json, label_map.json, validation_snapshot.json
-  Root:     served to the DuckDB extension? (2b: model files + validation_snapshot.json as one set, or not changed)
-  Default:  models/default → {model_name}
-  Eval:     {score}/{total} ({pct}% label)
+  HF repo:   meridian-online/finetype-model
+  Files:     {model_name}/model.safetensors, config.json, label_map.json, validation_snapshot.json
+  Extension: follows models/default ({model_name}) at the pinned commit (.github/model-revision)
+  Default:   models/default → {model_name}
+  Eval:      {score}/{total} ({pct}% label)
 
   DuckDB extension and CI will download automatically.
 ```
@@ -333,24 +310,40 @@ ask the user** — don't skip quietly:
 > The DuckDB community extension is on a separate channel, currently **{community_version}**
 > (this release is **{new_version}**). Refresh it now? [y/N]
 
-**Before any extension release, check the root snapshot.** Whenever the root `config.json` has
-`type_index_keys`, the root must also hold `validation_snapshot.json`, or the extension feeds that model
-the current rules rather than the ones it was trained under:
+**Before any extension release, check the pinned model's snapshot and encoders.** Whenever the
+pinned default model's `config.json` has `type_index_keys`, the pinned commit must also hold
+`$DEFAULT/validation_snapshot.json`, or the extension falls back to its compiled-in rules rather
+than the rules the model was trained under; and when `config.json` names a `value_embed_model`,
+both encoders must be reachable at that commit:
 ```bash
-root=https://huggingface.co/meridian-online/finetype-model/resolve/main
-cfg=$(curl -sfL "$root/config.json") || { echo "cannot fetch the root config.json; stop"; return 1 2>/dev/null || false; }
-if grep -q type_index_keys <<<"$cfg"; then
-  curl -sfIL "$root/validation_snapshot.json" >/dev/null \
-    && echo "OK: root snapshot present" \
-    || echo "root snapshot missing: upload models/hf-root/validation_snapshot.json before releasing the extension"
-else
-  echo "OK: root model has no type_index_keys"
-fi
+(
+  set -euo pipefail
+  DEFAULT=$(readlink models/default 2>/dev/null || cat models/default)
+  DEFAULT=$(printf '%s' "$DEFAULT" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  REV=$(grep -v '^[[:space:]]*#' .github/model-revision | tr -d '[:space:]')
+  base="https://huggingface.co/meridian-online/finetype-model/resolve/$REV"
+  cfg=$(curl -sfL "$base/$DEFAULT/config.json") || { echo "cannot fetch $REV/$DEFAULT/config.json; stop" >&2; exit 1; }
+  if grep -q type_index_keys <<<"$cfg"; then
+    curl -sfIL "$base/$DEFAULT/validation_snapshot.json" >/dev/null \
+      && echo "OK: $DEFAULT/validation_snapshot.json present at $REV" \
+      || { echo "$DEFAULT/validation_snapshot.json missing at $REV: upload it and bump .github/model-revision before releasing the extension" >&2; exit 1; }
+  else
+    echo "OK: $DEFAULT has no type_index_keys"
+  fi
+  for f in model.safetensors tokenizer.json; do
+    curl -sfIL "$base/model2vec/$f" >/dev/null \
+      || { echo "model2vec/$f missing at $REV" >&2; exit 1; }
+  done
+  VEM=$(sed -n 's/.*"value_embed_model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<<"$cfg" | head -1)
+  if [ -n "$VEM" ]; then
+    for f in model.safetensors tokenizer.json; do
+      curl -sfIL "$base/$DEFAULT/$VEM/$f" >/dev/null \
+        || { echo "$DEFAULT/$VEM/$f missing at $REV" >&2; exit 1; }
+    done
+    echo "OK: dual encoders (model2vec/ and $DEFAULT/$VEM/) present at $REV"
+  fi
+)
 ```
-For the root model served today, `models/hf-root/validation_snapshot.json` is the file to upload. It freezes
-the rules the extension served at 0.6.63, before validation snapshots existed, so publishing it changes no extension output;
-that deliberately differs from the training-commit recipe in step 2b for other pre-snapshot models. If the
-root model has changed, rebuild its snapshot as step 2b describes.
 
 Read `{community_version}` from the descriptor (or the last merged upstream PR):
 

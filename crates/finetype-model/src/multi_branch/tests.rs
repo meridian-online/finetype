@@ -243,3 +243,83 @@ fn snapshot_is_resolved_or_refused() {
         .unwrap()
         .is_none());
 }
+
+const MINIMAL_TOKENIZER_JSON: &str = r###"{
+    "version": "1.0",
+    "model": {
+        "type": "WordPiece",
+        "unk_token": "[UNK]",
+        "continuing_subword_prefix": "##",
+        "max_input_chars_per_word": 100,
+        "vocab": { "[PAD]": 0, "[UNK]": 1, "email": 2 }
+    },
+    "normalizer": {
+        "type": "BertNormalizer",
+        "clean_text": true,
+        "handle_chinese_chars": true,
+        "strip_accents": null,
+        "lowercase": true
+    },
+    "pre_tokenizer": { "type": "BertPreTokenizer" }
+}"###;
+
+fn write_test_m2v_dir(dir: &Path, dim: usize) {
+    std::fs::create_dir_all(dir).unwrap();
+    std::fs::write(dir.join("tokenizer.json"), MINIMAL_TOKENIZER_JSON).unwrap();
+    let data = vec![0.25f32; 3 * dim];
+    let embeddings = Tensor::from_vec(data, (3, dim), &Device::Cpu).unwrap();
+    let mut tensors = std::collections::HashMap::new();
+    tensors.insert("embeddings".to_string(), embeddings);
+    candle_core::safetensors::save(&tensors, dir.join("model.safetensors")).unwrap();
+}
+
+#[test]
+fn load_model2vec_finds_sibling_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let model_dir = tmp.path().join("m2v8m-s43");
+    std::fs::create_dir_all(&model_dir).unwrap();
+    write_test_m2v_dir(&tmp.path().join("model2vec"), 6);
+
+    let res = MultiBranchClassifier::load_model2vec(&model_dir).unwrap();
+    assert_eq!(res.embed_dim().unwrap(), 6);
+}
+
+#[test]
+fn load_model2vec_prefers_local_over_sibling() {
+    let tmp = tempfile::tempdir().unwrap();
+    let model_dir = tmp.path().join("m2v8m-s43");
+    write_test_m2v_dir(&model_dir.join("model2vec"), 4);
+    write_test_m2v_dir(&tmp.path().join("model2vec"), 8);
+
+    let res = MultiBranchClassifier::load_model2vec(&model_dir).unwrap();
+    assert_eq!(res.embed_dim().unwrap(), 4);
+}
+
+#[test]
+fn load_value_model2vec_resolves_relative_to_model_dir() {
+    let tmp = tempfile::tempdir().unwrap();
+    let model_dir = tmp.path().join("m2v8m-s43");
+    write_test_m2v_dir(&model_dir.join("value_model2vec"), 12);
+
+    let dual_cfg = br#"{
+        "char_dim": 960, "embed_dim": 1024, "stats_dim": 27,
+        "char_hidden": [300, 300], "embed_hidden": [200, 200], "stats_hidden": [128, 64],
+        "merge_hidden": [500, 500], "n_classes": 244, "dropout": 0.35, "head_type": "Flat",
+        "value_embed_model": "value_model2vec"
+    }"#;
+    let res = MultiBranchClassifier::load_value_model2vec(&model_dir, dual_cfg)
+        .unwrap()
+        .expect("dual-encoder config must load value_model2vec");
+    assert_eq!(res.embed_dim().unwrap(), 12);
+
+    let single_cfg = br#"{
+        "char_dim": 960, "embed_dim": 512, "stats_dim": 27,
+        "char_hidden": [300, 300], "embed_hidden": [200, 200], "stats_hidden": [128, 64],
+        "merge_hidden": [500, 500], "n_classes": 240, "dropout": 0.35, "head_type": "Flat"
+    }"#;
+    assert!(
+        MultiBranchClassifier::load_value_model2vec(&model_dir, single_cfg)
+            .unwrap()
+            .is_none()
+    );
+}
