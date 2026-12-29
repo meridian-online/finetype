@@ -138,7 +138,7 @@ A fresh balanced FTMB (`output/multibranch-training/m2v8m259bal-265.ftmb`) was b
 
 ### Readings
 
-| Instrument | Shipped `m2v8m-s43` (`0.6.72`) | 244 control `m2v8m244ctrl-s42` | Balanced proxy `m2v8m259bal-proxy` | Balanced seed `m2v8m259bal-s42` |
+| Instrument | Shipped `m2v8m-s43` (drift `0.6.69` / gold `0.6.72`) | 244 control `m2v8m244ctrl-s42` | Balanced proxy `m2v8m259bal-proxy` | Balanced seed `m2v8m259bal-s42` |
 |---|---:|---:|---:|---:|
 | Drift check (26,579 cols): verdict | baseline | **NO-GO** (`region`) | **GO** (0 tripped) | **GO** (0 tripped) |
 | Drift check: `geography.location.city` | 221 (0.83%) | 294 (1.11%), 1.33x | 215 (0.81%), 0.97x | 176 (0.66%), 0.80x |
@@ -175,7 +175,7 @@ On `eval/gold/gold_corpus.tsv`, `m2v8m259bal-s42` records 17 wins and 39 losses 
 
 Removing `"geography": 3000` restored the text-to-geography balance (`0.28:1 -> 1.01:1`), which fixed geography drift. Cutting broad text and geography down to 600 distilled rows each compressed real-world text from 17.03% to 2.95% of the corpus while leaving ~200 narrow synthetic classes at ~300 records each, inflating every narrow class's relative prior by ~40% and drawing `word` and `plain_text` columns into `last_name`, `comma_separated`, `month_name`, and `height`.
 
-Emissions of the 15 newly predicted leaves on `drift_precheck_1000.files.txt` (`m2v8m-s43` -> `m2v8m259bal-s42`): `s_expression` 10 -> 34, `timezone_abbreviation` 33 -> 34, `filename` 7 -> 27, `ticker` 0 -> 14, `country_code_alpha3` 0 -> 2, `ctime_tz` 0 -> 32, `ymd_12h` 0 -> 9, `dmy_dash_24h` 0 -> 8, `sql_utc` 0 -> 6, `mdy_12h_seconds` 0 -> 3, and 0 for `iso_minutes`, `sql_minutes`, `naics`, `soc`, and `ctime_offset`. On gold, one `numeric_code` column (`naic_code`) moved to `identity.industry.naics`.
+Emissions of the 15 leaves added since `m2v8m-s43` on `drift_precheck_1000.files.txt`: for the nine leaves present in `0.6.69` (`m2v8m-s43` -> `m2v8m259bal-s42`), `s_expression` 10 -> 34, `timezone_abbreviation` 33 -> 34, `filename` 7 -> 27, `ticker` 0 -> 14, `country_code_alpha3` 0 -> 2, and 0 for `iso_minutes`, `sql_minutes`, `naics`, and `soc`. The six timestamp leaves added in `0.6.70` are absent from the committed `0.6.69` `m2v8m-s43` snapshot and are recovered deterministically by `0.6.72` `datetime_format_refinement` even under a 244-label head; comparing `0.6.72` snapshots (`m2v8m244ctrl-s42` -> `m2v8m259bal-s42`) gives `ctime_tz` 32 -> 32, `ymd_12h` 9 -> 9, `sql_utc` 6 -> 6, `dmy_dash_24h` 6 -> 8, `mdy_12h_seconds` 0 -> 3, and `ctime_offset` 0 -> 0. On gold, one `numeric_code` column (`naic_code`) moved to `identity.industry.naics`.
 
 ### Next step before launching three seeds
 
@@ -186,5 +186,5 @@ Keep `DOMAIN_CAP_OVERRIDES = {}` and test one balanced higher-cap pilot on Metal
 - Whether raising `--distilled-cap` to 2,000 with measured `entity_name` / `plain_text` `--type-cap` overrides closes the remaining 22-column gold gap (especially `word` recall and `plain_text + entity_name` corpus share) while keeping the 1,000-file drift check **GO** and suppressing `comma_separated` / `last_name` upward drift.
 - Whether the 35% value augmentation or by-table validation split (both newly active since December 8 alongside the cap binding) contributes independently to the remaining `word` or `city` gold gap.
 - The drift figures on a uniform file sample. The committed fixed list (`drift_precheck_1000.files.txt`) is drawn from the stratified sample rather than uniformly across the full corpus.
-- Whether the 15 newly predicted taxonomy labels' corpus emissions (notably `ctime_tz` at 32 columns, `s_expression` at 34, `filename` at 27, and `ticker` at 14) are accurate on a spot check.
+- Whether the newly predicted taxonomy labels' corpus emissions (notably `s_expression` at 34 columns, `filename` at 27, and `ticker` at 14) are accurate on a spot check.
 - How a balanced higher-cap retrained model compares with the shipped one on the columns where they disagree. The paired-disagreement gate has still not been run on a real candidate.
