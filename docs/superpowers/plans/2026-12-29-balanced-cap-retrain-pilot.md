@@ -52,10 +52,10 @@ Verification:
 Files / artefacts:
 - Build Metal release binary (`./target/release/finetype` and `./target/release/predict_multibranch`)
 - Build balanced FTMB (`m2v8m259bal-265.ftmb` + `.validation_snapshot.json` + `.type_index_keys.json`, persisted to standing checkout `output/multibranch-training/`)
-- Run `scripts/proxy_pretrain.sh` producing `output/destination-drift-precheck/sense_dist_m2v8m259bal_proxy_drift1000.json` and `output/destination-drift-precheck/proxy_drift_m2v8m259bal_proxy.json`
+- Run `scripts/proxy_pretrain.sh` producing `output/destination-drift-precheck/sense_dist_m2v8m259bal_proxy_drift1000.json` and `output/destination-drift-precheck/proxy_drift_m2v8m259bal-proxy.json`
 
 Steps:
-1. Ensure worktree has read access to gitignored inputs (`output/distillation-v3/sherlock_distilled.csv.gz`, `models/model2vec/`, `models/m2v8m-s43/`, `eval/gittables/.venv`, `eval/gittables/corpus_pass/columns.parquet`) without tracking any symlinks in git.
+1. Ensure worktree has read access to gitignored inputs (`output/distillation-v3/sherlock_distilled.csv.gz`, `models/model2vec/`, `models/m2v8m-s43/`, `eval/gittables/.venv`, `eval/gittables/corpus_pass/columns.parquet`) without tracking any symlinks in git. Note: `output/distillation-v4/` has no CSVs on disk, matching both shipped `m2v8m-244` and December 9 `m2v8m253` (both built with `distilled: 0` for `user_agent` and `loinc`), so keeping `output/distillation-v4/` empty preserves the single-variable comparison.
 2. Build release Metal binaries (`finetype`, `predict_multibranch`).
 3. Freeze `type_index_keys` (265 keys) and `validation_snapshot.json`, then run `build_ftmb_v5_potion.py` with `--potion minishlab/potion-base-8M --cede-labels labels/duckdb_native_ceded.txt --workers 12` to build `m2v8m259bal-265.ftmb`.
 4. Verify FTMB header (`v5`, `embed=1024`, `stats=27`, `valid=265`), zero EOF truncation, zero ceded records, and inspect per-label record counts (`city`, `region`, `country`, `entity_name`, `plain_text`, `word`, `alphanumeric_id`, total records/groups).
@@ -76,7 +76,7 @@ Files / artefacts:
 
 Steps:
 1. Train seed 42 on Metal via `./target/release/finetype train-multi-branch --data ... --output ... --model-config models/m2v8m-259-config.json --cede-labels labels/duckdb_native_ceded.txt --epochs 100 --batch-size 32 --lr 0.0001 --weight-decay 0.0001 --dropout 0.35 --seed 42 --head flat --patience 15`.
-2. Inject `type_index_keys` (265 keys) into `config.json`, copy `validation_snapshot.json` (checked via `write_validation_snapshot --check-keys`), and co-locate `value_model2vec` from `models/m2v8m-s43/value_model2vec`.
+2. Inject `type_index_keys` (265 keys) and `"value_embed_model": "value_model2vec"` into `config.json`, copy `validation_snapshot.json` (checked via `write_validation_snapshot --check-keys`), co-locate `value_model2vec` from `models/m2v8m-s43/value_model2vec`, and smoke-test `FINETYPE_MODEL=... ./target/release/finetype profile` on a sample CSV to confirm the dual encoder loads cleanly before running the drift snapshot and gold predictions.
 3. Snapshot `m2v8m259bal-s42` on `output/destination-drift-precheck/drift_precheck_1000.files.txt` (`sense_dist_m2v8m259bal_s42_drift1000.json`) and run `scripts/drift_report.py` against `sense_dist_m2v8m_s43_drift1000.json`.
 4. Run `scripts/score_gold_anchor.py predict` and `score` on `eval/gold/gold_corpus.tsv` with the `0.6.72` Metal binary for both `models/m2v8m-s43` and `models/m2v8m259bal-s42`.
 5. Run a per-class diagnostic script comparing `m2v8m-s43` vs `m2v8m259bal-s42` on gold: headline accuracy, Wilson CI, wins/losses, per-class precision/recall for `word`, `entity_name`, `plain_text`, `alphanumeric_id`, `city`, `region`, `country`, and emissions/hits for the 15 newly predicted labels.
