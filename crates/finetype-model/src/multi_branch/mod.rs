@@ -371,8 +371,8 @@ impl MultiBranchClassifier {
         }
 
         // Try sibling directory beside model_dir (e.g. <snapshot>/m2v8m-s43 -> <snapshot>/model2vec,
-        // or <repo>/models/m2v8m-s43 -> <repo>/models/model2vec).
-        if let Some(parent) = model_dir.parent().filter(|p| !p.as_os_str().is_empty()) {
+        // or <repo>/models/m2v8m-s43 -> <repo>/models/model2vec, or bare `m2v8m-s43` -> `model2vec`).
+        if let Some(parent) = model_dir.parent() {
             let sibling_m2v = parent.join("model2vec");
             if sibling_m2v.join("model.safetensors").exists() {
                 return Model2VecResources::load(&sibling_m2v);

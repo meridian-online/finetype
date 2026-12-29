@@ -480,11 +480,10 @@ MARKER = "__ft_doc_marker__"
 def prepare_run_dir(run_dir: Path, root: Path, rel: str) -> None:
     """A directory the examples can run in: their file assets, and the model.
 
-    The `models` symlink is load-bearing, not tidiness. The Model2Vec branch
-    resolves `model_dir/model2vec/` and then the CWD-RELATIVE `models/model2vec/`
-    (crates/finetype-model/src/multi_branch/mod.rs `load_model2vec`), and the
-    downloaded layout puts model2vec beside the model rather than inside it. A
-    run from anywhere other than the repo root panics without this.
+    The `models` symlink lets examples work even when FINETYPE_MODEL_DIR points
+    at a standalone directory with no co-located or sibling `model2vec/`, so the
+    CWD-relative `models/model2vec/` fallback in `load_model2vec` still finds
+    the repo's header encoder.
     """
     for name, body in FILE_ASSETS.get(rel, {}).items():
         (run_dir / name).write_text(body, encoding="utf-8")
@@ -508,10 +507,11 @@ def model_preflight(root: Path) -> str | None:
 
     Both halves have to be there. The multi-branch loader takes the model
     directory from FINETYPE_MODEL_DIR (or downloads one), then resolves the
-    Model2Vec branch at `model_dir/model2vec/` and falls back to the CWD-relative
-    `models/model2vec/` (crates/finetype-model/src/multi_branch/mod.rs
-    `load_model2vec`). Missing the second half aborts the process, and eight
-    fences then report the same backtrace.
+    Model2Vec branch at `model_dir/model2vec/`, then `model_dir/../model2vec/`,
+    and finally the CWD-relative `models/model2vec/`
+    (crates/finetype-model/src/multi_branch/mod.rs `load_model2vec`). Missing
+    the second half aborts the process, and eight fences then report the same
+    backtrace.
     """
     chosen = os.environ.get("FINETYPE_MODEL_DIR") or model_env(root).get(
         "FINETYPE_MODEL_DIR"
@@ -525,11 +525,16 @@ def model_preflight(root: Path) -> str | None:
             f"       Fetch one: .github/scripts/download-model.sh"
         )
     local_m2v = model_dir / "model2vec" / "model.safetensors"
+    sibling_m2v = model_dir.parent / "model2vec" / "model.safetensors"
     shared_m2v = root / "models" / "model2vec" / "model.safetensors"
-    if not local_m2v.is_file() and not shared_m2v.is_file():
+    if (
+        not local_m2v.is_file()
+        and not sibling_m2v.is_file()
+        and not shared_m2v.is_file()
+    ):
         return (
-            f"the Model2Vec branch is missing. Checked {local_m2v} and "
-            f"{shared_m2v}.\n"
+            f"the Model2Vec branch is missing. Checked {local_m2v}, "
+            f"{sibling_m2v} and {shared_m2v}.\n"
             f"       Fetch it: .github/scripts/download-model.sh"
         )
     return None
