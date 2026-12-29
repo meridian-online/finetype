@@ -128,9 +128,63 @@ Inspecting per-label record counts in `m2v8m-244.ftmb` (pre-repair, 131,559 reco
 2. Rebuild one FTMB under the balanced cap and run a 10-epoch proxy drift pre-check plus one full seed (seed 42) on Metal, checking both the 1,000-file drift report (`city + region + country` back near 374, zero band trips) and gold accuracy.
 3. On that seed, inspect `alphanumeric_id`, `entity_name`, `plain_text` and `word` recall on gold: if removing the geography boost clears the drift gate while `alphanumeric_id` or broad text classes still under-recall under a uniform cap of 600, raise `--distilled-cap` uniformly (or add measured `--type-cap` overrides for those specific classes) rather than restoring a domain-wide geography boost.
 
+## Balanced-cap 259-class pilot (29 December 2026): geography drift fixed, gold still 22 columns short under cap 600
+
+`"geography": 3000` was removed from `DOMAIN_CAP_OVERRIDES` in `scripts/prepare_multibranch_data.py` (leaving `DOMAIN_CAP_OVERRIDES = {}`, covered by unit tests in `scripts/test_prepare_corpus_wiring.py`). On `0.6.72`, the live taxonomy holds 265 definitions: 259 text-classifiable leaves plus six DuckDB-native logical-type leaves (`container.array.list`, `container.key_value.map`, `container.object.struct`, `container.object.union`, `container.object.variant`, `geography.format.geometry`) that carry `validation: null` and `generate: on_request` so synthetic display strings do not enter text training. Those six leaves are ceded via `labels/duckdb_native_ceded.txt`, keeping `valid_dim = 265` aligned with the live binary while setting `n_classes = 259` in `models/m2v8m-259-config.json`.
+
+A fresh balanced FTMB (`output/multibranch-training/m2v8m259bal-265.ftmb`) was built with `minishlab/potion-base-8M` offline and uniform `--distilled-cap 600` (67 minutes on 12 workers, 93,511 records in 13,433 table groups, zero extraction errors, zero eval-row-hash leaks; `representation.scientific.inchi` had zero surviving rows after eval-hash deduplication, leaving 258 active classes in the file). Both a 10-epoch proxy (`models/sherlock-m2v8m259bal-proxy-s42`, best epoch 8, val acc 93.12%, 817 s) and a full seed 42 (`models/m2v8m259bal-s42`, best epoch 28, early stop epoch 43, val acc 95.56%, 2,930 s) were trained on Metal and scored on the same `0.6.72` binary. `models/default` was not swapped.
+
+**Verdict: hold the full three-seed retrain at `--distilled-cap 600`.** Removing `"geography": 3000` completely eliminated the geography drift (both proxy and full seed pass **GO** with zero tripped bands) and restored `alphanumeric_id` recall to exact parity with shipped `m2v8m-s43`. However, uniform `--distilled-cap 600` shrinks broad real-world text from 17.03% to 2.95% of the training corpus, leaving gold 22 columns below shipped `m2v8m-s43` (`word` -12, spraying into narrow classes such as `last_name` and `month_name`) and cutting `plain_text + entity_name` emissions by 44% on the 1,000-file sample. Raise the distilled cap for broad real-world classes (keeping `DOMAIN_CAP_OVERRIDES = {}`) and verify one seed before launching three seeds.
+
+### Readings
+
+| Instrument | Shipped `m2v8m-s43` (`0.6.72`) | 244 control `m2v8m244ctrl-s42` | Balanced proxy `m2v8m259bal-proxy` | Balanced seed `m2v8m259bal-s42` |
+|---|---:|---:|---:|---:|
+| Drift check (26,579 cols): verdict | baseline | **NO-GO** (`region`) | **GO** (0 tripped) | **GO** (0 tripped) |
+| Drift check: `geography.location.city` | 221 (0.83%) | 294 (1.11%), 1.33x | 215 (0.81%), 0.97x | 176 (0.66%), 0.80x |
+| Drift check: `geography.location.region` | 78 (0.29%) | 252 (0.95%), 3.22x | 26 (0.10%), 0.34x | 57 (0.21%), 0.73x |
+| Drift check: `geography.location.country` | 75 (0.28%) | 189 (0.71%), 2.51x | 107 (0.40%), 1.42x | 96 (0.36%), 1.28x |
+| Drift check: combined `city + region + country` | 374 (1.41%) | 735 (2.77%), 1.97x | 348 (1.31%), 0.93x | 329 (1.24%), 0.88x |
+| Drift check: `plain_text` + `entity_name` | 1,357 + 790 (2,147) | 892 + 470 (1,362) | 369 + 285 (654) | 822 + 391 (1,213) |
+| Drift check: `word` | 2,190 (8.24%) | 1,923 (7.23%) | 2,322 (8.74%) | 2,497 (9.39%) |
+| Gold corpus, composed (`profile` path, legacy) | 887 / 1,038 = 0.855 (0.832 to 0.875) | 853 / 1,038 = 0.822 (0.797 to 0.844) | not scored | 865 / 1,038 = 0.833 (0.809 to 0.855) |
+| Gold corpus, composed (reframe mode) | 891 / 1,038 = 0.858 | not scored | not scored | 871 / 1,038 = 0.839 |
+
+Committed snapshots: `output/destination-drift-precheck/sense_dist_m2v8m259bal_proxy_drift1000.json` and `output/destination-drift-precheck/sense_dist_m2v8m259bal_s42_drift1000.json`.
+
+### Per-class gold and corpus-prior diagnosis
+
+On `eval/gold/gold_corpus.tsv`, `m2v8m259bal-s42` records 17 wins and 39 losses against shipped `m2v8m-s43` (-22 net):
+
+- **Recovered to parity:** `alphanumeric_id` returns to exact parity at 49 of 64 (0.766 recall, 0.875 precision; up from 34 of 64 in the 244 control and 40 of 64 in the 253 pilot). `entity_name` (11 of 17 = 0.647), `integer_number` (156 of 173 = 0.902), `url` (37 of 44 = 0.841), and `decimal_number` (97 of 104 vs 98 of 104) also hold parity. `word`-to-geography losses dropped from 16 (253 pilot) and 13 (244 control) to 3 (`REC_DIR -> country_code`, `name -> city`, `permit_status -> country`).
+- **Remaining regression under uniform cap 600:** `word` recall is still 12 columns below shipped (73 of 114 = 0.640 vs 85 of 114 = 0.746; 16 losses, 4 wins). Without the geography override, those losses spray into narrow classes: 4 into `identity.person.last_name` (`checkouttype`, `guardian_relation`, `interaction_type` x2; plus `County` region -> `last_name`), 2 into `datetime.component.month_name` (`status`, `type`), 2 into `alphanumeric_id` (`job_type`, `system`), 3 into geography, and singletons (`gender_code`, `yield`, `rna_sequence`, `plain_text`, `unknown`). `city` also lost 3 gold columns (23 of 26 vs 26 of 26) and `plain_text` lost 2 (19 of 39 vs 21 of 39).
+- **Near-band upward movers on the 1,000-file sample:** `container.array.comma_separated` jumped from 4 to 105 (+0.380pp, 23.44x, just 0.020pp below the 0.400pp band floor), `identity.person.last_name` rose from 62 to 143 (+0.305pp, 2.30x), `identity.person.height` rose from 49 to 108 (+0.222pp, 2.19x), and `geography.coordinate.coordinates` rose from 15 to 67 (+0.196pp, 4.35x).
+- **Why uniform cap 600 causes this:** comparing exact record counts and corpus shares between pre-repair `m2v8m-244.ftmb` (131,559 records, where `--distilled-cap 600` did not bind on `ordered_distilled`) and balanced `m2v8m259bal-265.ftmb` (93,511 records):
+
+| Label | Shipped `m2v8m-244.ftmb` (share) | Balanced `m2v8m259bal-265.ftmb` (share) | Prior shift |
+|---|---:|---:|---:|
+| `representation.text.entity_name` | 12,812 (9.74%) | 895 (0.96%) | -90% share |
+| `representation.text.plain_text` | 8,004 (6.08%) | 923 (0.99%) | -84% share |
+| `representation.text.word` | 1,583 (1.20%) | 941 (1.01%) | -16% share |
+| Combined broad text (`entity_name + plain_text + word`) | 22,399 (17.03%) | 2,759 (2.95%) | 5.8x drop |
+| Combined geography (`city + region + country`) | 11,726 (8.91%) | 2,739 (2.93%) | 3.0x drop |
+| Text-to-geography ratio | 1.91:1 | 1.01:1 | balanced |
+| `representation.identifier.alphanumeric_id` | 2,619 (1.99%) | 723 (0.77%) | 2.6x drop |
+| `identity.person.last_name` | 531 (0.40%) | 533 (0.57%) | +42% share |
+| `container.array.comma_separated` | 422 (0.32%) | 411 (0.44%) | +37% share |
+
+Removing `"geography": 3000` restored the text-to-geography balance (`0.28:1 -> 1.01:1`), which fixed geography drift. Cutting broad text and geography down to 600 distilled rows each compressed real-world text from 17.03% to 2.95% of the corpus while leaving ~200 narrow synthetic classes at ~300 records each, inflating every narrow class's relative prior by ~40% and drawing `word` and `plain_text` columns into `last_name`, `comma_separated`, `month_name`, and `height`.
+
+Emissions of the 15 newly predicted leaves on `drift_precheck_1000.files.txt` (`m2v8m-s43` -> `m2v8m259bal-s42`): `s_expression` 10 -> 34, `timezone_abbreviation` 33 -> 34, `filename` 7 -> 27, `ticker` 0 -> 14, `country_code_alpha3` 0 -> 2, `ctime_tz` 0 -> 32, `ymd_12h` 0 -> 9, `dmy_dash_24h` 0 -> 8, `sql_utc` 0 -> 6, `mdy_12h_seconds` 0 -> 3, and 0 for `iso_minutes`, `sql_minutes`, `naics`, `soc`, and `ctime_offset`. On gold, one `numeric_code` column (`naic_code`) moved to `identity.industry.naics`.
+
+### Next step before launching three seeds
+
+Keep `DOMAIN_CAP_OVERRIDES = {}` and test one balanced higher-cap pilot on Metal before launching the three-seed retrain: raise `--distilled-cap` uniformly to `2000` (keeping all 1,270 distilled `word` rows and tripling distilled diversity for `city`, `region`, `country`, `integer_number`, `decimal_number`, `full_name`, and `alphanumeric_id`) alongside measured `--type-cap` overrides for `representation.text.entity_name=5000` and `representation.text.plain_text=4000` (giving ~1.6:1 text-to-geography ratio and restoring broad text share toward ~10% of the corpus without letting `isbn` or a single domain dominate). Launch the three-seed 259-class retrain once a single seed clears both the 1,000-file drift gate (`GO`, with `comma_separated` and `last_name` quiet) and composed gold parity (>= 885 of 1,038).
+
 ## Not known
 
-- Whether removing `"geography": 3000` alone clears both the drift gate and the `alphanumeric_id` gold drop (728 records under cap 600 vs 2,619 uncapped), or whether the uniform 600 cap, the newly active 35% augmentation, or the by-table validation split also contributes to the `alphanumeric_id -> word` loss.
+- Whether raising `--distilled-cap` to 2,000 with measured `entity_name` / `plain_text` `--type-cap` overrides closes the remaining 22-column gold gap (especially `word` recall and `plain_text + entity_name` corpus share) while keeping the 1,000-file drift check **GO** and suppressing `comma_separated` / `last_name` upward drift.
+- Whether the 35% value augmentation or by-table validation split (both newly active since December 8 alongside the cap binding) contributes independently to the remaining `word` or `city` gold gap.
 - The drift figures on a uniform file sample. The committed fixed list (`drift_precheck_1000.files.txt`) is drawn from the stratified sample rather than uniformly across the full corpus.
-- Whether a balanced retrain's predictions of the newly added taxonomy labels are correct, and whether the next retrain targets all live taxonomy labels or cedes deterministic / DuckDB-native leaves.
-- How a balanced retrained model compares with the shipped one on the columns where they disagree. The paired-disagreement gate has still not been run on a real candidate.
+- Whether the 15 newly predicted taxonomy labels' corpus emissions (notably `ctime_tz` at 32 columns, `s_expression` at 34, `filename` at 27, and `ticker` at 14) are accurate on a spot check.
+- How a balanced higher-cap retrained model compares with the shipped one on the columns where they disagree. The paired-disagreement gate has still not been run on a real candidate.
