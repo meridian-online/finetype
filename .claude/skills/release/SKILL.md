@@ -111,8 +111,12 @@ The DuckDB extension reads the same default model as the CLI: `crates/finetype-d
 compiles in `models/default` alongside the HuggingFace commit from `.github/model-revision`, and
 `resolve_model_dir` in `crates/finetype-duckdb/src/lib.rs` downloads `<models/default>/` (weights,
 config, label map, optional `validation_snapshot.json`, and any `value_embed_model` encoder declared
-in `config.json`) together with the shared `model2vec/` header encoder. No separate repo-root upload
-is needed for new extension builds; steps 2 and 3 publish everything the extension fetches.
+in `config.json`) together with the shared `model2vec/` header encoder. No separate repo-root model
+upload is needed for new extension builds: step 2 uploads `<models/default>/` and step 3 moves the
+pins. The shared `model2vec/` header encoder is already published at the repo root (and read by
+older extension builds and older models too); step 2 does not re-upload it, so upload
+`models/model2vec/{tokenizer.json,model.safetensors}` separately if the shared header encoder ever
+changes.
 
 The repo root (`model.safetensors`, `config.json`, `label_map.json`, `validation_snapshot.json`)
 remains only for already-published older extension builds (0.6.70 and earlier, which did not fetch
@@ -310,30 +314,33 @@ pinned default model's `config.json` has `type_index_keys`, the pinned commit mu
 than the rules the model was trained under; and when `config.json` names a `value_embed_model`,
 both encoders must be reachable at that commit:
 ```bash
-DEFAULT=$(readlink models/default 2>/dev/null || cat models/default)
-DEFAULT=$(printf '%s' "$DEFAULT" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-REV=$(grep -v '^[[:space:]]*#' .github/model-revision | tr -d '[:space:]')
-base="https://huggingface.co/meridian-online/finetype-model/resolve/$REV"
-cfg=$(curl -sfL "$base/$DEFAULT/config.json") || { echo "cannot fetch $REV/$DEFAULT/config.json; stop"; return 1 2>/dev/null || false; }
-if grep -q type_index_keys <<<"$cfg"; then
-  curl -sfIL "$base/$DEFAULT/validation_snapshot.json" >/dev/null \
-    && echo "OK: $DEFAULT/validation_snapshot.json present at $REV" \
-    || { echo "$DEFAULT/validation_snapshot.json missing at $REV: upload it and bump .github/model-revision before releasing the extension"; return 1 2>/dev/null || false; }
-else
-  echo "OK: $DEFAULT has no type_index_keys"
-fi
-for f in model.safetensors tokenizer.json; do
-  curl -sfIL "$base/model2vec/$f" >/dev/null \
-    || { echo "model2vec/$f missing at $REV"; return 1 2>/dev/null || false; }
-done
-VEM=$(sed -n 's/.*"value_embed_model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<<"$cfg" | head -1)
-if [ -n "$VEM" ]; then
+(
+  set -euo pipefail
+  DEFAULT=$(readlink models/default 2>/dev/null || cat models/default)
+  DEFAULT=$(printf '%s' "$DEFAULT" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  REV=$(grep -v '^[[:space:]]*#' .github/model-revision | tr -d '[:space:]')
+  base="https://huggingface.co/meridian-online/finetype-model/resolve/$REV"
+  cfg=$(curl -sfL "$base/$DEFAULT/config.json") || { echo "cannot fetch $REV/$DEFAULT/config.json; stop" >&2; exit 1; }
+  if grep -q type_index_keys <<<"$cfg"; then
+    curl -sfIL "$base/$DEFAULT/validation_snapshot.json" >/dev/null \
+      && echo "OK: $DEFAULT/validation_snapshot.json present at $REV" \
+      || { echo "$DEFAULT/validation_snapshot.json missing at $REV: upload it and bump .github/model-revision before releasing the extension" >&2; exit 1; }
+  else
+    echo "OK: $DEFAULT has no type_index_keys"
+  fi
   for f in model.safetensors tokenizer.json; do
-    curl -sfIL "$base/$DEFAULT/$VEM/$f" >/dev/null \
-      || { echo "$DEFAULT/$VEM/$f missing at $REV"; return 1 2>/dev/null || false; }
+    curl -sfIL "$base/model2vec/$f" >/dev/null \
+      || { echo "model2vec/$f missing at $REV" >&2; exit 1; }
   done
-  echo "OK: dual encoders (model2vec/ and $DEFAULT/$VEM/) present at $REV"
-fi
+  VEM=$(sed -n 's/.*"value_embed_model"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' <<<"$cfg" | head -1)
+  if [ -n "$VEM" ]; then
+    for f in model.safetensors tokenizer.json; do
+      curl -sfIL "$base/$DEFAULT/$VEM/$f" >/dev/null \
+        || { echo "$DEFAULT/$VEM/$f missing at $REV" >&2; exit 1; }
+    done
+    echo "OK: dual encoders (model2vec/ and $DEFAULT/$VEM/) present at $REV"
+  fi
+)
 ```
 
 Read `{community_version}` from the descriptor (or the last merged upstream PR):
