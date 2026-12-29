@@ -130,7 +130,7 @@ Inspecting per-label record counts in `m2v8m-244.ftmb` (pre-repair, 131,559 reco
 
 ## Balanced-cap 259-class pilot (29 December 2026): geography drift fixed, gold still 22 columns short under cap 600
 
-`"geography": 3000` was removed from `DOMAIN_CAP_OVERRIDES` in `scripts/prepare_multibranch_data.py` (leaving `DOMAIN_CAP_OVERRIDES = {}`, covered by unit tests in `scripts/test_prepare_corpus_wiring.py`). On `0.6.72`, the live taxonomy holds 265 definitions: 259 text-classifiable leaves plus six DuckDB-native logical-type leaves (`container.array.list`, `container.key_value.map`, `container.object.struct`, `container.object.union`, `container.object.variant`, `geography.format.geometry`) that carry `validation: null` and `generate: on_request` so synthetic display strings do not enter text training. Those six leaves are ceded via `labels/duckdb_native_ceded.txt`, keeping `valid_dim = 265` aligned with the live binary while setting `n_classes = 259` in `models/m2v8m-259-config.json`.
+`"geography": 3000` was removed from `DOMAIN_CAP_OVERRIDES` in `scripts/prepare_multibranch_data.py` (leaving `DOMAIN_CAP_OVERRIDES = {}`, covered by unit tests in `scripts/test_prepare_corpus_wiring.py`). On `0.6.72`, the live taxonomy holds 265 labels: 259 text-classifiable leaves plus six DuckDB-native logical-type leaves (`container.array.list`, `container.key_value.map`, `container.object.struct`, `container.object.union`, `container.object.variant`, `geography.format.geometry`) that carry `validation: null` and `generate: on_request` so synthetic display strings do not enter text training. Those six leaves are ceded via `labels/duckdb_native_ceded.txt`, keeping `valid_dim = 265` aligned with the live binary while setting `n_classes = 259` in `models/m2v8m-259-config.json`.
 
 A fresh balanced FTMB (`output/multibranch-training/m2v8m259bal-265.ftmb`) was built with `minishlab/potion-base-8M` offline and uniform `--distilled-cap 600` (67 minutes on 12 workers, 93,511 records in 13,433 table groups, zero extraction errors, zero eval-row-hash leaks; `representation.scientific.inchi` had zero surviving rows after eval-hash deduplication, leaving 258 active classes in the file). Both a 10-epoch proxy (`models/sherlock-m2v8m259bal-proxy-s42`, best epoch 8, val acc 93.12%, 817 s) and a full seed 42 (`models/m2v8m259bal-s42`, best epoch 28, early stop epoch 43, val acc 95.56%, 2,930 s) were trained on Metal and scored on the same `0.6.72` binary. `models/default` was not swapped.
 
@@ -146,7 +146,7 @@ A fresh balanced FTMB (`output/multibranch-training/m2v8m259bal-265.ftmb`) was b
 | Drift check: `geography.location.country` | 75 (0.28%) | 189 (0.71%), 2.51x | 107 (0.40%), 1.42x | 96 (0.36%), 1.28x |
 | Drift check: combined `city + region + country` | 374 (1.41%) | 735 (2.77%), 1.97x | 348 (1.31%), 0.93x | 329 (1.24%), 0.88x |
 | Drift check: `plain_text` + `entity_name` | 1,357 + 790 (2,147) | 892 + 470 (1,362) | 369 + 285 (654) | 822 + 391 (1,213) |
-| Drift check: `word` | 2,190 (8.24%) | 1,923 (7.23%) | 2,322 (8.74%) | 2,497 (9.39%) |
+| Drift check: `word` | 2,190 (8.24%) | 2,484 (9.35%) | 2,322 (8.74%) | 2,497 (9.39%) |
 | Gold corpus, composed (`profile` path, legacy) | 887 / 1,038 = 0.855 (0.832 to 0.875) | 853 / 1,038 = 0.822 (0.797 to 0.844) | not scored | 865 / 1,038 = 0.833 (0.809 to 0.855) |
 | Gold corpus, composed (reframe mode) | 891 / 1,038 = 0.858 | not scored | not scored | 871 / 1,038 = 0.839 |
 
