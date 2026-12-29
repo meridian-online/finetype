@@ -56,7 +56,8 @@ def run_main(columns, extra_args, eval_hashes=()):
               "generate_synthetic_columns", "_run_v3_pipeline")}
     saved_argv = sys.argv
     try:
-        pmd.load_taxonomy_types = lambda bin_: {LABEL, URL, SYN}
+        extra_labels = {label for label, _, _ in columns}
+        pmd.load_taxonomy_types = lambda bin_: {LABEL, URL, SYN} | extra_labels
         pmd.load_distilled_columns = _distilled(columns)
         pmd.generate_synthetic_columns = fake_synthetic
         pmd._run_v3_pipeline = fake_pipeline
@@ -87,6 +88,40 @@ def test_cap_binds_without_label_validation():
     got = run_main(_words(10), ["--distilled-cap", "3"])
     n = sum(1 for label, _, _ in got["ordered"] if label == LABEL)
     assert n == 3, f"cap of 3 let {n} columns reach the build"
+
+
+def test_geography_obeys_distilled_cap():
+    geo_labels = (
+        "geography.location.city",
+        "geography.location.region",
+        "geography.location.country",
+    )
+    cols = [
+        (lbl, [f"{lbl.rsplit('.', 1)[-1]}_{i}_{j}" for j in range(8)], f"g{i}")
+        for lbl in geo_labels
+        for i in range(10)
+    ]
+    got = run_main(cols, ["--distilled-cap", "3"])
+    for lbl in geo_labels:
+        n = sum(1 for label, _, _ in got["ordered"] if label == lbl)
+        assert n == 3, f"{lbl} should obey --distilled-cap 3, got {n}"
+
+
+def test_type_cap_overrides_single_label():
+    city = "geography.location.city"
+    cols = _words(10) + [
+        (city, [f"city_{i}_{j}" for j in range(8)], f"c{i}") for i in range(10)
+    ]
+    saved_type_caps = dict(pmd.TYPE_CAP_OVERRIDES)
+    try:
+        got = run_main(cols, ["--distilled-cap", "3", "--type-cap", f"{LABEL}=5"])
+    finally:
+        pmd.TYPE_CAP_OVERRIDES.clear()
+        pmd.TYPE_CAP_OVERRIDES.update(saved_type_caps)
+    n_word = sum(1 for label, _, _ in got["ordered"] if label == LABEL)
+    n_city = sum(1 for label, _, _ in got["ordered"] if label == city)
+    assert n_word == 5, f"expected --type-cap {LABEL}=5, got {n_word}"
+    assert n_city == 3, f"sibling/other label should stay at cap 3, got {n_city}"
 
 
 def test_augmentation_reaches_the_build():

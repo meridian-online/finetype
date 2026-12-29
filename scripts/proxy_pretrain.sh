@@ -29,6 +29,7 @@
 #
 #   # knobs: --epochs N (default 10), --seed S (default 42),
 #   #        --config PATH (default models/sherlock-v13-config.json),
+#   #        --cede-labels PATH (optional ceded-leaf list for train-multi-branch),
 #   #        --file-list PATH (default drift_precheck_1000.files.txt),
 #   #        --out-dir DIR (default output/destination-drift-precheck)
 #
@@ -48,6 +49,7 @@ BASELINE=""
 EPOCHS=10
 SEED=42
 CONFIG="models/sherlock-v13-config.json"
+CEDE_LABELS=""
 OUT_DIR="output/destination-drift-precheck"
 FILE_LIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 BATCH_SIZE=32
@@ -60,8 +62,9 @@ while [[ $# -gt 0 ]]; do
         --baseline)  BASELINE="$2"; shift 2 ;;
         --epochs)    EPOCHS="$2"; shift 2 ;;
         --seed)      SEED="$2"; shift 2 ;;
-        --config)    CONFIG="$2"; shift 2 ;;
-        --file-list) FILE_LIST="$2"; shift 2 ;;
+        --config)      CONFIG="$2"; shift 2 ;;
+        --cede-labels) CEDE_LABELS="$2"; shift 2 ;;
+        --file-list)   FILE_LIST="$2"; shift 2 ;;
         --out-dir)   OUT_DIR="$2"; shift 2 ;;
         --help|-h)   sed -n '2,/^set -/p' "$0" | grep '^#' | sed 's/^# \?//'; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -73,7 +76,9 @@ done
 [[ -f "$FTMB" ]]      || { echo "FAIL: FTMB not found: $FTMB" >&2; exit 2; }
 [[ -f "$BASELINE" ]]  || { echo "FAIL: baseline snapshot not found: $BASELINE" >&2; exit 2; }
 [[ -f "$CONFIG" ]]    || { echo "FAIL: config not found: $CONFIG" >&2; exit 2; }
+[[ -z "$CEDE_LABELS" || -f "$CEDE_LABELS" ]] || { echo "FAIL: cede labels not found: $CEDE_LABELS" >&2; exit 2; }
 [[ -f "$FILE_LIST" ]] || { echo "FAIL: file list not found: $FILE_LIST" >&2; exit 2; }
+CEDE_ARG=(); [[ -n "$CEDE_LABELS" ]] && CEDE_ARG=(--cede-labels "$CEDE_LABELS")
 
 mkdir -p "$OUT_DIR"
 MODEL_DIR="models/sherlock-${NAME}-s${SEED}"
@@ -112,7 +117,8 @@ else
         --dropout 0.35 \
         --seed "$SEED" \
         --head flat \
-        --patience "$PATIENCE" 2>&1 | tail -8
+        --patience "$PATIENCE" \
+        "${CEDE_ARG[@]}" 2>&1 | tail -8
     # type_index_keys patch (same as the research-run script) so the saved model
     # profiles correctly.
     SAVED_CONFIG="$MODEL_DIR/config.json"

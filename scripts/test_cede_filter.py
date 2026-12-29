@@ -144,6 +144,50 @@ def test_committed_cede_file():
     _validate_cede_file(REPO / "labels" / "ceded_leaves.txt", _shipped_taxonomy_keys())
 
 
+def test_committed_duckdb_native_cede_file():
+    cede_path = REPO / "labels" / "duckdb_native_ceded.txt"
+    text = cede_path.read_text()
+    cede = load_cede_labels(cede_path)
+    taxonomy_keys = _shipped_taxonomy_keys()
+
+    raw_leaves = []
+    declared_counts = []
+    for line in text.splitlines():
+        body, sep, comment = line.partition("#")
+        if sep:
+            declared_counts.extend(int(n) for n in COUNT_RE.findall(comment))
+        leaf = body.strip()
+        if leaf:
+            raw_leaves.append(leaf)
+
+    assert raw_leaves, f"{cede_path} is empty"
+    dups = sorted(leaf for leaf, count in Counter(raw_leaves).items() if count > 1)
+    assert not dups, f"duplicate entries in {cede_path}: {dups}"
+    assert set(raw_leaves) == cede
+    assert len(declared_counts) == 1 and len(cede) == declared_counts[0], (
+        f"{cede_path} count mismatch: declared {declared_counts}, got {len(cede)}"
+    )
+    unknown = sorted(cede - taxonomy_keys)
+    assert not unknown, f"unknown taxonomy keys in {cede_path}: {unknown}"
+
+    # Every entry must be a validation: null + generate: on_request DuckDB-native leaf.
+    blocks = {}
+    taxonomy_rs = (REPO / "crates" / "finetype-core" / "src" / "taxonomy.rs").read_text()
+    for name in INCLUDE_RE.findall(taxonomy_rs):
+        cur = None
+        for line in (REPO / "labels" / name).read_text().splitlines():
+            m = KEY_RE.match(line)
+            if m:
+                cur = m.group("key")
+                blocks[cur] = []
+            elif cur is not None:
+                blocks[cur].append(line.strip())
+    for leaf in sorted(cede):
+        lines = blocks.get(leaf, [])
+        assert "validation: null" in lines, f"{leaf} lacks validation: null"
+        assert "generate: on_request" in lines, f"{leaf} lacks generate: on_request"
+
+
 def test_validate_cede_file_catches_defects():
     base_leaves = [
         "identity.commerce.isbn",
@@ -184,6 +228,7 @@ if __name__ == "__main__":
         ("test_empty_cede_is_noop", test_empty_cede_is_noop),
         ("test_load_cede_labels_strips_comments_and_blanks", test_load_cede_labels_strips_comments_and_blanks),
         ("test_committed_cede_file", test_committed_cede_file),
+        ("test_committed_duckdb_native_cede_file", test_committed_duckdb_native_cede_file),
         ("test_validate_cede_file_catches_defects", test_validate_cede_file_catches_defects),
     ]
     failed = 0

@@ -1655,12 +1655,11 @@ def columns_by_label(ordered_columns):
 # ═══════════════════════════════════════════════════════════════════════════════
 
 DOMAIN_CAP_OVERRIDES = {
-    # Per-domain overrides to the global --distilled-cap, applied when
-    # the per-domain budget needs to differ from the default for
-    # data-quality reasons. Per spec 2026-05-24-v21-geonames-geography
-    # ac-02 — geography raised so the GeoNames-derived training rows
-    # aren't capped down to the v19 base of 600.
-    "geography": 3000,
+    # Per-domain overrides to the global --distilled-cap. Kept empty by
+    # default: a baked-in "geography": 3000 override left geography classes
+    # 3.6x larger than every other domain once --distilled-cap 600 bound on
+    # ordered_distilled, inverting the text-to-geography prior and tripping
+    # the drift gate. Per-build overrides belong on --type-cap LABEL=N.
 }
 
 TYPE_CAP_OVERRIDES = {
