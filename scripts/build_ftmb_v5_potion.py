@@ -26,8 +26,6 @@ import struct
 import subprocess
 import sys
 
-import numpy as np
-
 sys.path.insert(0, "scripts")
 import prepare_multibranch_data as P  # noqa: E402
 
@@ -65,6 +63,7 @@ def potion_embed(values):
     texts = [str(v) for v in values[:VALUE_CAP] if v is not None and str(v).strip()]
     if not texts:
         return [0.0] * EMBED_AGG_DIM
+    import numpy as np
     out = []
     for m in encs:
         pv = m.encode(texts, normalize=True)          # (n, dim) L2-normed, matches Rust
@@ -233,6 +232,29 @@ V19_ARGS = [
 ]
 
 
+def build_prepare_argv(args):
+    """Assemble the prepare_multibranch_data.py argv from parsed CLI args."""
+    v19_args = list(V19_ARGS)
+    if args.distilled:
+        v19_args[v19_args.index("--distilled") + 1] = args.distilled
+    if args.distilled_cap is not None:
+        if args.distilled_cap < 0:
+            raise ValueError(f"--distilled-cap must be >= 0, got {args.distilled_cap}")
+        if args.distilled_cap == 0 and args.type_cap:
+            raise ValueError("--type-cap requires a positive --distilled-cap (got --distilled-cap 0)")
+        v19_args[v19_args.index("--distilled-cap") + 1] = str(args.distilled_cap)
+    argv = ["prepare_multibranch_data.py"] + v19_args + [
+        "--output", args.output, "--workers", str(args.workers)]
+    for spec in args.type_cap or ():
+        label, sep, cap_str = spec.partition("=")
+        if not sep or not label or not cap_str.isdigit() or int(cap_str) <= 0:
+            raise ValueError(f"--type-cap expects LABEL=N with N > 0, got {spec!r}")
+        argv += ["--type-cap", spec]
+    if args.cede_labels:
+        argv += ["--cede-labels", args.cede_labels]
+    return argv
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -259,6 +281,11 @@ def main():
                          "output/distillation-v3/sherlock_distilled.csv.gz). Every other "
                          "blend param stays identical — a true one-variable swap of the "
                          "training labels (spec 2026-06-28-clean-label-retrain).")
+    ap.add_argument("--distilled-cap", type=int, default=None, metavar="N",
+                    help="override the per-type distilled cap in V19_ARGS (default: 600).")
+    ap.add_argument("--type-cap", action="append", default=[], metavar="LABEL=N",
+                    help="per-label override to --distilled-cap (repeatable; forwarded to "
+                         "prepare_multibranch_data.py).")
     args = ap.parse_args()
 
     global _POTIONS
@@ -274,17 +301,20 @@ def main():
         smoke_v6(args.smoke_v6)
         return
 
+    try:
+        argv = build_prepare_argv(args)
+    except ValueError as exc:
+        ap.error(str(exc))
+
     install_patches()
     if args.store_values > 0:
         P.STORE_VALUES_CAP = args.store_values
-    v19_args = list(V19_ARGS)
     if args.distilled:
-        v19_args[v19_args.index("--distilled") + 1] = args.distilled
         print(f"[build] distilled source OVERRIDE -> {args.distilled}")
-    argv = ["prepare_multibranch_data.py"] + v19_args + [
-        "--output", args.output, "--workers", str(args.workers)]
-    if args.cede_labels:
-        argv += ["--cede-labels", args.cede_labels]
+    if args.distilled_cap is not None:
+        print(f"[build] distilled cap OVERRIDE -> {args.distilled_cap}")
+    if args.type_cap:
+        print(f"[build] type cap OVERRIDES -> {', '.join(args.type_cap)}")
     mode = " ++ ".join(_POTIONS)
     out_ver = "v6" if args.store_values > 0 else f"v{P.VERSION_V4}"
     print(f"[build] potion embed swap [{mode}]; EMBED_DIM={P.EMBED_DIM} "

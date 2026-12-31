@@ -31,7 +31,8 @@
 #   #        --config PATH (default models/sherlock-v13-config.json),
 #   #        --cede-labels PATH (optional ceded-leaf list for train-multi-branch),
 #   #        --file-list PATH (default drift_precheck_1000.files.txt),
-#   #        --out-dir DIR (default output/destination-drift-precheck)
+#   #        --out-dir DIR (default output/destination-drift-precheck),
+#   #        --skip-build (reuse existing target/release/finetype Metal binary)
 #
 # Exit: 0 = GO (no untargeted boundary tripped), 1 = NO-GO (drift detected),
 #       2 = usage/precondition error.
@@ -54,19 +55,21 @@ OUT_DIR="output/destination-drift-precheck"
 FILE_LIST="output/destination-drift-precheck/drift_precheck_1000.files.txt"
 BATCH_SIZE=32
 PATIENCE=99   # do not early-stop before the proxy epoch budget is spent
+SKIP_BUILD=false
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --name)      NAME="$2"; shift 2 ;;
-        --ftmb)      FTMB="$2"; shift 2 ;;
-        --baseline)  BASELINE="$2"; shift 2 ;;
-        --epochs)    EPOCHS="$2"; shift 2 ;;
-        --seed)      SEED="$2"; shift 2 ;;
+        --name)        NAME="$2"; shift 2 ;;
+        --ftmb)        FTMB="$2"; shift 2 ;;
+        --baseline)    BASELINE="$2"; shift 2 ;;
+        --epochs)      EPOCHS="$2"; shift 2 ;;
+        --seed)        SEED="$2"; shift 2 ;;
         --config)      CONFIG="$2"; shift 2 ;;
         --cede-labels) CEDE_LABELS="$2"; shift 2 ;;
         --file-list)   FILE_LIST="$2"; shift 2 ;;
-        --out-dir)   OUT_DIR="$2"; shift 2 ;;
-        --help|-h)   sed -n '2,/^set -/p' "$0" | grep '^#' | sed 's/^# \?//'; exit 0 ;;
+        --out-dir)     OUT_DIR="$2"; shift 2 ;;
+        --skip-build)  SKIP_BUILD=true; shift ;;
+        --help|-h)     sed -n '2,/^set -/p' "$0" | grep '^#' | sed 's/^# \?//'; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -96,16 +99,21 @@ echo " Proxy:     seed=$SEED epochs=$EPOCHS config=$CONFIG"
 echo " Model dir: $MODEL_DIR"
 echo "================================================================"
 
-echo "[1/4] Building finetype (Metal)..."
-cargo build --bin finetype --no-default-features --features metal --release 2>&1 | tail -2
 BIN="$PROJECT_DIR/target/release/finetype"
+if [[ "$SKIP_BUILD" == "true" ]]; then
+    echo "[1/4] Reusing existing finetype binary: $BIN"
+    [[ -x "$BIN" ]] || { echo "FAIL: --skip-build set but $BIN not found" >&2; exit 2; }
+else
+    echo "[1/4] Building finetype (Metal)..."
+    cargo build --bin finetype --no-default-features --features metal --release 2>&1 | tail -2
+fi
 
 echo "[2/4] Training proxy (single seed, $EPOCHS epochs)..."
 TRAIN_START=$(date +%s)
 if [[ -f "$MODEL_DIR/model.safetensors" ]]; then
     echo "  reusing existing $MODEL_DIR (delete to retrain)"
 else
-    cargo run --bin finetype --no-default-features --features metal --release -- \
+    "$BIN" \
         train-multi-branch \
         --data "$FTMB" \
         --output "$MODEL_DIR" \

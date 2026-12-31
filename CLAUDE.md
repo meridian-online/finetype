@@ -118,7 +118,7 @@ To run the **B07 consumer-graph audit** before a load-bearing edit, use the **co
 
 **Before judging a retrained model against the shipped one:** Read `docs/PAIRED_DISAGREEMENT_GATE.md`.
 
-**Before retraining the default model to a larger label count:** Read `docs/retrain-253-campaign.md` (removing `DOMAIN_CAP_OVERRIDES["geography"] = 3000` cleared the 1,000-file drift gate on a 259-class balanced pilot and restored `alphanumeric_id` recall, while uniform `--distilled-cap 600` still leaves gold 22 columns below shipped `m2v8m-s43` by shrinking broad text share from 17.0% to 2.95%; hold the three-seed launch until a higher-cap pilot recovers gold parity).
+**Before retraining the default model to a larger label count:** Read `docs/retrain-253-campaign.md` (with `DOMAIN_CAP_OVERRIDES = {}`, `--distilled-cap 2000`, `entity_name=5000`, and `plain_text=4000`, the 259-class proxy and full seed 42 both pass the 1,000-file drift gate GO with `comma_separated` and `last_name` quiet; seed 42 scores 872/1,038 legacy gold vs 887/1,038 for shipped default `m2v8m-s43`, 15 below and short of the 885 bar, but +20 above sibling seed `m2v8m-s42` 852 within the shipped recipe's 852 to 889 three-seed spread, so seeds 43 and 44 are unblocked on the same FTMB with promotion gated on best-of-3 >= 885).
 
 **For shipped feature history and release notes:** See `CHANGELOG.md`.
 

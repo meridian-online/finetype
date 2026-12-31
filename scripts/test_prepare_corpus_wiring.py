@@ -73,6 +73,10 @@ def run_main(columns, extra_args, eval_hashes=()):
                         "--format", "v4", "--skip-preflight",
                         *extra_args]
             pmd.main()
+            manifest_path = Path(tmp) / "out.manifest.json"
+            if manifest_path.exists():
+                import json
+                captured["manifest"] = json.loads(manifest_path.read_text())
     finally:
         for name, fn in saved.items():
             setattr(pmd, name, fn)
@@ -122,6 +126,132 @@ def test_type_cap_overrides_single_label():
     n_city = sum(1 for label, _, _ in got["ordered"] if label == city)
     assert n_word == 5, f"expected --type-cap {LABEL}=5, got {n_word}"
     assert n_city == 3, f"sibling/other label should stay at cap 3, got {n_city}"
+
+
+def test_multiple_type_caps_with_higher_distilled_cap():
+    entity = "representation.text.entity_name"
+    plain = "representation.text.plain_text"
+    city = "geography.location.city"
+    cols = (
+        [(entity, [f"ent_{i}_{j}" for j in range(8)], f"e{i}") for i in range(12)]
+        + [(plain, [f"pln_{i}_{j}" for j in range(8)], f"p{i}") for i in range(12)]
+        + [(city, [f"city_{i}_{j}" for j in range(8)], f"c{i}") for i in range(12)]
+    )
+    saved_type_caps = dict(pmd.TYPE_CAP_OVERRIDES)
+    try:
+        got = run_main(
+            cols,
+            [
+                "--distilled-cap", "4",
+                "--type-cap", f"{entity}=10",
+                "--type-cap", f"{plain}=8",
+            ],
+        )
+    finally:
+        pmd.TYPE_CAP_OVERRIDES.clear()
+        pmd.TYPE_CAP_OVERRIDES.update(saved_type_caps)
+    counts = {
+        lbl: sum(1 for label, _, _ in got["ordered"] if label == lbl)
+        for lbl in (entity, plain, city)
+    }
+    assert counts[entity] == 10, f"expected {entity}=10, got {counts[entity]}"
+    assert counts[plain] == 8, f"expected {plain}=8, got {counts[plain]}"
+    assert counts[city] == 4, f"expected {city}=4, got {counts[city]}"
+    manifest = got["manifest"]
+    assert manifest["distilled_cap"] == 4, f"manifest distilled_cap mismatch: {manifest}"
+    assert manifest["type_cap_overrides"] == {entity: 10, plain: 8}, (
+        f"manifest type_cap_overrides mismatch: {manifest.get('type_cap_overrides')}"
+    )
+
+
+def test_prepare_rejects_type_cap_without_positive_distilled_cap():
+    for extra in (
+        ["--distilled-cap", "0", "--type-cap", f"{LABEL}=5"],
+        ["--type-cap", f"{LABEL}=5"],
+        ["--distilled-cap", "-1"],
+        ["--distilled-cap", "4", "--type-cap", f"{LABEL}=0"],
+        ["--distilled-cap", "4", "--type-cap", "=5"],
+    ):
+        saved_type_caps = dict(pmd.TYPE_CAP_OVERRIDES)
+        try:
+            try:
+                run_main(_words(6), extra)
+                raise AssertionError(f"expected SystemExit(2) for {extra}")
+            except SystemExit as exc:
+                assert exc.code == 2, f"expected exit code 2 for {extra}, got {exc.code}"
+        finally:
+            pmd.TYPE_CAP_OVERRIDES.clear()
+            pmd.TYPE_CAP_OVERRIDES.update(saved_type_caps)
+
+
+def test_build_ftmb_v5_potion_forwards_cap_flags():
+    import types
+    import build_ftmb_v5_potion as bfp
+
+    base = types.SimpleNamespace(
+        distilled=None,
+        distilled_cap=None,
+        type_cap=[],
+        output="out.ftmb",
+        workers=8,
+        cede_labels=None,
+    )
+    argv_default = bfp.build_prepare_argv(base)
+    assert argv_default[argv_default.index("--distilled-cap") + 1] == "600"
+    assert "--type-cap" not in argv_default
+
+    custom = types.SimpleNamespace(
+        distilled=None,
+        distilled_cap=2000,
+        type_cap=[
+            "representation.text.entity_name=5000",
+            "representation.text.plain_text=4000",
+        ],
+        output="out.ftmb",
+        workers=12,
+        cede_labels="labels/duckdb_native_ceded.txt",
+    )
+    argv_custom = bfp.build_prepare_argv(custom)
+    assert argv_custom[argv_custom.index("--distilled-cap") + 1] == "2000"
+    type_caps = [
+        argv_custom[i + 1]
+        for i, tok in enumerate(argv_custom)
+        if tok == "--type-cap"
+    ]
+    assert type_caps == [
+        "representation.text.entity_name=5000",
+        "representation.text.plain_text=4000",
+    ]
+    assert argv_custom[argv_custom.index("--cede-labels") + 1] == "labels/duckdb_native_ceded.txt"
+
+    for bad in ("no_equals", "=5000", "representation.text.word=0", "representation.text.word=abc"):
+        bad_args = types.SimpleNamespace(
+            distilled=None, distilled_cap=None, type_cap=[bad],
+            output="out.ftmb", workers=8, cede_labels=None,
+        )
+        try:
+            bfp.build_prepare_argv(bad_args)
+            raise AssertionError(f"expected ValueError for --type-cap {bad!r}")
+        except ValueError:
+            pass
+
+    # --distilled-cap 0 alone disables capping, but combined with --type-cap it is rejected
+    # because prepare_multibranch_data.py skips capping entirely when distilled_cap == 0.
+    zero_only = types.SimpleNamespace(
+        distilled=None, distilled_cap=0, type_cap=[],
+        output="out.ftmb", workers=8, cede_labels=None,
+    )
+    argv_zero = bfp.build_prepare_argv(zero_only)
+    assert argv_zero[argv_zero.index("--distilled-cap") + 1] == "0"
+    zero_with_type = types.SimpleNamespace(
+        distilled=None, distilled_cap=0, type_cap=["representation.text.entity_name=5000"],
+        output="out.ftmb", workers=8, cede_labels=None,
+    )
+    try:
+        bfp.build_prepare_argv(zero_with_type)
+        raise AssertionError("expected ValueError for --distilled-cap 0 with --type-cap")
+    except ValueError:
+        pass
 
 
 def test_augmentation_reaches_the_build():
