@@ -15,8 +15,17 @@
 #   ./scripts/research_potion.sh --potion minishlab/potion-base-4M --two-view minishlab/potion-base-32M \
 #        --config models/m2v-tv-4m32m-244-config.json --tag m2v-tv-4m32m
 #   ./scripts/research_potion.sh --score-only        # reuse models, just rescore
-#   # the live taxonomy (253 labels):
-#   ./scripts/research_potion.sh --config models/m2v8m-253-config.json --tag m2v8m253
+#   # the live taxonomy (259 text-classifiable leaves, ceding 6 DuckDB-native leaves):
+#   ./scripts/research_potion.sh --config models/m2v8m-259-config.json \
+#        --cede-labels labels/duckdb_native_ceded.txt \
+#        --distilled-cap 2000 \
+#        --type-cap representation.text.entity_name=5000 \
+#        --type-cap representation.text.plain_text=4000 \
+#        --tag m2v8m259cap2k
+#   # --distilled-cap N and repeatable --type-cap LABEL=N apply when STEP 1 builds
+#   # the FTMB; when reusing an existing FTMB, requested caps are checked against
+#   # its companion .manifest.json so a cap mismatch fails instead of training the
+#   # wrong corpus silently.
 #
 # The run is forced offline, so the potion must already be in the Hugging Face cache.
 #
@@ -123,6 +132,8 @@ for tc in "${TYPE_CAPS[@]}"; do CAP_ARGS+=(--type-cap "$tc"); done
 echo "================ POTION RESEARCH RUN [$TAG] — $(date) ================"
 echo " potion: $POTION ${TWO_VIEW:+++ $TWO_VIEW}"
 echo " config: $CONFIG (embed_dim=$EXPECT_EMBED)   seeds: ${SEEDS[*]}   epochs: $EPOCHS"
+[[ -n "$DISTILLED_CAP" || ${#TYPE_CAPS[@]} -gt 0 ]] && \
+  echo " caps:   distilled_cap=${DISTILLED_CAP:-600}   type_caps=${TYPE_CAPS[*]:-none}"
 echo " baseline m2v-244-s44: Sense $BASE_SENSE / composed $BASE_COMPOSED"
 
 echo "--- STEP 0: build metal binaries ---"
@@ -165,6 +176,36 @@ if [[ "$SCORE_ONLY" != "true" ]]; then
       echo "      features come from other rules. Delete it to rebuild, or set ALLOW_STALE_FTMB=1."
       exit 1
     fi
+  fi
+  if [[ -f "$FTMB" && ( -n "$DISTILLED_CAP" || ${#TYPE_CAPS[@]} -gt 0 ) ]]; then
+    MANIFEST="${FTMB%.ftmb}.manifest.json"
+    "$PY" - "$MANIFEST" "$DISTILLED_CAP" "${TYPE_CAPS[@]}" <<'PYCAP'
+import json, pathlib, sys
+manifest_path = pathlib.Path(sys.argv[1])
+req_cap = sys.argv[2]
+req_types = {}
+for spec in sys.argv[3:]:
+    lbl, sep, val = spec.partition("=")
+    if not sep or not lbl or not val.isdigit() or int(val) <= 0:
+        print(f"FAIL: --type-cap expects LABEL=N with N > 0, got {spec!r}", file=sys.stderr)
+        sys.exit(1)
+    req_types[lbl] = int(val)
+if not manifest_path.exists():
+    print(f"WARN: {manifest_path} missing; cannot verify requested cap flags against existing FTMB", file=sys.stderr)
+    sys.exit(0)
+m = json.loads(manifest_path.read_text())
+if req_cap:
+    got_cap = m.get("distilled_cap")
+    if got_cap != int(req_cap):
+        print(f"FAIL: existing FTMB manifest has distilled_cap={got_cap}, requested --distilled-cap {req_cap}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
+        sys.exit(1)
+if req_types:
+    if "type_cap_overrides" not in m:
+        print(f"WARN: {manifest_path} predates type_cap_overrides recording; requested --type-cap flags are not applied on reuse", file=sys.stderr)
+    elif m["type_cap_overrides"] != req_types:
+        print(f"FAIL: existing FTMB manifest has type_cap_overrides={m['type_cap_overrides']}, requested {req_types}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
+        sys.exit(1)
+PYCAP
   fi
   # GATE: dims + truncation. A misaligned binary doesn't crash training — it wastes the night.
   VERIFY_OUT=$("$PY" scripts/read_ftmb.py "$FTMB" --stats --verify 2>&1) || { echo "$VERIFY_OUT"; echo "FAIL: read_ftmb verify"; exit 1; }

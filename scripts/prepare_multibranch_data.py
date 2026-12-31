@@ -3508,6 +3508,7 @@ def main():
         "distilled_source": distilled_path,
         "filter_distilled": filter_distilled,
         "distilled_cap": distilled_cap,
+        "type_cap_overrides": dict(sorted(TYPE_CAP_OVERRIDES.items())),
         "hard_negatives": hard_negatives,
         "taxonomy_types": len(taxonomy_types),
         "blended_types": len(blended_types),

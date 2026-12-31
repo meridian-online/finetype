@@ -73,6 +73,10 @@ def run_main(columns, extra_args, eval_hashes=()):
                         "--format", "v4", "--skip-preflight",
                         *extra_args]
             pmd.main()
+            manifest_path = Path(tmp) / "out.manifest.json"
+            if manifest_path.exists():
+                import json
+                captured["manifest"] = json.loads(manifest_path.read_text())
     finally:
         for name, fn in saved.items():
             setattr(pmd, name, fn)
@@ -153,6 +157,11 @@ def test_multiple_type_caps_with_higher_distilled_cap():
     assert counts[entity] == 10, f"expected {entity}=10, got {counts[entity]}"
     assert counts[plain] == 8, f"expected {plain}=8, got {counts[plain]}"
     assert counts[city] == 4, f"expected {city}=4, got {counts[city]}"
+    manifest = got["manifest"]
+    assert manifest["distilled_cap"] == 4, f"manifest distilled_cap mismatch: {manifest}"
+    assert manifest["type_cap_overrides"] == {entity: 10, plain: 8}, (
+        f"manifest type_cap_overrides mismatch: {manifest.get('type_cap_overrides')}"
+    )
 
 
 def test_build_ftmb_v5_potion_forwards_cap_flags():

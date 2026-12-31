@@ -181,32 +181,50 @@ Emissions of the 15 leaves added since `m2v8m-s43` on `drift_precheck_1000.files
 
 Keep `DOMAIN_CAP_OVERRIDES = {}` and test one balanced higher-cap pilot on Metal before launching the three-seed retrain: raise `--distilled-cap` uniformly to `2000` (keeping all 1,270 distilled `word` rows and tripling distilled diversity for `city`, `region`, `country`, `integer_number`, `decimal_number`, `full_name`, and `alphanumeric_id`) alongside measured `--type-cap` overrides for `representation.text.entity_name=5000` and `representation.text.plain_text=4000` (giving ~1.6:1 text-to-geography ratio and restoring broad text share toward ~10% of the corpus without letting `isbn` or a single domain dominate). Launch the three-seed 259-class retrain once a single seed clears both the 1,000-file drift gate (`GO`, with `comma_separated` and `last_name` quiet) and composed gold parity (>= 885 of 1,038).
 
-## Higher-cap 259-class pilot (31 December 2026): drift cleanly GO, seed 42 beats shipped seed 42 by +20 columns
+## Higher-cap 259-class pilot (31 December 2026): drift cleanly GO, seed 42 beats sibling `m2v8m-s42` by +20 columns
 
-`scripts/build_ftmb_v5_potion.py` and `scripts/research_potion.sh` now forward `--distilled-cap` and repeatable `--type-cap LABEL=N` to `scripts/prepare_multibranch_data.py` (covered by unit tests in `scripts/test_prepare_corpus_wiring.py`), keeping `DOMAIN_CAP_OVERRIDES = {}` and the default `--distilled-cap 600` intact unless overridden. `scripts/proxy_pretrain.sh` now runs the compiled `./target/release/finetype` binary directly during training (and accepts `--skip-build`) rather than holding a `cargo run` lock for the full training run.
+`scripts/build_ftmb_v5_potion.py` and `scripts/research_potion.sh` now forward `--distilled-cap` and repeatable `--type-cap LABEL=N` to `scripts/prepare_multibranch_data.py` (covered by unit tests in `scripts/test_prepare_corpus_wiring.py`), keeping `DOMAIN_CAP_OVERRIDES = {}` and the default `--distilled-cap 600` intact unless overridden. `scripts/prepare_multibranch_data.py` records `type_cap_overrides` alongside `distilled_cap` in the FTMB manifest, and `scripts/research_potion.sh` verifies requested cap flags against that manifest when reusing an existing FTMB. `scripts/proxy_pretrain.sh` now runs the compiled `./target/release/finetype` binary directly during training (and accepts `--skip-build`) rather than holding a `cargo run` lock for the full training run.
 
 A fresh 259-class FTMB (`output/multibranch-training/m2v8m259cap2k-265.ftmb`) was built offline with `minishlab/potion-base-8M`, `labels/duckdb_native_ceded.txt`, `--distilled-cap 2000`, `--type-cap representation.text.entity_name=5000`, and `--type-cap representation.text.plain_text=4000` (94.0 minutes on 12 workers under concurrent host load, 113,846 records in 15,477 table groups, 7.4 columns/group, 258 active classes because `representation.scientific.inchi` again had zero surviving rows after eval-hash deduplication, zero extraction errors, zero eval-row-hash leaks). Both a 10-epoch proxy (`models/sherlock-m2v8m259cap2k-proxy-s42`, best epoch 9, val acc 90.70%, 1,086.0 s) and full seed 42 (`models/m2v8m259cap2k-s42`, best epoch 44, early stop epoch 59, val acc 92.93%, 5,438.6 s) were trained on Metal and scored on the same `0.6.72` binary. `models/default` was not swapped.
 
-**Verdict: unblock the three-seed 259-class retrain on this recipe (train seeds 43 and 44 on the already-built `m2v8m259cap2k-265.ftmb`), gating promotion on best-of-3 clearing >= 885 of 1,038 composed gold parity alongside the post-train drift, paired-disagreement, and corpus-honest gates.** Both the 10-epoch proxy and full seed 42 pass the 1,000-file drift check **GO** with zero tripped bands, geography sits right at shipped levels (396 vs 374, 1.06x), `plain_text + entity_name` recovers 54% over cap 600 (1,213 to 1,873, with `plain_text` at 0.96x of shipped), and the cap-600 upward movers disappear (`comma_separated` 105 to 19, `+0.056pp`; `last_name` 143 to 71, `+0.034pp`). Single seed 42 scores 872 of 1,038 = 0.840 legacy (880 of 1,038 = 0.848 reframe) on `eval/gold/gold_corpus.tsv`, +7 columns over cap 600 (865) but 15 columns below shipped best-of-3 `m2v8m-s43` (887). Scoring all three shipped `m2v8m` seeds on the same `0.6.72` binary shows a 37-column seed-to-seed spread (`m2v8m-s42` 852, `m2v8m-s43` 887, `m2v8m-s44` 889 legacy; 859, 891, 896 reframe): higher-cap seed 42 beats shipped seed 42 by **+20 columns** (872 vs 852; `word` 76/114 vs 75/114; `alphanumeric_id` 48/64 vs 24/64) and beats shipped `m2v8m-s43` on macro recall (0.849 vs 0.839 legacy; 0.855 vs 0.844 reframe). Running seeds 43 and 44 on the verified FTMB tests whether best-of-3 clears the >= 885 parity bar without spending another FTMB rebuild first; only if best-of-3 stays below 885 should a further cap or augmentation adjustment be tested.
+**Verdict: relax the single-seed >= 885 launch gate to a best-of-3 >= 885 promotion gate, and unblock seeds 43 and 44 on the already-built `m2v8m259cap2k-265.ftmb`.** Both the 10-epoch proxy and full seed 42 pass the 1,000-file drift check **GO** with zero tripped bands, geography sits right at shipped levels (396 vs 374, 1.06x), `plain_text + entity_name` recovers 54% over cap 600 (1,213 to 1,873, with `plain_text` at 0.96x of shipped), and the cap-600 upward movers disappear (`comma_separated` 105 to 19, `+0.056pp`; `last_name` 143 to 71, `+0.034pp`). Single seed 42 scores 872 of 1,038 = 0.840 legacy (880 of 1,038 = 0.848 reframe) on `eval/gold/gold_corpus.tsv`, +7 columns over cap 600 (865) but 15 columns below the shipped default `m2v8m-s43` (887) and short of the prior single-seed >= 885 criterion. Scoring all three seeds of the shipped `m2v8m` recipe on the same `0.6.72` binary shows why a single-seed >= 885 bar is tighter than the shipped recipe itself: the shipped recipe has a 37-column seed-to-seed spread (`m2v8m-s42` 852, shipped default `m2v8m-s43` 887, sibling `m2v8m-s44` 889 legacy; 859, 891, 896 reframe; `m2v8m-s43` was selected in June 2026 on Sense accuracy `0.522` vs `s44` `0.493`). Higher-cap seed 42 beats sibling seed `m2v8m-s42` by **+20 columns** (872 vs 852; `word` 76/114 vs 75/114; `alphanumeric_id` 48/64 vs 24/64) and beats shipped default `m2v8m-s43` on macro recall (0.849 vs 0.839 legacy; 0.855 vs 0.844 reframe). Running seeds 43 and 44 on the already-built, drift-verified FTMB tests whether best-of-3 clears >= 885 composed gold parity (alongside post-train drift, paired-disagreement, and corpus-honest gates) without spending another FTMB rebuild first; only if best-of-3 stays below 885 should a further cap or augmentation adjustment be tested.
 
 ### Recipe
 
 ```sh
-./scripts/build_ftmb_v5_potion.py \
-  --potion minishlab/potion-base-8M \
-  --cede-labels labels/duckdb_native_ceded.txt \
-  --distilled-cap 2000 \
-  --type-cap representation.text.entity_name=5000 \
-  --type-cap representation.text.plain_text=4000 \
-  --output output/multibranch-training/m2v8m259cap2k-265.ftmb \
-  --workers 12
+# 1. Build the release Metal binary and validation-snapshot helper once.
+cargo build --bin finetype -p finetype-cli --no-default-features --features metal --release
+cargo build --release -p finetype-build-tools --bin write_validation_snapshot
+
+# 2. Build the 259-class FTMB offline and freeze its validation-rules sidecar
+#    so STEP 1 of research_potion.sh can reuse the file without rebuilding.
+FTMB="output/multibranch-training/m2v8m259cap2k-265.ftmb"
+KEYS_FILE="$FTMB.type_index_keys.json"
+SIDECAR="$FTMB.validation_snapshot.json"
+echo '["test"]' | ./target/release/finetype extract-features --json --header "test" --validation 2>/dev/null | \
+  eval/gittables/.venv/bin/python -c "import json,sys; print(json.dumps(json.load(sys.stdin)['type_index_keys']))" > "$KEYS_FILE"
+./target/release/write_validation_snapshot --keys-from "$KEYS_FILE" --out "$SIDECAR"
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
+  eval/gittables/.venv/bin/python scripts/build_ftmb_v5_potion.py \
+    --potion minishlab/potion-base-8M \
+    --cede-labels labels/duckdb_native_ceded.txt \
+    --distilled-cap 2000 \
+    --type-cap representation.text.entity_name=5000 \
+    --type-cap representation.text.plain_text=4000 \
+    --output "$FTMB" \
+    --workers 12
+./target/release/write_validation_snapshot --keys-from "$KEYS_FILE" --check "$SIDECAR"
+
+# 3. Run the mandatory 10-epoch destination-drift proxy pre-check before training full seeds.
 ./scripts/proxy_pretrain.sh --name m2v8m259cap2k-proxy \
-  --ftmb output/multibranch-training/m2v8m259cap2k-265.ftmb \
+  --ftmb "$FTMB" \
   --baseline output/destination-drift-precheck/sense_dist_m2v8m_s43_drift1000.json \
   --config models/m2v8m-259-config.json \
   --cede-labels labels/duckdb_native_ceded.txt \
   --file-list output/destination-drift-precheck/drift_precheck_1000.files.txt \
   --skip-build
+
+# 4. Once the proxy returns GO, train the full three seeds (reusing $FTMB and $SIDECAR).
 OVERRIDE_SEEDS="42 43 44" ./scripts/research_potion.sh \
   --config models/m2v8m-259-config.json \
   --cede-labels labels/duckdb_native_ceded.txt \
@@ -255,13 +273,13 @@ Committed snapshots: `output/destination-drift-precheck/sense_dist_m2v8m259cap2k
 
 ### Seed variance and per-class gold breakdown
 
-Scoring all three shipped `m2v8m` seeds on the same `0.6.72` binary (with `m2v8m-s43`'s `validation_snapshot.json` paired with sibling seeds `s42` and `s44` from the same `m2v8m-244.ftmb`) establishes the baseline seed-to-seed spread on `eval/gold/gold_corpus.tsv`:
+Scoring all three seeds of the shipped `m2v8m` recipe on the same `0.6.72` binary (with `m2v8m-s43`'s `validation_snapshot.json` paired with sibling seeds `s42` and `s44` from the same `m2v8m-244.ftmb`) establishes the baseline seed-to-seed spread on `eval/gold/gold_corpus.tsv`:
 
 | Model (`0.6.72` binary) | Legacy gold (1,038) | Reframe gold (1,038) | `word` (114) | `plain_text` (39) | `entity_name` (17) | `alphanumeric_id` (64) | `numeric_code` (41) | `city` (26) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Shipped `m2v8m-s42` | 852 (0.821) | 859 (0.828) | 75 (0.658) | 22 (0.564) | 10 (0.588) | 24 (0.375) | 22 (0.537) | 26 (1.000) |
-| Shipped `m2v8m-s43` (default) | 887 (0.855) | 891 (0.858) | 85 (0.746) | 21 (0.538) | 11 (0.647) | 49 (0.766) | 21 (0.512) | 26 (1.000) |
-| Shipped `m2v8m-s44` | 889 (0.856) | 896 (0.863) | 83 (0.728) | 20 (0.513) | 9 (0.529) | 51 (0.797) | 21 (0.512) | 26 (1.000) |
+| Sibling `m2v8m-s42` | 852 (0.821) | 859 (0.828) | 75 (0.658) | 22 (0.564) | 10 (0.588) | 24 (0.375) | 22 (0.537) | 26 (1.000) |
+| Shipped default `m2v8m-s43` | 887 (0.855) | 891 (0.858) | 85 (0.746) | 21 (0.538) | 11 (0.647) | 49 (0.766) | 21 (0.512) | 26 (1.000) |
+| Sibling `m2v8m-s44` | 889 (0.856) | 896 (0.863) | 83 (0.728) | 20 (0.513) | 9 (0.529) | 51 (0.797) | 21 (0.512) | 26 (1.000) |
 | Cap-2000 `m2v8m259cap2k-s42` | 872 (0.840) | 880 (0.848) | 76 (0.667) | 21 (0.538) | 8 (0.471) | 48 (0.750) | 18 (0.439) | 24 (0.923) |
 
 Against shipped `m2v8m-s43` (legacy), `m2v8m259cap2k-s42` records 13 wins and 28 losses (-15 net):

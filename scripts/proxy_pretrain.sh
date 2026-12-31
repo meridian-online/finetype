@@ -31,7 +31,8 @@
 #   #        --config PATH (default models/sherlock-v13-config.json),
 #   #        --cede-labels PATH (optional ceded-leaf list for train-multi-branch),
 #   #        --file-list PATH (default drift_precheck_1000.files.txt),
-#   #        --out-dir DIR (default output/destination-drift-precheck)
+#   #        --out-dir DIR (default output/destination-drift-precheck),
+#   #        --skip-build (reuse existing target/release/finetype Metal binary)
 #
 # Exit: 0 = GO (no untargeted boundary tripped), 1 = NO-GO (drift detected),
 #       2 = usage/precondition error.
