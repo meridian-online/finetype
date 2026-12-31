@@ -2927,11 +2927,15 @@ def main():
             i += 1
         elif args[i] == "--distilled-cap":
             distilled_cap = int(args[i + 1])
+            if distilled_cap < 0:
+                print(f"error: --distilled-cap must be >= 0, got {distilled_cap}",
+                      file=sys.stderr)
+                sys.exit(2)
             i += 2
         elif args[i] == "--type-cap":
-            label, _, cap_str = args[i + 1].partition("=")
-            if not cap_str:
-                print(f"error: --type-cap expects LABEL=N, got {args[i + 1]!r}",
+            label, sep, cap_str = args[i + 1].partition("=")
+            if not sep or not label or not cap_str.isdigit() or int(cap_str) <= 0:
+                print(f"error: --type-cap expects LABEL=N with N > 0, got {args[i + 1]!r}",
                       file=sys.stderr)
                 sys.exit(2)
             TYPE_CAP_OVERRIDES[label] = int(cap_str)
@@ -2983,6 +2987,11 @@ def main():
         else:
             print(f"Unknown argument: {args[i]}", file=sys.stderr)
             sys.exit(1)
+
+    if distilled_cap == 0 and TYPE_CAP_OVERRIDES:
+        print("error: --type-cap requires a positive --distilled-cap (got --distilled-cap 0)",
+              file=sys.stderr)
+        sys.exit(2)
 
     version = {"v2": VERSION_V2, "v3": VERSION_V3, "v4": VERSION_V4}[output_format]
     include_validation = output_format == "v4"

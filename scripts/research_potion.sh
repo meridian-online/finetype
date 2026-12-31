@@ -177,7 +177,7 @@ if [[ "$SCORE_ONLY" != "true" ]]; then
       exit 1
     fi
   fi
-  if [[ -f "$FTMB" && ( -n "$DISTILLED_CAP" || ${#TYPE_CAPS[@]} -gt 0 ) ]]; then
+  if [[ -f "$FTMB" ]]; then
     MANIFEST="${FTMB%.ftmb}.manifest.json"
     "$PY" - "$MANIFEST" "$DISTILLED_CAP" "${TYPE_CAPS[@]}" <<'PYCAP'
 import json, pathlib, sys
@@ -198,17 +198,23 @@ if effective_cap == 0 and req_types:
     print("FAIL: --type-cap requires a positive --distilled-cap (got --distilled-cap 0)", file=sys.stderr)
     sys.exit(1)
 if not manifest_path.exists():
-    print(f"WARN: {manifest_path} missing; cannot verify requested cap flags against existing FTMB", file=sys.stderr)
+    print(f"WARN: {manifest_path} missing; cannot verify cap config against existing FTMB", file=sys.stderr)
     sys.exit(0)
 m = json.loads(manifest_path.read_text())
-got_cap = m.get("distilled_cap")
-if got_cap != effective_cap:
-    print(f"FAIL: existing FTMB manifest has distilled_cap={got_cap}, requested effective --distilled-cap {effective_cap}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
-    sys.exit(1)
+if "distilled_cap" not in m:
+    print(f"WARN: {manifest_path} predates distilled_cap recording; cannot verify distilled_cap on reuse", file=sys.stderr)
+else:
+    got_cap = m.get("distilled_cap")
+    if got_cap != effective_cap:
+        print(f"FAIL: existing FTMB manifest has distilled_cap={got_cap}, requested effective --distilled-cap {effective_cap}. Pass matching cap flags, use a new --tag, or delete the FTMB to rebuild.", file=sys.stderr)
+        sys.exit(1)
 if "type_cap_overrides" not in m:
-    print(f"WARN: {manifest_path} predates type_cap_overrides recording; requested --type-cap flags are not applied on reuse", file=sys.stderr)
+    if req_types:
+        print(f"WARN: {manifest_path} predates type_cap_overrides recording; requested --type-cap flags are not applied on reuse", file=sys.stderr)
+    else:
+        print(f"WARN: {manifest_path} predates type_cap_overrides recording; cannot verify that no per-type caps were applied on reuse", file=sys.stderr)
 elif m["type_cap_overrides"] != req_types:
-    print(f"FAIL: existing FTMB manifest has type_cap_overrides={m['type_cap_overrides']}, requested {req_types}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
+    print(f"FAIL: existing FTMB manifest has type_cap_overrides={m['type_cap_overrides']}, requested {req_types}. Pass matching cap flags, use a new --tag, or delete the FTMB to rebuild.", file=sys.stderr)
     sys.exit(1)
 PYCAP
   fi

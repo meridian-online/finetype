@@ -164,6 +164,26 @@ def test_multiple_type_caps_with_higher_distilled_cap():
     )
 
 
+def test_prepare_rejects_type_cap_without_positive_distilled_cap():
+    for extra in (
+        ["--distilled-cap", "0", "--type-cap", f"{LABEL}=5"],
+        ["--type-cap", f"{LABEL}=5"],
+        ["--distilled-cap", "-1"],
+        ["--distilled-cap", "4", "--type-cap", f"{LABEL}=0"],
+        ["--distilled-cap", "4", "--type-cap", "=5"],
+    ):
+        saved_type_caps = dict(pmd.TYPE_CAP_OVERRIDES)
+        try:
+            try:
+                run_main(_words(6), extra)
+                raise AssertionError(f"expected SystemExit(2) for {extra}")
+            except SystemExit as exc:
+                assert exc.code == 2, f"expected exit code 2 for {extra}, got {exc.code}"
+        finally:
+            pmd.TYPE_CAP_OVERRIDES.clear()
+            pmd.TYPE_CAP_OVERRIDES.update(saved_type_caps)
+
+
 def test_build_ftmb_v5_potion_forwards_cap_flags():
     import types
     import build_ftmb_v5_potion as bfp
