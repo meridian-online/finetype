@@ -118,7 +118,7 @@ To run the **B07 consumer-graph audit** before a load-bearing edit, use the **co
 
 **Before judging a retrained model against the shipped one:** Read `docs/PAIRED_DISAGREEMENT_GATE.md`.
 
-**Before retraining the default model to a larger label count:** Read `docs/retrain-253-campaign.md` (with `DOMAIN_CAP_OVERRIDES = {}`, `--distilled-cap 2000`, `entity_name=5000`, and `plain_text=4000`, the three-seed 259-class run eliminates geography drift across all three seeds but closes **NO-GO** for promotion: all three seeds miss the >= 885 gold bar at 872, 862, and 869/1,038 legacy vs 887 for shipped `m2v8m-s43`, led by a systematic -9 to -13 `word` recall drop, and seed 44 trips `technology.development.version` drift; next diagnostic is a matched `--augmentation-rate 0` ablation with an independent augmentation RNG).
+**Before retraining the default model to a larger label count:** Read `docs/retrain-253-campaign.md` (with `DOMAIN_CAP_OVERRIDES = {}`, `--distilled-cap 2000`, `entity_name=5000`, and `plain_text=4000`, the three-seed 259-class run eliminates geography drift across all three seeds but closes **NO-GO** for promotion: all three seeds miss the >= 885 gold bar at 872, 862, and 869/1,038 legacy vs 887 for shipped default `m2v8m-s43` within the shipped recipe's 852 to 889 spread, with `numeric_code` and `city` below every shipped seed and seed 44 tripping `technology.development.version` drift; next diagnostic is a multi-seed matched `--augmentation-rate 0` vs `0.35` ablation).
 
 **For shipped feature history and release notes:** See `CHANGELOG.md`.
 
