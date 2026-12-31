@@ -1,0 +1,71 @@
+# The real-file loop
+
+Read this before changing a rule or a value check to stop FineType giving a column a wrong type.
+
+FineType's worst mistake on a real file is a wrong, specific type stated with confidence. Fixes for it are made in a loop: change one thing, score it, keep it or revert it. A list of known errors is easy to fix without helping any new file, so every change is scored twice: on an open set whose errors anyone may read, and on a held-out set whose errors nobody reads.
+
+## Rules and value checks, not retraining
+
+The project's general guidance prefers retraining to adding rules. The author ruled on 2027-01-01 that the fixes before launch go through rules and value checks instead, and that retraining is paused. A session working in this loop does not need to stop on that guidance or ask again. The reason is noise: three training seeds of the shipped recipe score 852, 887 and 889 of 1,038 on the gold corpus, a wider spread than the gains the loop is after, while two profiles by one binary give identical output. The retraining record is `docs/retrain-253-campaign.md`.
+
+## Scoring
+
+```bash
+make eval-real-files                                         # the finetype on PATH
+make eval-real-files FINETYPE=target/release/finetype        # a build under test
+python3 eval/real_files/score.py --set open --errors         # list the open set's errors
+```
+
+It takes a few seconds and needs the GitTables files (`GITTABLES_DIR`, by default `~/datasets/gittables`). Any binary can be scored, a released one included: it runs in an empty directory with `FINETYPE_MODEL` unset, so it uses its own built-in model and types and not the checkout's.
+
+An answer counts only if it is exactly the label. Each column lands in one of four outcomes:
+
+| Outcome | Meaning |
+|---|---|
+| `right` | the answer is the label |
+| `wrong_specific` | the answer is a specific type and is wrong |
+| `mixed_generic` | label and answer are both generic, and differ |
+| `missed_specific` | the label is specific and the answer is generic |
+
+Generic means `word`, `plain_text`, `entity_name`, `categorical`, `alphanumeric_id`, `numeric_code`, `increment`, `integer_number`, `decimal_number` or `unknown`. Every other type is specific.
+
+A column whose file is missing, or no longer has the bytes that were labelled, is reported as not measured and never as wrong. A file finetype fails on is reported as failed, and the command exits 1.
+
+## The open set
+
+`eval/real_files/open_baseline.tsv` pins 642 gold columns with their labels and the answers of the shipped 0.6.72 (model `m2v8m-s43`): 549 right, 37 wrong specific, 46 mixed generic, 10 missed specific. The command reproduces those counts and names every right answer a change loses.
+
+These errors have been read, so this is the set fixes are learned from. It is a work list and a before-and-after count, not an accuracy figure: most gold labels were judged from about eight values, so a few of the 37 are the label's mistake. The labels are pinned on purpose. A gold label corrected later does not change this score, because a corrected label is not progress.
+
+## The held-out set
+
+358 labelled columns from 33 openly licensed files an ordinary person might open, on subjects such as transport, health, art, sport, food, retail and public spending, in English, French and German. Each file is cut to its first 20,000 rows and gives at most 12 columns, drawn at random. None of the sources is in the gold corpus or under `eval/datasets`.
+
+The shipped 0.6.72 (model `m2v8m-s43`) scores 214 right, 38 wrong specific, 77 mixed generic and 29 missed specific. That is 60% right against 86% on the open set. The two are not directly comparable, since the labels were made differently, but the gap is why a gain on the open set alone is not enough.
+
+The set lives outside every checkout, in `~/.local/share/finetype/held-out` (or `FINETYPE_HELD_OUT_DIR`), so that a session building a fix cannot come across its answers in a search. It exists only on the author's machine; elsewhere the command says it was not measured. The directory holds:
+
+- `files/`, the CSVs, and `sources.json`, where each came from, its licence and where the licence is stated;
+- `labels.tsv`, the labels;
+- `shipped.tsv`, what the shipped version answered, for later runs to be compared with.
+
+While the loop runs, do not open those files, do not profile them by hand, and do not write their columns, labels or answers anywhere. The scoring command prints counts only, even when it fails.
+
+### How it was labelled
+
+Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone, from its header, its values and the file's other headers, before finetype was run on any of the files. They followed the conventions the gold corpus uses. Two matching votes make a label; a column with no majority is left out and counted. A sample of 20 is set aside for the author to check.
+
+Files added later follow the same order: check the licence, download, label blind, and only then score. Leave out any source already in the gold corpus or under `eval/datasets`.
+
+## The rules of the loop
+
+1. One change per round, aimed at a cause and not at a named column.
+2. Read errors from the open set only.
+3. Keep a change when all four hold, and otherwise revert it and record why:
+   - the open set improves;
+   - the held-out set improves;
+   - none of the 549 right open columns is lost;
+   - the corpus-honest gate for rule changes (`scripts/corpus_honest_gate_fast.sh`) returns GO.
+4. If a change alters no held-out answer, that set says nothing about it. Read a sample of the columns it moves in the corpus-honest gate's 33,000 files, and keep it only if most of those moves are right.
+5. After three rounds with no held-out gain, stop and sort the remaining open errors by cause. Only then are the held-out misses opened, and from that day the set is no longer held out.
+6. A corrected gold label is never counted as progress.

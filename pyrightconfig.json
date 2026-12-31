@@ -53,7 +53,8 @@
     "scripts/encoder_dtype_record_diff.py",
     "scripts/encoder_dtype_record_diff_mutations.py",
     "scripts/test_taxonomy_examples.py",
-    "eval/static-embedding-map-fidelity/check_results.py"
+    "eval/static-embedding-map-fidelity/check_results.py",
+    "eval/real_files/score.py"
   ],
   "exclude": [
     "**/node_modules",

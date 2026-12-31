@@ -401,6 +401,15 @@ CONFUSION_GROUP ?= epoch
 eval-confusion:
 	./eval/confusion/run.sh $(CONFUSION_GROUP)
 
+# Right and wrong labels on real files, open and held-out sets (docs/REAL_FILE_LOOP.md).
+#   make eval-real-files FINETYPE=/path/to/finetype    (default: the one on PATH)
+.PHONY: eval-real-files test-eval-real-files
+eval-real-files:
+	python3 eval/real_files/score.py --binary $(or $(FINETYPE),finetype)
+
+test-eval-real-files:
+	python3 eval/real_files/test_score.py
+
 # ─── Training (Pure Rust / Candle) ────────────
 # All training uses the finetype-train crate (no Python required).
 # Prerequisites: SOTAB data at $(SOTAB_DATA), Model2Vec at models/model2vec/
