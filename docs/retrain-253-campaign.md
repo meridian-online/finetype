@@ -289,10 +289,46 @@ Against shipped `m2v8m-s43` (legacy), `m2v8m259cap2k-s42` records 13 wins and 28
 - **Remaining minor upward movers on the 1,000-file sample (all well below the 0.400pp band):** `identity.person.height` (49 to 105, `+0.211pp`, 2.13x), `geography.coordinate.coordinates` (15 to 65, `+0.188pp`, 4.23x), `container.array.whitespace_separated` (5 to 45, `+0.150pp`, 8.27x), and `container.array.pipe_separated` (4 to 29, `+0.094pp`, 6.56x).
 - **Emissions of the 15 leaves added since `m2v8m-s43` on `drift_precheck_1000.files.txt`:** for the nine `0.6.69` leaves (`m2v8m-s43` -> `m2v8m259cap2k-s42`), `s_expression` 10 -> 24 (down from 34 in cap 600), `timezone_abbreviation` 33 -> 37, `filename` 7 -> 26, `ticker` 0 -> 8 (down from 14 in cap 600), `country_code_alpha3` 0 -> 3, and 0 for `iso_minutes`, `sql_minutes`, `naics`, and `soc`. For the six `0.6.70` timestamp leaves (`m2v8m244ctrl-s42` -> `m2v8m259cap2k-s42`), `ctime_tz` 32 -> 33, `ymd_12h` 9 -> 9, `sql_utc` 6 -> 6, `dmy_dash_24h` 6 -> 8, `mdy_12h_seconds` 0 -> 3, and `ctime_offset` 0 -> 0.
 
+## Higher-cap 259-class three-seed completion (31 December 2026 to 1 January 2027): NO-GO, systematic -15 to -25 gold deficit across all three seeds
+
+Seeds 43 and 44 were trained on Metal on the same already-built `output/multibranch-training/m2v8m259cap2k-265.ftmb` (`models/m2v8m259cap2k-s43`: best epoch 40 of 55, val acc 92.79%, val loss 0.2705; `models/m2v8m259cap2k-s44`: best epoch 47 of 62, val acc 92.79%, val loss 0.2888) and scored on the same `0.6.72` binary. Running seeds 43 and 44 concurrently on Metal contended heavily (~350 s/epoch each vs ~90 s/epoch uncontended), so seed 44 was cancelled after epoch 3 and run solo after seed 43 finished (under concurrent host load, solo epochs averaged ~280 to 295 s, about 4.3 to 4.5 hours per seed). `models/default` was not swapped.
+
+**Verdict: NO-GO for promotion on the higher-cap 259-class recipe.** All three seeds fall 15 to 25 columns short of shipped default `m2v8m-s43` on composed gold (`872`, `862`, `869` of 1,038 legacy; best-of-3 is seed 42 at `872`, 13 columns below the `>= 885` parity bar), and seed 44 trips the 1,000-file drift gate (**NO-GO** on `technology.development.version`, 49 to 260, `+0.794pp`, `5.26x`, pulling roughly 200 `decimal_number` columns). Because all three seeds cluster tightly at 862 to 872 legacy (867 to 880 reframe) and share 16 unanimous losses vs 6 unanimous wins against `m2v8m-s43`, the remaining gold deficit is systematic rather than seed variance. Do not run the paired-disagreement or corpus-honest promotion gates on this candidate.
+
+### Three-seed readings (`0.6.72` binary)
+
+| Instrument | Shipped `m2v8m-s43` | `m2v8m259cap2k-s42` | `m2v8m259cap2k-s43` | `m2v8m259cap2k-s44` |
+|---|---:|---:|---:|---:|
+| Training best epoch / val acc | 41/56 (91.71%) | 44/59 (92.93%) | 40/55 (92.79%) | 47/62 (92.79%) |
+| Drift check (26,579 cols): verdict | baseline | **GO** (0 tripped) | **GO** (0 tripped) | **NO-GO** (`version`) |
+| Drift check: `city + region + country` | 374 (1.41%) | 396 (1.49%, 1.06x) | 335 (1.26%, 0.90x) | 365 (1.37%, 0.98x) |
+| Drift check: `plain_text` + `entity_name` | 1,357 + 790 (2,147) | 1,302 + 571 (1,873) | 982 + 569 (1,551) | 1,279 + 546 (1,825) |
+| Drift check: `word` | 2,190 (8.24%) | 2,255 (8.48%) | 2,715 (10.21%) | 2,439 (9.18%) |
+| Drift check: `comma_separated` | 4 (0.02%) | 19 (+0.056pp) | 4 (+0.000pp) | 5 (+0.004pp) |
+| Drift check: `last_name` | 62 (0.23%) | 71 (+0.034pp) | 64 (+0.008pp) | 54 (-0.030pp) |
+| Drift check: `technology.development.version` | 49 (0.18%) | 41 (-0.030pp, 0.84x) | 19 (-0.113pp, 0.39x) | **260 (+0.794pp, 5.26x)** |
+| Gold corpus, composed (legacy, 1,038) | 887 (0.855) | **872 (0.840)** | 862 (0.830) | 869 (0.837) |
+| Gold corpus, composed (reframe, 1,038) | 891 (0.858) | **880 (0.848)** | 867 (0.835) | 875 (0.843) |
+| Gold macro P / R (legacy) | 0.905 / 0.839 | 0.898 / 0.849 | 0.883 / 0.845 | 0.881 / 0.846 |
+| Gold `word` recall (114) | 85 (0.746) | 76 (0.667) | 74 (0.649) | 72 (0.632) |
+| Gold `plain_text` recall (39) | 21 (0.538) | 21 (0.538) | 19 (0.487) | 21 (0.538) |
+| Gold `entity_name` recall (17) | 11 (0.647) | 8 (0.471) | 10 (0.588) | 9 (0.529) |
+| Gold `alphanumeric_id` recall (64) | 49 (0.766) | 48 (0.750) | 44 (0.688) | 50 (0.781) |
+| Gold `numeric_code` recall (41) | 21 (0.512) | 18 (0.439) | 18 (0.439) | 18 (0.439) |
+| Gold `city` recall (26) | 26 (1.000) | 24 (0.923) | 22 (0.846) | 25 (0.962) |
+
+Committed snapshots: `output/destination-drift-precheck/sense_dist_m2v8m259cap2k_s43_drift1000.json` and `output/destination-drift-precheck/sense_dist_m2v8m259cap2k_s44_drift1000.json`.
+
+### Systematic failure pattern and next diagnostic
+
+- **What stayed fixed across all three seeds:** geography over-emission stays eliminated (`city + region + country` 335 to 396 vs shipped 374), `comma_separated` stays flat (4 to 19 vs 4), `last_name` stays flat (54 to 71 vs 62), and `region` gold recall beats shipped on all three seeds (15 of 16 vs 13 of 16).
+- **What systematically regressed across all three seeds:** `word` recall drops 9 to 13 columns on every seed (`76`, `74`, `72` of 114 vs shipped `s43` 85 and sibling `s44` 83), `numeric_code` drops 3 columns on every seed (`18` of 41 vs 21; one is `naic_code` moving to `identity.industry.naics`, two move to `integer_number` or `postal_code`), and `entity_name` drops 1 to 3 columns (`8` to `10` of 17 vs 11). Across all 1,038 columns, the three seeds share 16 unanimous losses vs 6 unanimous wins against `m2v8m-s43` (29 majority losses vs 12 majority wins, -17 net), including `category -> rna_sequence/protein_sequence`, `agency_name -> protein_sequence/unknown`, `pay_basis -> color_hsl/amount_space`, `episode_url_id -> eu_vat/ulid`, `regular_hours -> calver/year`, `Activecity StringType -> word`, `venue_localized_country_name -> country_code`, and `Name -> full_name`.
+- **Single-variable next diagnostic:** isolate `--augmentation-rate 0.35` before tuning caps further. Before the December 8 training-corpus repair, `augment_columns` ran on `blended` and never reached the table-grouped FTMB (`m2v8m-244.ftmb` had 0% effective augmentation); since December 8, 35% of both distilled and synthetic columns receive in-place whitespace, null-mix, case-flip, or mojibake perturbations without an A/B check on gold accuracy. Build one 259-class FTMB with identical caps (`--distilled-cap 2000`, `entity_name=5000`, `plain_text=4000`, `DOMAIN_CAP_OVERRIDES = {}`) and `--augmentation-rate 0`, train seed 42 on Metal, and score composed gold and 1,000-file drift. If `--augmentation-rate 0` restores `word` recall and closes the 15-column gold gap, the regression is isolated to augmentation; if not, test a 244-label slice of the same FTMB (separating the 15 added synthetic classes from the remaining cap/split differences).
+
 ## Not known
 
-- Whether best-of-3 across seeds 42, 43, and 44 on `output/multibranch-training/m2v8m259cap2k-265.ftmb` clears >= 885 of 1,038 composed gold accuracy (closing the remaining 15-column gap to shipped `m2v8m-s43` via seed selection, as shipped `s43`/`s44` jumped +35/+37 columns over `s42`), or whether a residual `word` / `entity_name` / `city` gap persists across all three seeds.
-- Whether the 35% value augmentation or by-table validation split (both newly active since December 8 alongside the cap binding) contributes independently to the remaining `word` or `city` gold gap if best-of-3 falls short of 885.
+- Whether disabling the newly active 35% value augmentation (`--augmentation-rate 0`) on the same higher-cap 259-class recipe closes the systematic 15-column gold gap (especially `word` recall) while keeping drift **GO**.
+- Whether the by-table validation split or the remaining cap/label-count differences (`entity_name` 5,331 vs 12,812, `plain_text` 4,292 vs 8,004, and 15 added synthetic classes) contribute independently if `--augmentation-rate 0` does not recover gold parity.
 - The drift figures on a uniform file sample. The committed fixed list (`drift_precheck_1000.files.txt`) is drawn from the stratified sample rather than uniformly across the full corpus.
-- Whether the newly predicted taxonomy labels' corpus emissions (notably `s_expression` at 24 columns, `filename` at 26, and `ticker` at 8) are accurate on a spot check.
-- How the best-of-3 candidate compares with shipped `m2v8m-s43` on the paired-disagreement gate and the corpus-honest relocation review, neither of which has been run yet.
+- Whether the newly predicted taxonomy labels' corpus emissions (notably `s_expression` at 24 columns, `filename` at 26, and `ticker` at 8 on seed 42) are accurate on a spot check.
+- How a gold-parity 259-class candidate compares with shipped `m2v8m-s43` on the paired-disagreement gate and the corpus-honest relocation review, neither of which has been run yet.
