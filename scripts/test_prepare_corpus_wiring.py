@@ -215,6 +215,24 @@ def test_build_ftmb_v5_potion_forwards_cap_flags():
         except ValueError:
             pass
 
+    # --distilled-cap 0 alone disables capping, but combined with --type-cap it is rejected
+    # because prepare_multibranch_data.py skips capping entirely when distilled_cap == 0.
+    zero_only = types.SimpleNamespace(
+        distilled=None, distilled_cap=0, type_cap=[],
+        output="out.ftmb", workers=8, cede_labels=None,
+    )
+    argv_zero = bfp.build_prepare_argv(zero_only)
+    assert argv_zero[argv_zero.index("--distilled-cap") + 1] == "0"
+    zero_with_type = types.SimpleNamespace(
+        distilled=None, distilled_cap=0, type_cap=["representation.text.entity_name=5000"],
+        output="out.ftmb", workers=8, cede_labels=None,
+    )
+    try:
+        bfp.build_prepare_argv(zero_with_type)
+        raise AssertionError("expected ValueError for --distilled-cap 0 with --type-cap")
+    except ValueError:
+        pass
+
 
 def test_augmentation_reaches_the_build():
     original = pmd.augment_column

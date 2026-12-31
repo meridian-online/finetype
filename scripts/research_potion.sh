@@ -183,6 +183,10 @@ if [[ "$SCORE_ONLY" != "true" ]]; then
 import json, pathlib, sys
 manifest_path = pathlib.Path(sys.argv[1])
 req_cap = sys.argv[2]
+effective_cap = int(req_cap) if req_cap else 600
+if effective_cap < 0:
+    print(f"FAIL: --distilled-cap must be >= 0, got {effective_cap}", file=sys.stderr)
+    sys.exit(1)
 req_types = {}
 for spec in sys.argv[3:]:
     lbl, sep, val = spec.partition("=")
@@ -190,21 +194,22 @@ for spec in sys.argv[3:]:
         print(f"FAIL: --type-cap expects LABEL=N with N > 0, got {spec!r}", file=sys.stderr)
         sys.exit(1)
     req_types[lbl] = int(val)
+if effective_cap == 0 and req_types:
+    print("FAIL: --type-cap requires a positive --distilled-cap (got --distilled-cap 0)", file=sys.stderr)
+    sys.exit(1)
 if not manifest_path.exists():
     print(f"WARN: {manifest_path} missing; cannot verify requested cap flags against existing FTMB", file=sys.stderr)
     sys.exit(0)
 m = json.loads(manifest_path.read_text())
-if req_cap:
-    got_cap = m.get("distilled_cap")
-    if got_cap != int(req_cap):
-        print(f"FAIL: existing FTMB manifest has distilled_cap={got_cap}, requested --distilled-cap {req_cap}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
-        sys.exit(1)
-if req_types:
-    if "type_cap_overrides" not in m:
-        print(f"WARN: {manifest_path} predates type_cap_overrides recording; requested --type-cap flags are not applied on reuse", file=sys.stderr)
-    elif m["type_cap_overrides"] != req_types:
-        print(f"FAIL: existing FTMB manifest has type_cap_overrides={m['type_cap_overrides']}, requested {req_types}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
-        sys.exit(1)
+got_cap = m.get("distilled_cap")
+if got_cap != effective_cap:
+    print(f"FAIL: existing FTMB manifest has distilled_cap={got_cap}, requested effective --distilled-cap {effective_cap}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
+    sys.exit(1)
+if "type_cap_overrides" not in m:
+    print(f"WARN: {manifest_path} predates type_cap_overrides recording; requested --type-cap flags are not applied on reuse", file=sys.stderr)
+elif m["type_cap_overrides"] != req_types:
+    print(f"FAIL: existing FTMB manifest has type_cap_overrides={m['type_cap_overrides']}, requested {req_types}. Use a new --tag or delete the FTMB to rebuild.", file=sys.stderr)
+    sys.exit(1)
 PYCAP
   fi
   # GATE: dims + truncation. A misaligned binary doesn't crash training — it wastes the night.

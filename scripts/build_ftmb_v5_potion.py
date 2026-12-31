@@ -240,6 +240,8 @@ def build_prepare_argv(args):
     if args.distilled_cap is not None:
         if args.distilled_cap < 0:
             raise ValueError(f"--distilled-cap must be >= 0, got {args.distilled_cap}")
+        if args.distilled_cap == 0 and args.type_cap:
+            raise ValueError("--type-cap requires a positive --distilled-cap (got --distilled-cap 0)")
         v19_args[v19_args.index("--distilled-cap") + 1] = str(args.distilled_cap)
     argv = ["prepare_multibranch_data.py"] + v19_args + [
         "--output", args.output, "--workers", str(args.workers)]
