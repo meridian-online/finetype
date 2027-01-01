@@ -52,6 +52,11 @@ licence, snapshot date, and extraction rule in its header.
   so an inclusive set never demotes a genuine locode column over a
   recently-retired code. ~116k codes; refresh opportunistically (UNECE
   publishes twice a year).
+- `country_names.txt` - names of countries and territories, from GeoNames
+  (CC BY 4.0), the ISO 3166-1 short names and a short alias list:
+  `python3 scripts/fetch_country_names.py`. Like the next set it backs a check in
+  the model and not a leaf: `geography.location.country` stands only when the
+  values are on it.
 - `iso_3166_2_codes.txt` — ISO 3166-2 subdivision codes (`CC-SSS`), from the
   `pycountry` package (bundles the Debian iso-codes data, derived from the ISO
   3166 standard; the code list is factual/public):

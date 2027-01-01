@@ -53,13 +53,14 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// [`ColumnClassifier::region_nonmembership_veto`]. A value is a place if it is a
 /// place NAME (`place_names`: GeoNames admin1 + countries + cities≥15k), an
 /// ISO-3166-2 subdivision code (`US-TX`), a bare US/CA/AU state code (`CA`/`NV`),
+/// a city or region in its own language (`東京都`),
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among
 /// many non-geo codes) still falls below the veto's 50% column bar. The military
 /// codes AA, AE and AP are state codes but not places (they route military mail),
 /// so they do not count: `aa` is also a dialogue-act tag.
-fn value_is_place(v: &str) -> bool {
+pub(crate) fn value_is_place(v: &str) -> bool {
     let t = v.trim();
     if t.is_empty() {
         return false;
@@ -67,6 +68,7 @@ fn value_is_place(v: &str) -> bool {
     if finetype_core::membership::place_names(t)
         || finetype_core::membership::iso_3166_2(t)
         || is_place_state_code(&t.to_ascii_uppercase())
+        || super::support::is_local_place(t)
     {
         return true;
     }
@@ -558,7 +560,7 @@ impl ColumnClassifier {
     /// treats `region` as a garbage-magnet for short catalog codes and enum words: usgs
     /// `net`/`type`/`magSource`/`locationSource` (seismic network + event codes), gleif
     /// `category` (`GENERAL`/`FUND`), seattle `checkouttype` (`Horizon`/`OverDrive`), nyc
-    /// `permit_subtype`. A value counts as a place (`value_is_place`) if it is a place NAME
+    /// `permit_subtype`. A value counts as a place (`is_region_name`) if it is a place NAME
     /// (`membership::place_names` — GeoNames admin1 + countries + cities≥15k), an ISO-3166-2
     /// subdivision code (`US-TX`, so a code-valued `iso_region` column stays), a bare state
     /// code (`CA`/`NV`), or a `City, State` / `City (State)` composite whose parts are
@@ -610,7 +612,10 @@ impl ColumnClassifier {
         if distinct.len() < 2 {
             return;
         }
-        let places = distinct.iter().filter(|v| value_is_place(v)).count();
+        let places = distinct
+            .iter()
+            .filter(|v| super::support::is_region_name(v))
+            .count();
         if places * 2 >= distinct.len() {
             return;
         }
@@ -2300,7 +2305,7 @@ impl ColumnClassifier {
     /// would trade one error for another. Measured on gold: 5 columns
     /// (country_code_filter=MT, exchange_country=HK, PA, id=AU/AT/…, Country)
     /// emitted as `region`/`country`.
-    fn country_code_corroboration(
+    pub(crate) fn country_code_corroboration(
         &self,
         result: &mut ColumnResult,
         _header: &str,
@@ -2356,7 +2361,7 @@ impl ColumnClassifier {
     /// us_state 0.21 votes it back to `country_code`. A genuine US-states column
     /// (state 1.0, country 0.51) votes `state_code`. Value-based (0048), RHH-disableable.
     /// Reads existing taxonomy enums — no new set files.
-    fn geo_code_membership_vote(
+    pub(crate) fn geo_code_membership_vote(
         &self,
         result: &mut ColumnResult,
         _header: &str,
@@ -2450,7 +2455,11 @@ impl ColumnClassifier {
     /// country codes cannot come from either). The distinct gate stops a
     /// constant column (`CAN`, `ESP`) matching one code by coincidence. Uppercase only, like the two-letter leaf's
     /// validator. Value-based (0048), RHH-disableable, no retrain (0096).
-    fn country_code_alpha3_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+    pub(crate) fn country_code_alpha3_recovery(
+        &self,
+        result: &mut ColumnResult,
+        sample: &[String],
+    ) {
         if rhh::is_disabled("country_code_alpha3_recovery") {
             return;
         }

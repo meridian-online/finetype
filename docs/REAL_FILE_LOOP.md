@@ -90,7 +90,7 @@ The fast gate's GO means nothing for the last two. It never runs the veto, and b
 
 ## Rounds so far
 
-Right answers are cumulative over the rounds kept, from 549 open and 207 held out. "Moved" is how many of the 837,625 columns in the gate's sample changed type. The gate returned GO for every round, the reverted ones included.
+Right answers are cumulative over the rounds kept, from 549 open and 207 held out. "Moved" is how many of the 837,625 columns in the gate's sample changed type. The gate returned GO for every round except round 9.
 
 | Round | Change | Open | Held out | Moved | Outcome |
 |---|---|---|---|---|---|
@@ -100,8 +100,43 @@ Right answers are cumulative over the rounds kept, from 549 open and 207 held ou
 | 4 | One number repeated down a column is not a year unless the header mentions time | +3 | -1 | 157 | Reverted: it lost a right held-out answer |
 | 5 | A `street` header means a full address only when the values carry house numbers | 0 | 0 | 0 | Reverted: the open count did not improve |
 | 6 | A header hint for words (`job`, `position`) does not rename a column of numbers | 560 | 209 | 47 | Kept: no held-out answer changed, and all 47 are columns of numbers |
+| 7 | A column of web addresses the model calls a qualified name is `url` | 561 | 209 | 0 | Kept: no gate column moved, so it rests on the open set and on the address rule, which needs `scheme://` |
+| 8 | A specific type stands only when the values support it: eleven checks, listed below | 572 | 211 | 4,143 | Kept: 9 wrong specific answers left on the open set, 39 on the held-out set |
+| 9 | A number rounded to the thousand does not count as passing a check digit | +1 | 0 | 328 | Reverted: the gate returned NO-GO |
+| 10 | A gender code needs more than one repeated digit, and a DNA sequence mostly A, C, G and T | 0 | 0 | 0 | Reverted: nothing moved |
 
 What the reverted rounds leave for a later one:
 
 - **Repeated years.** The model itself calls most of these columns years, so changing `numeric_year_detection` alone does little. The round relied on a list of header words for time, and the held-out loss shows that a genuine year column can sit under a header the list misses. Extending the list until the held-out count recovers would be fitting to that set.
 - **Streets.** The round did turn `EAGLE WAY` from a full address into `geography.address.street_name`, but the label for that column is `plain_text`, as it is for another column of street names whose header is `street_name`. Whether those labels should be `street_name` is a question for the gold corpus.
+- **Rounded numbers.** Company accounts in whole thousands (`119313000`) pass a mod-10 check digit one time in ten, so a short column of them can read as bank routing numbers, NPIs or UPCs. The moves read right, but the gate's lens counts those labels by shape and cannot see a check digit, so it reported a collapse in all three. A NO-GO blocks, and overriding it is the author's decision.
+
+After round 8 the gold corpus scores 908 of 1,038, from 897 before round 7, and no right gold answer is lost.
+
+Before round 7, the open errors were sorted by cause, as rule 5 asks. The held-out misses were not opened.
+
+## What counts as support
+
+The model can state a specific type with high confidence on values that could not be that type, so a confidence cut-off does not help. The checks of round 8, in `crates/finetype-model/src/column/support.rs`, ask for evidence in the values. A column without it falls back to the generic type its values fit: a plain number, `numeric_code`, `alphanumeric_id`, `word` or `plain_text`. They only demote, and need at least three values. They run after the header hints and guards; only the compact-date and username rules follow, and neither restores a refused label. They also run on a column with no header, which the hints and most guards skip; such a column has no header to keep a city or country the lists miss.
+
+| Type | The label stands when |
+|---|---|
+| `full_address` | half the values hold a letter, and with it a number that is not a distance (`31 km NW of`, `5km NE of`) or parts set apart by commas; text in non-Latin scripts is not judged |
+| `postal_code` | half the values fit some country's format, in capitals or not |
+| `city` | a third of the distinct values are listed places or end in `市`, `縣` or `县`; one repeated value holds no digit; or the header says city, town or similar |
+| `country` | half the distinct values are names of countries or short forms (`USA`), from `labels/sets/country_names.txt`, or the header says country |
+| `region` | half the distinct values are listed places or end as regions do (`青森県`, `四川省`, `Томская область`); of two-letter codes, four in five are state codes; one repeated value is such a place or holds a word such as County; or the header says region, state, county or similar as a word of its own. Joined (`RegionName`) or in another language (`regione`) it keeps only one repeated value, because `regionId` and `Name_ClimateRegion` head columns that are not regions |
+| `geohash` | nine in ten values keep to the geohash alphabet |
+| `eu_vat` | half the values start with a member state's prefix |
+| `full_name` | fewer than half the values are shaped like a species (`Escherichia coli`) |
+| `blood_type` | some value has a sign, or is `AB`, or `O` appears beside another group |
+| `month_name` | half the values hold a letter |
+| `boolean.terms` | at most one value, beyond marks for a missing answer, is not a boolean word |
+
+For three of these no list or format settles the question, so what counts is a judgement:
+
+- **Addresses** need a number or commas, because a name of a place or a street has neither. An address written as a building name alone loses its type.
+- **People's names** are only refused for the species shape. A column mixing people and businesses still reads as people.
+- **Cities** may be kept by the header. The place list stops at towns of 15,000 people, and right city columns on the open set have between 8% and 100% of their values on it.
+
+The header can keep a city, country or region, whose lists cannot hold every name, and never supplies support for the other eight types. Those lists are mostly English. Names in German, French, Spanish, Italian, Dutch, Polish, Russian, Japanese, Chinese, Korean and Arabic, and Hindi city names, count when they are among the few FineType generates samples with. Leaving scripts other than Latin unchecked was tried: of the 437 columns it kept in the gate's files, nearly all those read were fur colours, people's names or chat lines. The country check alters no answer on either set. It was kept on rule 4: a sample of the 1,233 columns it moves in the gate's files read as mostly right (`reported`, `strict`, `PDV 25%`), and a reader that draws a map from the first country column makes this label costly to get wrong.

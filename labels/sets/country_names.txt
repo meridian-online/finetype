@@ -1,0 +1,326 @@
+# Country names, lower-cased, for the country value-support check (column/support.rs).
+# Names of countries and territories only, never cities or states.
+# Source: GeoNames countryInfo.txt (https://www.geonames.org/, CC BY 4.0), the ISO
+# 3166-1 short names, and the aliases in scripts/fetch_country_names.py, which
+# writes this file. Snapshot: 2027-01-02.
+afghanistan
+aland islands
+albania
+algeria
+american samoa
+andorra
+angola
+anguilla
+antarctica
+antigua and barbuda
+argentina
+armenia
+aruba
+australia
+austria
+azerbaijan
+bahamas
+bahrain
+bangladesh
+barbados
+belarus
+belgium
+belize
+benin
+bermuda
+bhutan
+bolivia
+bolivia, plurinational state of
+bonaire
+bonaire, saint eustatius and saba
+bonaire, sint eustatius and saba
+bosnia and herzegovina
+botswana
+bouvet island
+brazil
+british indian ocean territory
+british virgin islands
+brunei
+brunei darussalam
+bulgaria
+burkina faso
+burma
+burundi
+cabo verde
+cambodia
+cameroon
+canada
+cape verde
+cayman islands
+central african republic
+chad
+chile
+china
+christmas island
+cocos (keeling) islands
+cocos islands
+colombia
+comoros
+congo
+congo, democratic republic of the
+cook islands
+costa rica
+croatia
+cuba
+curacao
+curaçao
+cyprus
+czech republic
+czechia
+czechoslovakia
+côte d'ivoire
+democratic republic of congo
+democratic republic of the congo
+denmark
+djibouti
+dominica
+dominican republic
+drc
+east germany
+east timor
+ecuador
+egypt
+el salvador
+england
+equatorial guinea
+eritrea
+estonia
+eswatini
+ethiopia
+falkland islands
+falkland islands (malvinas)
+faroe islands
+fiji
+finland
+france
+french guiana
+french polynesia
+french southern territories
+gabon
+gambia
+gb
+georgia
+germany
+ghana
+gibraltar
+great britain
+greece
+greenland
+grenada
+guadeloupe
+guam
+guatemala
+guernsey
+guinea
+guinea-bissau
+guyana
+haiti
+heard island and mcdonald islands
+holland
+holy see
+honduras
+hong kong
+hungary
+iceland
+india
+indonesia
+iran
+iran, islamic republic of
+iraq
+ireland
+isle of man
+israel
+italy
+ivory coast
+jamaica
+japan
+jersey
+jordan
+kazakhstan
+kenya
+kiribati
+korea
+korea, democratic people's republic of
+korea, republic of
+kosovo
+kuwait
+kyrgyzstan
+lao people's democratic republic
+laos
+latvia
+lebanon
+lesotho
+liberia
+libya
+liechtenstein
+lithuania
+luxembourg
+macao
+macau
+macedonia
+madagascar
+malawi
+malaysia
+maldives
+mali
+malta
+marshall islands
+martinique
+mauritania
+mauritius
+mayotte
+mexico
+micronesia
+micronesia, federated states of
+moldova
+moldova, republic of
+monaco
+mongolia
+montenegro
+montserrat
+morocco
+mozambique
+myanmar
+namibia
+nauru
+nepal
+netherlands
+netherlands antilles
+netherlands, kingdom of the
+new caledonia
+new zealand
+nicaragua
+niger
+nigeria
+niue
+norfolk island
+north korea
+north macedonia
+northern ireland
+northern mariana islands
+norway
+oman
+pakistan
+palau
+palestine
+palestine, state of
+palestinian territory
+panama
+papua new guinea
+paraguay
+peru
+philippines
+pitcairn
+poland
+portugal
+puerto rico
+qatar
+republic of korea
+republic of the congo
+reunion
+romania
+russia
+russian federation
+rwanda
+réunion
+saint barthelemy
+saint barthélemy
+saint helena
+saint helena, ascension and tristan da cunha
+saint kitts and nevis
+saint lucia
+saint martin
+saint martin (french part)
+saint pierre and miquelon
+saint vincent and the grenadines
+samoa
+san marino
+sao tome and principe
+saudi arabia
+scotland
+senegal
+serbia
+serbia and montenegro
+seychelles
+sierra leone
+singapore
+sint maarten
+sint maarten (dutch part)
+slovakia
+slovenia
+solomon islands
+somalia
+south africa
+south georgia and the south sandwich islands
+south korea
+south sudan
+soviet union
+spain
+sri lanka
+sudan
+suriname
+svalbard and jan mayen
+swaziland
+sweden
+switzerland
+syria
+syrian arab republic
+taiwan
+taiwan, province of china
+tajikistan
+tanzania
+tanzania, united republic of
+thailand
+the netherlands
+timor leste
+timor-leste
+togo
+tokelau
+tonga
+trinidad and tobago
+tunisia
+turkey
+turkmenistan
+turks and caicos islands
+tuvalu
+türkiye
+u.s. virgin islands
+uae
+uganda
+uk
+ukraine
+united arab emirates
+united kingdom
+united kingdom of great britain and northern ireland
+united states
+united states minor outlying islands
+united states of america
+uruguay
+us
+usa
+ussr
+uzbekistan
+vanuatu
+vatican
+vatican city
+venezuela
+venezuela, bolivarian republic of
+viet nam
+vietnam
+virgin islands (british)
+virgin islands (u.s.)
+wales
+wallis and futuna
+west germany
+western sahara
+yemen
+yugoslavia
+zaire
+zambia
+zimbabwe
+åland islands

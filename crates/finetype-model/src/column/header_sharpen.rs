@@ -219,7 +219,7 @@ pub(crate) fn header_corroborates_tld(header: &str) -> bool {
 /// the tokeniser `header_corroborates_version` needs: the version headers in the
 /// corpus are overwhelmingly glued camelCase (`psychopyVersion` ×59,
 /// `platformBuildVersionName`), which a plain non-alphanumeric split misses.
-fn header_word_tokens(header: &str) -> Vec<String> {
+pub(crate) fn header_word_tokens(header: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut cur = String::new();
     let mut prev: Option<char> = None;

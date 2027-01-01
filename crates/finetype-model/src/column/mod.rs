@@ -2111,8 +2111,9 @@ impl ColumnClassifier {
     /// hint just CREATED is unreachable from inside it (the
     /// `amount_bare_number_veto` trap). Such guards live in
     /// `apply_post_sharpen_guards`, which runs here regardless of which hint
-    /// branch fired. No-op on an empty header, matching the previous call-site
-    /// `!header.is_empty()` guard.
+    /// branch fired. Without a header only the country and state code
+    /// guards run, on a location label. The value-support checks always run, and
+    /// come last, so no guard puts back a label they refuse.
     fn sharpen_and_guard(
         &self,
         result: &mut ColumnResult,
@@ -2120,11 +2121,18 @@ impl ColumnClassifier {
         sample: &[String],
         values: &[String],
     ) {
-        if header.is_empty() {
-            return;
+        if !header.is_empty() {
+            self.apply_header_sharpen(result, header, sample);
+            self.apply_post_sharpen_guards(result, header, sample, values);
+        } else if result.label.starts_with("geography.location.") {
+            // Country codes called a country or a region become codes, as they do
+            // under a header, before the checks find no country names in them.
+            // The vote tells state codes from country codes, which share half.
+            self.country_code_corroboration(result, header, sample);
+            self.geo_code_membership_vote(result, header, sample);
+            self.country_code_alpha3_recovery(result, sample);
         }
-        self.apply_header_sharpen(result, header, sample);
-        self.apply_post_sharpen_guards(result, header, sample, values);
+        self.specific_type_support(result, header, sample);
     }
 
     /// `datetime_format_refinement` (default ON). Deterministic datetime sub-format
@@ -2282,6 +2290,7 @@ impl ColumnClassifier {
             "geography.address.full_address",
             "representation.identifier.alphanumeric_id",
             "identity.government.eu_vat",
+            "technology.code.qualified_name",
         ];
         // RHH toggle for the override tier (gate baseline = residual-only, the prior behaviour).
         let url_fire_on: &[&str] = if rhh::is_disabled("url_override_tier") {
@@ -2319,7 +2328,7 @@ impl ColumnClassifier {
             // OVERRIDE tier (reservoir-mining sweep 2026-07-14): the residual-only fire-on
             // could not reach real URL columns the sibling-aware model labels with a CONFIDENT
             // wrong type — ip_v6 / xml (namespace URIs) / aws_arn / bitcoin_address / jwt /
-            // entity_name / full_address / alphanumeric_id / eu_vat. A genuine member of any of
+            // entity_name / full_address / alphanumeric_id / eu_vat / qualified_name. A genuine member of any of
             // those lacks a `scheme://dotted-host`, so the url validator (the real guard) rejects
             // it; adding them to fire-on only lets the validator adjudicate. Deliberately NOT
             // "any label": url-subtype leaves (doi/urn) where url would be a demotion are
@@ -2350,6 +2359,7 @@ mod guards;
 mod header_sharpen;
 mod helpers;
 mod substance;
+mod support;
 mod value_sharpen;
 mod verdict;
 
