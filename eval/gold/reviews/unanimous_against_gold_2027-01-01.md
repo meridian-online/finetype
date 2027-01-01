@@ -15,7 +15,8 @@ One row per column, with its verdict and reason, is in `unanimous_against_gold_2
 
 - Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone against the whole taxonomy. They were not shown gold's label, the models' answer, or that the two differ.
 - They saw the header, the sibling headers and statistics of the whole column for the 42 columns whose file is on disk. For the other 38 they saw the cached sample, usually eight values, so those verdicts are weaker.
-- A label two judges chose was taken. The reviewing session settled 15 contested columns from counts over the data, and wrote down every answer before looking at gold.
+- A label two judges chose was taken, except on 15 contested columns that the reviewing session settled from the data. On 8 of those it overrode two judges: `3187480517`, `3110054519`, `uniqueid`, `category`, `ipni_id`, `keywords`, `PA` and the StockSharp documentation column. Every answer was written down before gold was seen.
+- Another label counted as acceptable if two judges named it, or if the session said so on a column it settled. Gold stands when its label is the answer or is acceptable and the models' is not. `conversation_no` stands that way: all three judges chose `numeric_code`, but two accepted gold's `integer_number`. None accepted it for `job__`, so that one is proposed.
 - After gold was seen, 8 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold.
 
 The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
@@ -37,15 +38,15 @@ Neither is fixed here, because a fix moves the published gold score.
 | `street` (UK price paid) | `plain_text` | `street_name` | the same |
 | `continent` (OurAirports) | `word` | `continent` | all seven continent codes; gold was a default set without values |
 | `symbol` (GNL) | `word` | `ticker` | labelled before the ticker type existed |
-| `3187480517` | `integer_number` | `unix_seconds` | equals the sibling timestamp to the second |
+| `3187480517` | `integer_number` | `unix_seconds` | equals the sibling timestamp to the second; the session's choice, two judges said `numeric_code` |
 | `3110054519` | `integer_number` | `unix_seconds` | the same |
 | `transaction_id` (UK price paid) | `alphanumeric_id` | `uuid` | UUIDs in curly braces, which the `uuid` pattern refuses today |
-| `job__` (NYC permits) | `integer_number` | `numeric_code` | nine-digit filing numbers |
+| `job__` (NYC permits) | `integer_number` | `numeric_code` | **reopens an author ruling**: nine-digit numbers that name a filing |
 | `1001` | `integer_number` | `numeric_code` | EDIFACT code-list entries |
-| `neighborhoods_analysis_boundaries` (SF) | `plain_text` | `entity_name` | neighbourhood names, not free text; the nearest type, not an exact one |
-| `gis_nta_name` (NYC permits) | `plain_text` | `entity_name` | the same |
+| `neighborhoods_analysis_boundaries` (SF) | `plain_text` | `entity_name` | **reopens an author ruling**: neighbourhood names, not free text; the nearest type, not an exact one |
+| `gis_nta_name` (NYC permits) | `plain_text` | `entity_name` | neighbourhood names, as above; not an author ruling |
 | `record_status` (UK price paid) | `numeric_code` | `word` | **reopens an author ruling**: letters only, and `numeric_code` accepts digits only |
-| `uniqueid` (SF) | `word` | `alphanumeric_id` | **reopens an author ruling**: gold gives `ipni_id`, the same shape, `alphanumeric_id` |
+| `uniqueid` (SF) | `word` | `alphanumeric_id` | **reopens an author ruling**: gold gives `ipni_id`, also digits and hyphens, `alphanumeric_id`. The weakest of the 13: the pattern needs a letter and refuses every value, and two judges said `numeric_code` |
 
 The first seven rest on the values. The next four turn on how the generic types are meant to divide. If all 13 are accepted, the harness answers on `street_name`, `continent` and `uniqueid` become right. The three headerless columns, blank today, would stay wrong after the lookup is fixed.
 
