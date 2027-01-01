@@ -41,7 +41,7 @@ These errors have been read, so this is the set fixes are learned from. It is a 
 
 358 labelled columns from 33 openly licensed files an ordinary person might open, on subjects such as transport, health, art, sport, food, retail and public spending, in English, French and German. Each file is cut to its first 20,000 rows and gives at most 12 columns, drawn at random. None of the sources is in the gold corpus or under `eval/datasets`.
 
-The shipped 0.6.72 (model `m2v8m-s43`) scores 214 right, 38 wrong specific, 77 mixed generic and 29 missed specific. That is 60% right against 86% on the open set. The two are not directly comparable, since the labels were made differently, but the gap is why a gain on the open set alone is not enough.
+The shipped 0.6.72 (model `m2v8m-s43`) scores 207 right, 43 wrong specific, 75 mixed generic and 33 missed specific. That is 58% right against 86% on the open set. The two are not directly comparable, since the labels were made differently, but the gap is why a gain on the open set alone is not enough.
 
 The set lives outside every checkout, in `~/.local/share/finetype/held-out` (or `FINETYPE_HELD_OUT_DIR`), so that a session building a fix cannot come across its answers in a search. It exists only on the author's machine; elsewhere the command says it was not measured. The directory holds:
 
@@ -53,7 +53,11 @@ While the loop runs, do not open those files, do not profile them by hand, and d
 
 ### How it was labelled
 
-Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone, from its header, its values and the file's other headers, before finetype was run on any of the files. They followed the conventions the gold corpus uses. Two matching votes make a label; a column with no majority is left out and counted. A sample of 20 is set aside for the author to check.
+Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone, from its header, its values and the file's other headers, before finetype was run on any of the files. They followed the conventions the gold corpus uses. Two matching votes make a label; a column with no majority is left out and counted.
+
+A model from another maker, Gemini Decision 2, then labelled the 358 columns from the same input, without seeing the judges' labels or finetype's answers. It agreed on 332. A fresh Opus session settled the other 26 from the whole column in each file, without being told which label came from where or what finetype answers: 15 went to the judges, 10 to Gemini and 1 to neither, and it called 14 of the 26 close. That changed 11 labels, after the first score had been taken; the counts above use the settled labels.
+
+No person has checked these labels. The 332 rest on models agreeing, which can hide a mistake they share, and the session that settled the rest is the same kind of model as one of the judges. Treat the counts as a before-and-after measure, not an accuracy figure.
 
 Files added later follow the same order: check the licence, download, label blind, and only then score. Leave out any source already in the gold corpus or under `eval/datasets`.
 
