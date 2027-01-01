@@ -27,6 +27,23 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
         )
     })
 }
+/// True if the header names a longitude and no latitude (`gis_longitude`,
+/// `GTFS Longitude`, `location.lon`, `long_dd`). Decides a column the values cannot:
+/// longitudes within ±90 are also valid latitudes. Token-aware for the short forms,
+/// so `colon` and `belong` do not count, and a header naming both (`lat_long`) does
+/// not decide.
+pub(crate) fn header_names_longitude(header: &str) -> bool {
+    let h = header.to_lowercase();
+    let (mut lon, mut lat) = (h.contains("longitude"), h.contains("latitude"));
+    for tok in h.split(|c: char| !c.is_alphanumeric()) {
+        match tok {
+            "lon" | "lng" | "long" | "lons" | "londd" => lon = true,
+            "lat" | "lats" | "latdd" => lat = true,
+            _ => {}
+        }
+    }
+    lon && !lat
+}
 /// Closed-vocabulary state/province codes for the three `state_code` locales the
 /// taxonomy defines (EN_US, EN_CA, EN_AU; `geography.location.state_code`
 /// `validation_by_locale`). A copy, because the library cannot read `labels/`

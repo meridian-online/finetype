@@ -194,12 +194,14 @@ fn xml_root_name(value: &str) -> Option<&str> {
     Some(&rest[..end])
 }
 
-/// `json`: the single-line `{...}` shape the type had first, or, for a value
+/// `json`: a single-line `{...}` that is empty or holds a `:`, or, for a value
 /// with line breaks, an object that parses as JSON. The published rule follows
 /// RFC 8259's whitespace and checks only the braces, so it also accepts any
 /// multi-line text wrapped in braces (a GraphQL query, a pretty-printed Python
 /// dict, a CSS block); the type is a ceded leaf, so without this such a column
-/// could be relabelled json and then cast to NULL.
+/// could be relabelled json and then cast to NULL. An object's members are
+/// `name: value` pairs, so braces around anything without a colon (an ID such as
+/// `{50D10B83-B032-B8D0-E063-4704A8C08D98}`, a set such as `{a, b}`) are not one.
 fn is_json_discrimination_shape(value: &str) -> bool {
     // RFC 8259 whitespace only: `str::trim` would also strip NBSP and U+2028,
     // which no JSON parser accepts around a value.
@@ -208,7 +210,9 @@ fn is_json_discrimination_shape(value: &str) -> bool {
         return false;
     }
     if !value.contains(['\n', '\r']) {
-        return true;
+        // A lone `{` is refused by the published rule but reaches this line.
+        let inner = value.get(1..value.len() - 1).unwrap_or_default();
+        return inner.trim_matches([' ', '\t']).is_empty() || inner.contains(':');
     }
     serde_json::from_str::<serde_json::Value>(value).is_ok_and(|v| v.is_object())
 }
@@ -623,14 +627,27 @@ fn is_ticker_discrimination_shape(value: &str) -> bool {
 /// A decoded query with a raw space (`q=red shoes&page=2`) is refused too: it
 /// is no longer the query a URL carries. Non-ASCII stays counted (the set covers
 /// it too), since an IRI (RFC 3987) carries it unencoded in a query (`q=café`).
+///
+/// A web address that carries a query (`https://example.com/a?b=1`, `/a?b=1`) is
+/// refused as well: it passes the rule only because everything before its first
+/// `=` reads as a parameter name.
 fn is_query_string_discrimination_shape(value: &str) -> bool {
-    !value
-        .bytes()
-        .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'"' | b'#' | b'<' | b'>'))
+    !opens_with_web_address(value)
+        && !value
+            .bytes()
+            .any(|b| b.is_ascii_control() || matches!(b, b' ' | b'"' | b'#' | b'<' | b'>'))
         && value.split('&').all(|seq| {
             seq.split_once('=')
                 .is_some_and(|(name, _)| !name.is_empty())
         })
+}
+
+/// True when the text before the first `=` holds an address rather than a
+/// parameter name: a `?` after the first character, a `://`, or a leading `//`.
+/// A `?` in front only introduces the query (`?q=rust`).
+fn opens_with_web_address(value: &str) -> bool {
+    let name = value.split('=').next().unwrap_or(value);
+    name.starts_with("//") || name.contains("://") || name.chars().skip(1).any(|c| c == '?')
 }
 
 /// The published `plus_code` rule, copied because the library cannot read

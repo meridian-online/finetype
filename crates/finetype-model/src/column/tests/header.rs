@@ -658,3 +658,60 @@ fn entity_name_title_demotion_does_not_touch_other_labels() {
         Some("entity_name_title_header_demotion")
     );
 }
+
+// ── Headers that decide a label the values leave open, or should not ──
+
+/// Run the whole Sharpen stage over `values` under `header`, from a model label.
+fn composed(header: &str, values: &[&str], sense: &str) -> String {
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    let values: Vec<String> = values.iter().map(|v| v.to_string()).collect();
+    cc.compose_from_sense(header, &values, sense, 1.0)
+        .unwrap()
+        .label
+}
+
+const LATITUDE: &str = "geography.coordinate.latitude";
+const LONGITUDE: &str = "geography.coordinate.longitude";
+const INTEGER: &str = "representation.numeric.integer_number";
+
+#[test]
+fn a_longitude_header_decides_values_within_ninety_degrees() {
+    let new_york = ["-73.992006", "-73.923824", "-74.092344", "-73.895698"];
+    for header in [
+        "gis_longitude",
+        "GTFS Longitude",
+        "location.lon",
+        "street_view_long",
+    ] {
+        for sense in [LATITUDE, LONGITUDE] {
+            assert_eq!(
+                composed(header, &new_york, sense),
+                LONGITUDE,
+                "{header} from {sense}"
+            );
+        }
+    }
+    let berlin = ["52.520008", "52.516275", "52.530644", "52.507222"];
+    for header in ["gis_latitude", "lat", "lat_long", "coord_y"] {
+        assert_eq!(composed(header, &berlin, LATITUDE), LATITUDE, "{header}");
+    }
+}
+
+#[test]
+fn a_word_hint_does_not_rename_a_column_of_numbers() {
+    let permits = ["121190234", "321590012", "421876540", "140915001"];
+    for header in ["job__", "position"] {
+        assert_eq!(
+            composed(header, &permits, "finance.banking.aba_routing"),
+            INTEGER,
+            "{header}"
+        );
+    }
+    let jobs = ["Plumber", "Nurse", "Teacher", "Driver"];
+    assert_eq!(
+        composed("job", &jobs, "identity.person.last_name"),
+        "representation.text.word"
+    );
+}

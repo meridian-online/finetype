@@ -129,6 +129,19 @@ fn is_multi_grouped_integer(v: &str, group: char) -> bool {
     group_count(v, group).is_some_and(|n| n >= 2)
 }
 
+/// True when `v` is an ID in braces: letters, digits and hyphens, at least eight of
+/// them, with both a letter and a digit.
+fn is_braced_id(v: &str) -> bool {
+    v.strip_prefix('{')
+        .and_then(|v| v.strip_suffix('}'))
+        .is_some_and(|id| {
+            id.len() >= 8
+                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && id.bytes().any(|b| b.is_ascii_digit())
+                && id.bytes().any(|b| b.is_ascii_alphabetic())
+        })
+}
+
 impl ColumnClassifier {
     /// Guards that must fire on the POST-sharpen label — including labels a
     /// header hint created via an early `return` inside `apply_header_sharpen`.
@@ -232,6 +245,7 @@ impl ColumnClassifier {
         // color_rgb: anchored `rgb(`/`rgba(` prefix, self-precise like s_expression.
         self.color_rgb_recovery(result, sample);
         self.ceded_leaf_recovery(result, sample);
+        self.braced_id_recovery(result, sample);
         // AFTER ceded_leaf_recovery: ISIN and ISRC share a 12-char shape, so the
         // regex-only ceded recovery mislabels digit-tailed ISINs as isrc. This
         // corrects that using the ISIN check digit (which the regex validator
@@ -1525,6 +1539,29 @@ impl ColumnClassifier {
         result.disambiguation_applied = true;
         result.disambiguation_rule = Some("ceded_leaf_recovery".to_string());
         result.detected_locale = detect_locale_from_validation(sample, leaf, tax);
+    }
+
+    /// `braced_id_recovery` (default ON). IDs written in braces
+    /// (`{50D10B83-B032-B8D0-E063-4704A8C08D98}`, as Windows and some databases print
+    /// them) are not JSON, and the model guesses widely on them: coordinates, an IPv6
+    /// address, an address line. When at least nine in ten values are braces around
+    /// letters, digits and hyphens alone, eight or more characters long and holding
+    /// both a letter and a digit, the column is `alphanumeric_id`. Value-based.
+    fn braced_id_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+        const LEAF: &str = "representation.identifier.alphanumeric_id";
+        if rhh::is_disabled("braced_id_recovery") || result.label == LEAF {
+            return;
+        }
+        let non_empty = non_empty_trimmed(sample);
+        let braced = non_empty.iter().filter(|v| is_braced_id(v)).count();
+        if non_empty.len() < 3 || braced * 10 < non_empty.len() * 9 {
+            return;
+        }
+        result.label = LEAF.to_string();
+        result.confidence = result.confidence.max(0.85);
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some("braced_id_recovery".to_string());
+        result.detected_locale = None;
     }
 
     /// `isin_checksum_recovery` (default ON). Corrects the one non-exclusive

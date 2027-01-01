@@ -383,7 +383,9 @@ fn is_generic_prediction(
 /// re-asserted from values by `ceded_leaf_recovery` (spec 2026-06-27-model-label-space-reshape).
 /// = ac-0 CEDE_CLEAN − (leaves owned by datetime_format_refinement / structured_string_refinement
 /// / isbn_header_recovery) − (permissive-validator leaves color_hex/rgb the ac-0 challenge demoted).
-/// Every validator here is structurally exclusive; ordering is irrelevant (exactly-one-match gate).
+/// Ordering is irrelevant (exactly-one-match gate). Every validator here is structurally
+/// exclusive, except that the published `query_string` and `json` rules also accept a web
+/// address with a query and an ID in braces; their discrimination detectors refuse both.
 const CEDED_RECOVERY_LEAVES: &[&str] = &[
     "container.key_value.query_string",
     "container.object.html",
@@ -1589,6 +1591,24 @@ impl ColumnClassifier {
     fn apply_header_sharpen(&self, result: &mut ColumnResult, header: &str, sample: &[String]) {
         let label_before = result.label.clone();
 
+        // `longitude_header_recovery` (default ON). Longitudes within ±90 (New York,
+        // most of Europe and Africa) are also valid latitudes, so the values cannot
+        // tell the two apart and both the model and `coordinate_disambiguation` call
+        // them latitude. The header can. The reverse needs no rule: a column holding
+        // a value past ±90 is a longitude whatever its header says.
+        if !rhh::is_disabled("longitude_header_recovery")
+            && result.label == "geography.coordinate.latitude"
+            && header_names_longitude(header)
+            && values_look_like_generic_decimals(sample)
+        {
+            result.label = "geography.coordinate.longitude".to_string();
+            result.disambiguation_applied = true;
+            result.disambiguation_rule = Some(format!(
+                "longitude_header_recovery:{}",
+                header.to_lowercase()
+            ));
+        }
+
         // 0094 — header hint family `header_hint_coord_veto` (default ON, like the
         // other header hints; RHH-disableable via RHH_DISABLE_HINTS). Header-
         // corroboration demotion for the value-identical coordinate boundary: a
@@ -1756,6 +1776,15 @@ impl ColumnClassifier {
             if contradicted {
                 return;
             }
+        }
+
+        // A hint naming words (`job`, `position`, `species`) says nothing about a
+        // column of bare numbers, such as nine-digit job numbers under `job__`.
+        if !rhh::is_disabled("word_hint_bare_number")
+            && hinted_type == "representation.text.word"
+            && values_look_like_bare_numbers(sample).0
+        {
+            return;
         }
 
         // Value-grounded gender sibling is authoritative over the header hint.
