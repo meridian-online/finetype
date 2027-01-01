@@ -310,8 +310,9 @@ fn is_country_name(v: &str) -> bool {
 
 /// Codes count as places only when four in five of them are state codes: seismic
 /// networks (`us`, `ak`, `nc`, `uw`) share some. One repeated value needs to be a
-/// listed place or to hold a word for one. Longer names were judged already, by
-/// `region_nonmembership_veto`.
+/// listed place or to hold a word for one. Of longer
+/// names half must be listed, as `region_nonmembership_veto` asks of a column with
+/// a header.
 fn region_supported(header: &str, values: &[&str]) -> bool {
     const REGION: [&str; 7] = [
         "regione",
@@ -338,7 +339,7 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
     if distinct.iter().all(|v| v.len() == 2) {
         return places * 5 >= distinct.len() * 4;
     }
-    true
+    places * 2 >= distinct.len()
 }
 
 /// Genus and species: a capitalised word, then one or two in lower case

@@ -27,7 +27,7 @@ ALIASES = [
     "great britain", "england", "scotland", "wales", "northern ireland",
     "burma", "cape verde", "congo", "czech republic", "czechoslovakia",
     "democratic republic of congo", "east germany", "east timor", "holland",
-    "ivory coast", "korea", "macedonia", "micronesia", "palestine",
+    "ivory coast", "korea", "macau", "macedonia", "micronesia", "palestine",
     "republic of korea", "republic of the congo", "serbia and montenegro",
     "south korea", "north korea", "soviet union", "swaziland", "turkey",
     "united states of america", "vatican city", "viet nam", "west germany",
@@ -58,7 +58,11 @@ def main() -> None:
         raise SystemExit(f"refusing to write a short list ({len(names)} countries)")
     with ISO.open(encoding="utf-8") as fh:
         names |= {row["name"] for row in csv.DictReader(fh)}
-    names = sorted({n.strip().lower() for n in names} | set(ALIASES))
+    names = {n.strip().lower() for n in names}
+    # `The Netherlands` and `Netherlands, Kingdom of the` both hold the plain name.
+    names |= {n.removeprefix("the ") for n in names}
+    names |= {n.split(",")[0] for n in names}
+    names = sorted(names | set(ALIASES))
     OUT.write_text(HEADER + "".join(f"{n}\n" for n in names), encoding="utf-8")
     print(f"wrote {len(names)} country names to {OUT.relative_to(REPO)}")
 

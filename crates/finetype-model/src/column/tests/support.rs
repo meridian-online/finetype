@@ -173,7 +173,7 @@ fn a_country_is_a_country_name() {
             ),
             ("policy", &["strict", "strict", "strict"], WORD),
             ("place", &["Paris", "Houston", "Toronto"], WORD),
-            ("currency", &["EUR", "USD", "GBP"], WORD),
+            ("tag", &["ABX", "QRS", "TUV"], WORD),
             ("land_use", &["Forest", "Urban", "Pasture"], WORD),
         ],
         &[
@@ -321,6 +321,12 @@ fn repeated_numbers_fall_back_to_numbers() {
 fn a_column_without_a_header_is_checked_too() {
     let trials = ["NCT01510080", "NCT02990039", "NCT01272557"];
     assert_eq!(label_of("identity.government.eu_vat", "", &trials), ID);
+    let region = "geography.location.region";
+    let events = ["earthquake", "explosion", "quarry blast"];
+    assert!(!label_of(region, "", &events).starts_with("geography."));
+    for regions in [["Bavaria", "Saxony", "Hesse"], ["CA", "NV", "TX"]] {
+        assert_eq!(label_of(region, "", &regions), region);
+    }
     let countries = ["France", "Japan", "Brazil"];
     let country = "geography.location.country";
     assert_eq!(label_of(country, "", &countries), country);

@@ -31,6 +31,7 @@ bermuda
 bhutan
 bolivia
 bolivia, plurinational state of
+bonaire
 bonaire, saint eustatius and saba
 bonaire, sint eustatius and saba
 bosnia and herzegovina
@@ -160,6 +161,7 @@ liechtenstein
 lithuania
 luxembourg
 macao
+macau
 macedonia
 madagascar
 malawi
@@ -187,6 +189,7 @@ myanmar
 namibia
 nauru
 nepal
+netherlands
 netherlands antilles
 netherlands, kingdom of the
 new caledonia
