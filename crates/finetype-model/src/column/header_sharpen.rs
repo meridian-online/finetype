@@ -34,8 +34,10 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
 /// does not decide.
 ///
 /// `long` is also an ordinary word, so it counts only where an abbreviation would
-/// stand, at the end of the header or before a unit (`long_dd`), and not in a header
-/// that names a measurement or an amount (`long_term_temperature`, `price_long`).
+/// stand, at the end of the header or before a coordinate qualifier (`long_dd`,
+/// `long_wgs84`, `pickup_long_1`), and not beside a word for a measurement or an
+/// amount (`price_long`). Those words are matched whole: the hint table matches parts
+/// of words, and finds a fee in `coffee_shop_long`.
 pub(crate) fn header_names_longitude(header: &str) -> bool {
     let h = header.to_lowercase();
     if h.contains("latitude") {
@@ -58,16 +60,41 @@ pub(crate) fn header_names_longitude(header: &str) -> bool {
     {
         return true;
     }
+    const QUALIFIERS: &[&str] = &["dd", "deg", "degrees", "decimal", "coord", "wgs84"];
+    const QUANTITIES: &[&str] = &[
+        "amount",
+        "cost",
+        "count",
+        "depth",
+        "fee",
+        "height",
+        "length",
+        "percent",
+        "pct",
+        "pressure",
+        "price",
+        "rate",
+        "ratio",
+        "return",
+        "score",
+        "size",
+        "temp",
+        "temperature",
+        "total",
+        "value",
+        "weight",
+        "width",
+    ];
     let abbreviates = tokens.iter().enumerate().any(|(i, t)| {
         *t == "long"
-            && tokens
-                .get(i + 1)
-                .is_none_or(|next| matches!(*next, "dd" | "deg" | "degrees"))
+            && tokens.get(i + 1).is_none_or(|next| {
+                QUALIFIERS.contains(next)
+                    || (next.len() == 1 && next.bytes().all(|b| b.is_ascii_digit()))
+            })
     });
-    abbreviates
-        && !header_hint(header)
-            .is_some_and(|t| t.starts_with("representation.numeric.") || t.starts_with("finance."))
+    abbreviates && !tokens.iter().any(|t| QUANTITIES.contains(t))
 }
+
 /// Closed-vocabulary state/province codes for the three `state_code` locales the
 /// taxonomy defines (EN_US, EN_CA, EN_AU; `geography.location.state_code`
 /// `validation_by_locale`). A copy, because the library cannot read `labels/`
