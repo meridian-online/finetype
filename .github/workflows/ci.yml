@@ -686,6 +686,14 @@ jobs:
         # in the `test` job.
         run: cargo test --release -p finetype-cli --test datetime_page_examples -- --include-ignored
 
+      - name: The extension and `finetype profile` give every column the same type
+        # Runs the extension built above and the CLI built from the same commit
+        # over the first 100 rows of the evaluation files, and compares the two
+        # with each other: type, confidence, rule and vetoed type. No label is
+        # pinned, so a new model leaves it green. #[ignore]d in the default suite
+        # because only this job has the extension, the model and the duckdb CLI.
+        run: cargo test --release -p finetype-cli --test extension_matches_cli -- --include-ignored
+
       - name: The percentage transform extracts the number from every accepted form
         # Runs the published transform through the duckdb CLI installed above.
         # The test is #[ignore]d in the default suite because the `test` job

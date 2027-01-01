@@ -4,7 +4,8 @@ use super::*;
 use finetype_cli::enum_emission::collect_unique_values_if_categorical;
 use finetype_core::datapackage;
 use finetype_core::enum_domain::{detect_enum_domain, EnumConfig, EnumDomain};
-use finetype_core::missing::{is_na, is_number_or_date_type, is_plain_number, NA_TOKEN};
+use finetype_core::missing::NA_TOKEN;
+use finetype_model::column::{ColumnVerdict, ProfileOptions};
 use rayon::prelude::*;
 
 // Honest confidence signal (spec 2026-06-18-calibrated-confidence-abstention).
@@ -65,7 +66,7 @@ fn arrow_field(p: &ColProfile) -> serde_json::Value {
 /// label.
 ///
 /// The validation keys are absent for a different reason: they were never
-/// computed. See [`decide_label`].
+/// computed. See [`ProfileOptions::nomination`].
 fn json_column_object(p: &ColProfile, verbose: bool) -> serde_json::Value {
     let mut obj = serde_json::Map::new();
     obj.insert("column".to_string(), json!(p.name));
@@ -185,8 +186,8 @@ fn json_column_object(p: &ColProfile, verbose: bool) -> serde_json::Value {
 /// percentage, and carries no confidence band: `high`/`medium`/`low` rank how
 /// far to trust a guess, and there is no guess here to rank. The veto
 /// annotations are absent for a different reason — not suppressed at print
-/// time, but never computed, because `decide_label` does not run the veto for a
-/// nominated column. That distinction is deliberate: a print-time suppression
+/// time, but never computed, because the veto does not run for a nominated
+/// column. That distinction is deliberate: a print-time suppression
 /// would hide a veto that had in fact fired.
 fn plain_row(p: &ColProfile) -> String {
     let conf_str = if p.nominated {
@@ -242,117 +243,6 @@ fn plain_row(p: &ColProfile) -> String {
         "  {:<25} {:<38} {:>8} {:>6}{}{}{}{}",
         p.name, p.label, broad, conf_str, disambig, locale_str, veto_str, band_str
     )
-}
-
-/// A column's final label, and every signal that depends on how it was reached.
-struct LabelOutcome {
-    label: String,
-    nominated: bool,
-    detected_locale: Option<String>,
-    validation_pass_rate: Option<f64>,
-    validation_vetoed: bool,
-    validation_advisory_low: bool,
-    vetoed_type: Option<String>,
-    fallback_rule: Option<&'static str>,
-}
-
-/// Decide a column's final label.
-///
-/// **A nomination is taken as given.** With one, the label is the nominated one
-/// and the validation-as-veto does not run: the veto's job is to stop the model
-/// asserting a type the data contradicts, and there is no model assertion here
-/// to stop. A person who declares a column's type has said what it IS; data
-/// that has drifted from it is a `finetype_validate` finding against the schema, not
-/// grounds for FineType to publish a different type than the one it was told.
-/// Any locale inferred against the discarded classifier label is dropped for
-/// the same reason, and likewise when the veto overturns a prediction.
-///
-/// Without one, this is exactly the path it always was: evaluate the veto
-/// against the predicted label, and resolve a hard veto into a residual.
-///
-/// `predicted` is the classifier's answer. It is computed for a nominated
-/// column too — the model is loaded for the file regardless, so skipping one
-/// column's forward pass saves nothing measurable, and the per-column
-/// statistics the `json` output publishes for EVERY column come off the same
-/// pass.
-fn decide_label(
-    nomination: Option<&str>,
-    predicted: &str,
-    predicted_locale: Option<String>,
-    values: &[String],
-    taxonomy: Option<&finetype_core::Taxonomy>,
-    veto_safe: &std::collections::HashSet<String>,
-    veto_enabled: bool,
-) -> LabelOutcome {
-    if let Some(label) = nomination {
-        return LabelOutcome {
-            label: label.to_string(),
-            nominated: true,
-            detected_locale: None,
-            validation_pass_rate: None,
-            validation_vetoed: false,
-            validation_advisory_low: false,
-            vetoed_type: None,
-            fallback_rule: None,
-        };
-    }
-
-    let (validation_pass_rate, validation_vetoed, validation_advisory_low) =
-        col_validation_veto(predicted, values, taxonomy, veto_safe, veto_enabled);
-    let (label, vetoed_type, fallback_rule) =
-        resolve_veto_outcome(validation_vetoed, predicted, values, taxonomy);
-    let detected_locale = if validation_vetoed {
-        None
-    } else {
-        predicted_locale
-    };
-    LabelOutcome {
-        label,
-        nominated: false,
-        detected_locale,
-        validation_pass_rate,
-        validation_vetoed,
-        validation_advisory_low,
-        vetoed_type,
-        fallback_rule,
-    }
-}
-
-/// The column's values without its `NA` cells, when `NA` could mean missing
-/// there: some cell is `NA`, and at least 90% of the others contain a digit, as
-/// numbers and dates do. `None` keeps `NA` as a value without classifying the
-/// column a second time, which is the answer for a column of continent or
-/// country codes.
-fn values_without_na(values: &[String]) -> Option<Vec<String>> {
-    // Counted before anything is cloned: most columns hold no `NA`.
-    if !values.iter().any(|v| is_na(v)) {
-        return None;
-    }
-    let (mut others, mut with_digit) = (0usize, 0usize);
-    for value in values.iter().filter(|v| !is_na(v)) {
-        others += 1;
-        with_digit += usize::from(value.chars().any(char::is_numeric));
-    }
-    if others == 0 || with_digit * 10 < others * 9 {
-        return None;
-    }
-    Some(values.iter().filter(|v| !is_na(v)).cloned().collect())
-}
-
-/// Whether a column typed `label` holds numbers or dates, so that an `NA`
-/// beside its `values` means missing. True when the type is stored as a number,
-/// date, time or timestamp, when it is a timestamp type kept as text, or when
-/// every value is a plain number (digit codes such as postcodes are typed as
-/// text).
-fn is_number_or_date_column(
-    label: &str,
-    values: &[String],
-    taxonomy: Option<&finetype_core::Taxonomy>,
-) -> bool {
-    let broad_type = taxonomy
-        .and_then(|t| t.get(label))
-        .and_then(|def| def.broad_type.as_deref());
-    is_number_or_date_type(label, broad_type) || values.iter().all(|v| is_plain_number(v))
 }
 
 /// A column's profile, with the values it was measured on when its `NA` cells
@@ -591,7 +481,7 @@ pub(crate) fn cmd_profile(
     // loop is the batch-mode amortisation point — load + validator-compile of
     // 245 types is per-batch work, not per-file (accuracy-identical; the loop
     // body only ever reads `enrichment_taxonomy` immutably after this).
-    let mut enrichment_taxonomy = load_taxonomy(&taxonomy_path).ok();
+    let enrichment_taxonomy = load_taxonomy(&taxonomy_path).ok();
 
     // A nominated label is checked against the taxonomy the run is actually
     // using, before any column is classified. Without a taxonomy there is
@@ -605,23 +495,6 @@ pub(crate) fn cmd_profile(
                  declares; run from the FineType source tree or ship with embedded taxonomy",
                 nominations_origin
             ),
-        }
-    }
-
-    // ac-06: validation-as-veto. Compile the enrichment taxonomy's validators
-    // once for the batch (the per-column veto checks sample values against the
-    // predicted type's schema) and load the audited-safe allowlist that scopes
-    // the HARD veto. Skipped entirely under --no-validation-veto.
-    let veto_enabled = !no_validation_veto;
-    let veto_safe = if veto_enabled {
-        finetype_core::audited_safe_labels()
-    } else {
-        std::collections::HashSet::new()
-    };
-    if veto_enabled {
-        if let Some(ref mut tax) = enrichment_taxonomy {
-            tax.compile_validators();
-            tax.compile_locale_validators();
         }
     }
 
@@ -764,60 +637,27 @@ pub(crate) fn cmd_profile(
                 let nomination = nominations
                     .and_then(|n| n.get(stem, &name))
                     .map(|d| d.label.as_str());
-                let classify = |values: &[String]| -> anyhow::Result<_> {
-                    let mut result = if no_header_hint {
-                        column_classifier.classify_column(values)?
-                    } else {
-                        column_classifier.classify_column_with_header(values, &header_hint)?
-                    };
-                    let outcome = decide_label(
+                let verdict = column_classifier.profile_column(
+                    col_values,
+                    (!no_header_hint).then_some(header_hint.as_str()),
+                    ProfileOptions {
                         nomination,
-                        &result.label,
-                        result.detected_locale.take(),
-                        values,
-                        enrichment_taxonomy.as_ref(),
-                        &veto_safe,
-                        veto_enabled,
-                    );
-                    Ok((result, outcome))
-                };
-
-                // `NA` is missing in a column of numbers or dates and a value
-                // everywhere else (North America, Namibia). What the column
-                // holds is decided from its other cells: typed with `NA` in
-                // it, a half-`NA` date column reads as country codes.
-                let mut without_na = None;
-                if let Some(rest) = values_without_na(col_values) {
-                    let (result, outcome) = classify(&rest)?;
-                    if is_number_or_date_column(&outcome.label, &rest, enrichment_taxonomy.as_ref())
-                    {
-                        without_na = Some((rest, result, outcome));
-                    }
-                }
-                let (kept_values, mut result, outcome) = match without_na {
-                    Some((rest, result, outcome)) => (Some(rest), result, outcome),
-                    None => {
-                        let (result, outcome) = classify(col_values)?;
-                        (None, result, outcome)
-                    }
-                };
-                let col_values: &[String] = kept_values.as_deref().unwrap_or(col_values);
-                let null_count = row_count - col_values.len();
-
-                let LabelOutcome {
-                    label: final_label,
+                        skip_veto: no_validation_veto,
+                    },
+                )?;
+                let ColumnVerdict {
+                    result,
                     nominated,
-                    detected_locale,
                     validation_pass_rate: vp_rate,
                     validation_vetoed: vetoed,
                     validation_advisory_low: advisory_low,
                     vetoed_type,
-                    fallback_rule,
-                } = outcome;
-                if let Some(rule) = fallback_rule {
-                    result.disambiguation_applied = true;
-                    result.disambiguation_rule = Some(rule.to_string());
-                }
+                    kept_values,
+                } = verdict;
+                let final_label = result.label;
+                let detected_locale = result.detected_locale;
+                let col_values: &[String] = kept_values.as_deref().unwrap_or(col_values);
+                let null_count = row_count - col_values.len();
 
                 // Look up taxonomy contract fields for the (possibly vetoed) label
                 let (broad_type, format_string, transform) =
@@ -1234,79 +1074,6 @@ pub(crate) fn cmd_profile(
 #[cfg(test)]
 mod nomination_tests {
     use super::*;
-    use std::collections::HashSet;
-
-    fn strings(values: &[&str]) -> Vec<String> {
-        values.iter().map(|v| v.to_string()).collect()
-    }
-
-    #[test]
-    fn na_is_set_aside_only_beside_values_with_digits() {
-        assert_eq!(
-            values_without_na(&strings(&["2024-01-05", "NA", "2024-01-06"])),
-            Some(strings(&["2024-01-05", "2024-01-06"]))
-        );
-        // Continent codes: `NA` is North America.
-        assert_eq!(values_without_na(&strings(&["EU", "NA", "AS"])), None);
-        // Nothing but `NA`, and no `NA` at all.
-        assert_eq!(values_without_na(&strings(&["NA", "NA"])), None);
-        assert_eq!(values_without_na(&strings(&["1", "2"])), None);
-        // Only the exact token counts.
-        assert_eq!(values_without_na(&strings(&["1", "N/A", "na"])), None);
-    }
-
-    #[test]
-    fn number_and_date_columns_are_recognised_by_type_or_by_value() {
-        let labels = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../labels");
-        let taxonomy = finetype_core::Taxonomy::from_directory(&labels).expect("taxonomy loads");
-        let is = |label: &str, values: &[&str]| {
-            is_number_or_date_column(label, &strings(values), Some(&taxonomy))
-        };
-        assert!(is("datetime.date.iso", &["2024-01-05"]));
-        assert!(is("representation.numeric.decimal_number", &["1.5"]));
-        // Digit codes and one timestamp type are stored as text.
-        assert!(is("geography.address.postal_code", &["90210", "10001"]));
-        // 0/1 flags are numbers; true/false flags are not.
-        assert!(is("representation.boolean.binary", &["0", "1"]));
-        assert!(!is("representation.boolean.terms", &["true", "false"]));
-        assert!(is(
-            "datetime.timestamp.ctime_tz",
-            &["Mon Jan 15 10:30:00 PDT 2024"]
-        ));
-        assert!(!is(
-            "representation.identifier.alphanumeric_id",
-            &["A1", "B2"]
-        ));
-        assert!(!is("geography.location.country_code", &["DE", "ZA"]));
-    }
-
-    fn taxonomy() -> finetype_core::Taxonomy {
-        let mut t = finetype_core::Taxonomy::from_yaml(
-            r#"
-representation.text.plain_text:
-  broad_type: VARCHAR
-  frictionless:
-    type: string
-  validation:
-    type: string
-    minLength: 1
-    maxLength: 65536
-identity.person.email:
-  broad_type: VARCHAR
-  frictionless:
-    type: string
-    format: email
-  validation:
-    type: string
-    pattern: '^[^@ ]+@[^@ ]+\.[^@ ]+$'
-    minLength: 5
-    maxLength: 254
-"#,
-        )
-        .expect("test taxonomy parses");
-        t.compile_validators();
-        t
-    }
 
     fn profile(label: &str, nominated: bool) -> ColProfile {
         ColProfile {
@@ -1418,126 +1185,6 @@ identity.person.email:
         let _ = json_column_object(&profile("representation.text.plain_text", true), false);
         let again = json_column_object(&profile("identity.person.email", false), false);
         assert_eq!(inferred, again);
-    }
-
-    #[test]
-    fn the_data_cannot_overturn_a_nomination() {
-        // `identity.person.email` is on the audited-safe allowlist, so a column
-        // of non-emails hard-vetoes it: `resolve_veto_outcome` would replace
-        // the label with a residual picked from the value shape. A nomination
-        // is taken as given, so the veto never runs.
-        let taxonomy = taxonomy();
-        let safe: HashSet<String> = ["identity.person.email".to_string()].into_iter().collect();
-        let values: Vec<String> = (0..10)
-            .map(|i| format!("not an address at all {i}"))
-            .collect();
-
-        // The premise: inferred, this column really is hard-vetoed (and any
-        // locale attached to the rejected prediction is dropped with it).
-        let inferred = decide_label(
-            None,
-            "identity.person.email",
-            Some("EN_US".to_string()),
-            &values,
-            Some(&taxonomy),
-            &safe,
-            true,
-        );
-        assert!(
-            inferred.validation_vetoed,
-            "the premise failed — this column is not vetoed when inferred, so \
-             the nominated case below proves nothing"
-        );
-        assert_ne!(inferred.label, "identity.person.email");
-        assert_eq!(inferred.detected_locale, None);
-
-        // Nominated, the same column and the same values keep the label,
-        // and drop any locale inferred against the discarded prediction.
-        let nominated = decide_label(
-            Some("identity.person.email"),
-            "identity.person.email",
-            Some("EN_US".to_string()),
-            &values,
-            Some(&taxonomy),
-            &safe,
-            true,
-        );
-        assert_eq!(nominated.label, "identity.person.email");
-        assert!(nominated.nominated);
-        assert_eq!(nominated.detected_locale, None);
-        assert!(!nominated.validation_vetoed);
-        assert!(!nominated.validation_advisory_low);
-        assert_eq!(nominated.validation_pass_rate, None);
-        assert_eq!(nominated.vetoed_type, None);
-        assert_eq!(nominated.fallback_rule, None);
-
-        // …and none of that reaches the output.
-        let mut p = profile("identity.person.email", true);
-        p.validation_pass_rate = nominated.validation_pass_rate;
-        p.validation_vetoed = nominated.validation_vetoed;
-        p.validation_advisory_low = nominated.validation_advisory_low;
-        p.vetoed_type = nominated.vetoed_type.clone();
-        assert!(!plain_row(&p).contains(" ⊘ vetoed:"));
-        let obj = json_column_object(&p, false);
-        let obj = obj.as_object().unwrap();
-        for absent in ["validation_vetoed", "vetoed_type", "validation_pass_rate"] {
-            assert!(!obj.contains_key(absent), "{obj:?}");
-        }
-    }
-
-    #[test]
-    fn a_nomination_beats_the_classifiers_answer() {
-        // The nominated label and the predicted label are DIFFERENT strings on
-        // purpose. A test where they agree cannot tell `decide_label` taking
-        // the nomination from `decide_label` taking the prediction, and would
-        // pass just as well against code that ignores the nomination entirely.
-        let taxonomy = taxonomy();
-        let safe: HashSet<String> = HashSet::new();
-        let values: Vec<String> = vec!["ada@example.com".into(), "grace@example.org".into()];
-        let out = decide_label(
-            Some("representation.text.plain_text"),
-            "identity.person.email",
-            Some("EN_US".to_string()),
-            &values,
-            Some(&taxonomy),
-            &safe,
-            true,
-        );
-        assert_eq!(out.label, "representation.text.plain_text");
-        assert!(out.nominated);
-        assert_eq!(out.detected_locale, None);
-        // …and the classifier's answer really was the other one, so the
-        // assertion above is about the choice and not about the fixture.
-        let inferred = decide_label(
-            None,
-            "identity.person.email",
-            Some("EN_US".to_string()),
-            &values,
-            Some(&taxonomy),
-            &safe,
-            true,
-        );
-        assert_eq!(inferred.label, "identity.person.email");
-        assert_eq!(inferred.detected_locale.as_deref(), Some("EN_US"));
-    }
-
-    #[test]
-    fn inference_still_decides_a_column_nobody_nominated() {
-        let taxonomy = taxonomy();
-        let safe: HashSet<String> = HashSet::new();
-        let values: Vec<String> = vec!["ada@example.com".into(), "grace@example.org".into()];
-        let out = decide_label(
-            None,
-            "identity.person.email",
-            Some("EN_US".to_string()),
-            &values,
-            Some(&taxonomy),
-            &safe,
-            true,
-        );
-        assert_eq!(out.label, "identity.person.email");
-        assert!(!out.nominated);
-        assert_eq!(out.detected_locale.as_deref(), Some("EN_US"));
     }
 
     #[test]

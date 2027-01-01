@@ -2278,12 +2278,14 @@ mod header_sharpen;
 mod helpers;
 mod substance;
 mod value_sharpen;
+mod verdict;
 
 pub(crate) use feature_sharpen::*;
 pub(crate) use header_sharpen::*;
 pub(crate) use helpers::*;
 pub(crate) use substance::*;
 pub(crate) use value_sharpen::*;
+pub use verdict::{ColumnVerdict, ProfileOptions};
 
 #[cfg(test)]
 mod tests;

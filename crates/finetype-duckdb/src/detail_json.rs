@@ -14,7 +14,7 @@
 
 use std::io;
 
-use finetype_model::ColumnResult;
+use finetype_model::column::ColumnVerdict;
 use serde::ser::{SerializeMap, Serializer};
 use serde::Serialize;
 
@@ -88,6 +88,10 @@ pub struct DetailNode {
     pub samples: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub disambiguation: Option<String>,
+    /// The type predicted first, when the values failed its own rule and the
+    /// label was replaced.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vetoed_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub votes: Option<OrderedEntries<f64>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -130,6 +134,7 @@ impl DetailNode {
             duckdb_type,
             samples,
             disambiguation: None,
+            vetoed_type: None,
             votes: None,
             truncated: None,
             container: None,
@@ -146,8 +151,9 @@ impl DetailNode {
         }
     }
 
-    /// Builds a leaf node from a `ColumnClassifier` result.
-    pub fn from_column_result(result: &ColumnResult, duckdb_type: String) -> Self {
+    /// Builds a leaf node from a column's verdict.
+    pub fn from_verdict(verdict: &ColumnVerdict, duckdb_type: String) -> Self {
+        let result = &verdict.result;
         let votes = result
             .vote_distribution
             .iter()
@@ -161,6 +167,7 @@ impl DetailNode {
             result.samples_used as u64,
         );
         node.disambiguation = result.disambiguation_rule.clone();
+        node.vetoed_type = verdict.vetoed_type.clone();
         node.votes = Some(OrderedEntries(votes));
         node
     }
