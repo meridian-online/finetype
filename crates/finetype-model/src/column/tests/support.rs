@@ -376,6 +376,7 @@ fn places_in_their_own_language_are_kept_and_other_words_are_not() {
         for header in ["", "area", "都道府県"] {
             assert_eq!(label_of(region, header, &unlisted), region);
         }
+        assert_ne!(label_of(city, "", &unlisted), city);
     }
     assert_eq!(label_of(region, "direction", &["南", "西", "北"]), WORD);
     assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);

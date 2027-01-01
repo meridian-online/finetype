@@ -256,11 +256,17 @@ static LOCAL_PLACES: LazyLock<HashSet<String>> = LazyLock::new(|| {
 static LOCAL_COUNTRIES: LazyLock<HashSet<String>> =
     LazyLock::new(|| local_names(&[finetype_core::locale_data::countries]));
 
-/// A city or region in its own language: a name FineType holds, or one ending in
-/// the kind of region (`青森県`, `四川省`, `Томская область`).
+/// A city or region whose name in its own language FineType holds.
 pub(crate) fn is_local_place(v: &str) -> bool {
+    LOCAL_PLACES.contains(&v.to_lowercase())
+}
+
+/// A listed place, or a name ending in the kind of region (`青森県`, `四川省`,
+/// `Томская область`). The region veto counts by it too, so a column is judged
+/// alike with and without a header. Cities do not: a column of provinces is not one.
+pub(crate) fn is_region_name(v: &str) -> bool {
     const ENDINGS: [&str; 6] = ["県", "縣", "省", "自治区", " область", " край"];
-    LOCAL_PLACES.contains(&v.to_lowercase()) || ENDINGS.iter().any(|e| v.ends_with(e))
+    value_is_place(v) || ENDINGS.iter().any(|e| v.ends_with(e))
 }
 
 /// The distinct values, and how many of them are listed places.
@@ -373,7 +379,8 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
     if header_names_region(header) {
         return true;
     }
-    let (distinct, places) = distinct_places(values);
+    let distinct: HashSet<&str> = values.iter().copied().collect();
+    let places = distinct.iter().filter(|v| is_region_name(v)).count();
     if distinct.len() == 1 {
         return places == 1
             || values[0]

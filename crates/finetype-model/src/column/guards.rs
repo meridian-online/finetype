@@ -53,7 +53,7 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// [`ColumnClassifier::region_nonmembership_veto`]. A value is a place if it is a
 /// place NAME (`place_names`: GeoNames admin1 + countries + cities≥15k), an
 /// ISO-3166-2 subdivision code (`US-TX`), a bare US/CA/AU state code (`CA`/`NV`),
-/// a city or region in its own language (`東京都`, `青森県`),
+/// a city or region in its own language (`東京都`),
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among
@@ -560,7 +560,7 @@ impl ColumnClassifier {
     /// treats `region` as a garbage-magnet for short catalog codes and enum words: usgs
     /// `net`/`type`/`magSource`/`locationSource` (seismic network + event codes), gleif
     /// `category` (`GENERAL`/`FUND`), seattle `checkouttype` (`Horizon`/`OverDrive`), nyc
-    /// `permit_subtype`. A value counts as a place (`value_is_place`) if it is a place NAME
+    /// `permit_subtype`. A value counts as a place (`is_region_name`) if it is a place NAME
     /// (`membership::place_names` — GeoNames admin1 + countries + cities≥15k), an ISO-3166-2
     /// subdivision code (`US-TX`, so a code-valued `iso_region` column stays), a bare state
     /// code (`CA`/`NV`), or a `City, State` / `City (State)` composite whose parts are
@@ -612,7 +612,10 @@ impl ColumnClassifier {
         if distinct.len() < 2 {
             return;
         }
-        let places = distinct.iter().filter(|v| value_is_place(v)).count();
+        let places = distinct
+            .iter()
+            .filter(|v| super::support::is_region_name(v))
+            .count();
         if places * 2 >= distinct.len() {
             return;
         }
