@@ -346,22 +346,26 @@ fn a_column_without_a_header_is_checked_too() {
 }
 
 #[test]
-fn places_in_their_own_script_are_kept_and_other_words_are_not() {
+fn places_in_their_own_language_are_kept_and_other_words_are_not() {
     let city = "geography.location.city";
     let country = "geography.location.country";
-    for locale in ["RU", "JA", "ZH", "KO", "AR", "HI"] {
-        let cities = finetype_core::locale_data::cities(locale);
-        assert_eq!(label_of(city, "", cities), city, "{locale}");
+    let region = "geography.location.region";
+    let held = [
+        "DE", "FR", "ES", "IT", "NL", "PL", "RU", "JA", "ZH", "KO", "AR",
+    ];
+    for locale in held {
         let countries = finetype_core::locale_data::countries(locale);
         assert_eq!(label_of(country, "", countries), country, "{locale}");
-    }
-    let region = "geography.location.region";
-    for locale in ["RU", "JA", "ZH", "KO", "AR"] {
         let states = finetype_core::locale_data::states(locale);
         for header in ["", "area"] {
             assert_eq!(label_of(region, header, states), region, "{locale}");
         }
+        let cities = finetype_core::locale_data::cities(locale);
+        assert_eq!(label_of(city, "", cities), city, "{locale}");
     }
+    // Hindi has cities only.
+    let hindi = finetype_core::locale_data::cities("HI");
+    assert_eq!(label_of(city, "", hindi), city);
     assert_eq!(label_of(region, "", &["東京都"; 3]), region);
     assert_eq!(label_of(region, "direction", &["南", "西", "北"]), WORD);
     assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);

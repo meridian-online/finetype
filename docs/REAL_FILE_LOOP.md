@@ -101,7 +101,7 @@ Right answers are cumulative over the rounds kept, from 549 open and 207 held ou
 | 5 | A `street` header means a full address only when the values carry house numbers | 0 | 0 | 0 | Reverted: the open count did not improve |
 | 6 | A header hint for words (`job`, `position`) does not rename a column of numbers | 560 | 209 | 47 | Kept: no held-out answer changed, and all 47 are columns of numbers |
 | 7 | A column of web addresses the model calls a qualified name is `url` | 561 | 209 | 0 | Kept: no gate column moved, so it rests on the open set and on the address rule, which needs `scheme://` |
-| 8 | A specific type stands only when the values support it: eleven checks, listed below | 572 | 210 | 4,144 | Kept: 9 wrong specific answers left on the open set, 39 on the held-out set |
+| 8 | A specific type stands only when the values support it: eleven checks, listed below | 572 | 211 | 4,143 | Kept: 9 wrong specific answers left on the open set, 39 on the held-out set |
 | 9 | A number rounded to the thousand does not count as passing a check digit | +1 | 0 | 328 | Reverted: the gate returned NO-GO |
 | 10 | A gender code needs more than one repeated digit, and a DNA sequence mostly A, C, G and T | 0 | 0 | 0 | Reverted: nothing moved |
 
@@ -122,10 +122,10 @@ The model can state a specific type with high confidence on values that could no
 | Type | The label stands when |
 |---|---|
 | `full_address` | half the values hold a number that is not a distance (`31 km NW of`, `5km NE of`), or parts set apart by commas; text in non-Latin scripts is not judged |
-| `postal_code` | half the values fit some country's format |
-| `city` | a third of the distinct values are listed places, or the header says city, town or similar |
+| `postal_code` | half the values fit some country's format, in capitals or not |
+| `city` | a third of the distinct values are listed places or end in `市`, `縣` or `县`; one repeated value holds no digit; or the header says city, town or similar |
 | `country` | half the distinct values are names of countries or short forms (`USA`), from `labels/sets/country_names.txt`, or the header says country |
-| `region` | half the distinct values are listed places; of two-letter codes, four in five are state codes; one repeated value is a listed place or holds a word such as County; or the header says region or state |
+| `region` | half the distinct values are listed places; of two-letter codes, four in five are state codes; one repeated value is a listed place or holds a word such as County; or the header says region, state, county or similar |
 | `geohash` | nine in ten values keep to the geohash alphabet |
 | `eu_vat` | half the values start with a member state's prefix |
 | `full_name` | fewer than half the values are shaped like a species (`Escherichia coli`) |
@@ -139,4 +139,4 @@ For three of these no list or format settles the question, so what counts is a j
 - **People's names** are only refused for the species shape. A column mixing people and businesses still reads as people.
 - **Cities** may be kept by the header. The place list stops at towns of 15,000 people, and right city columns on the open set have between 8% and 100% of their values on it.
 
-The header can keep a city, country or region, whose lists cannot hold every name, and never supplies support for the other eight types. Those lists are in Latin letters, so city, region and country names in Russian, Japanese, Chinese, Korean, Arabic and Hindi are read from the names FineType generates samples with, a short list. Leaving those scripts unchecked was tried: of the 437 columns it kept in the gate's files, nearly all those read were fur colours, people's names or chat lines. The country check alters no answer on either set. It was kept on rule 4: a sample of the 1,234 columns it moves in the gate's files read as mostly right (`reported`, `strict`, `PDV 25%`), and a reader that draws a map from the first country column makes this label costly to get wrong.
+The header can keep a city, country or region, whose lists cannot hold every name, and never supplies support for the other eight types. Those lists are mostly English. Names in German, French, Spanish, Italian, Dutch, Polish, Russian, Japanese, Chinese, Korean and Arabic, and Hindi city names, count when they are among the few FineType generates samples with. Leaving scripts other than Latin unchecked was tried: of the 437 columns it kept in the gate's files, nearly all those read were fur colours, people's names or chat lines. The country check alters no answer on either set. It was kept on rule 4: a sample of the 1,233 columns it moves in the gate's files read as mostly right (`reported`, `strict`, `PDV 25%`), and a reader that draws a map from the first country column makes this label costly to get wrong.

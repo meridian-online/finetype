@@ -5,8 +5,8 @@
 //! numbers. Each check here says what counts as support for one type, and a
 //! column without it falls back to the generic type its values fit. The checks
 //! only ever demote. They run after the header hints and every guard, and the two
-//! rules that follow (compact dates, usernames) restore no label refused here. What each one asks for, and why, is in
-//! `docs/REAL_FILE_LOOP.md`.
+//! rules that follow (compact dates, usernames) restore no label refused here.
+//! What each one asks for, and why, is in `docs/REAL_FILE_LOOP.md`.
 //!
 //! A header may keep a city, country or region, because a right column can fail
 //! those checks: no list holds every town, or names in every language. It never
@@ -192,7 +192,7 @@ fn generic_type_for(values: &[&str]) -> &'static str {
 
 /// What an address has and a name of a place or a street does not: a number that
 /// is not a distance (`31 km NW of Rincón`), or parts set apart by commas. Text in
-/// a script without spaces between words is not judged.
+/// a script other than Latin is not judged.
 fn supports_full_address(v: &str) -> bool {
     if in_other_script(v) {
         return true;
@@ -232,29 +232,30 @@ fn header_names(header: &str, names: &[&str]) -> bool {
         .any(|w| names.contains(&w.as_str()))
 }
 
-/// The locales whose place names the lists, written in Latin letters, do not hold.
-const NATIVE_LOCALES: [&str; 6] = ["RU", "JA", "ZH", "KO", "AR", "HI"];
+/// The languages FineType holds place names in, besides English. The lists have
+/// few names in them: `Deutschland` and `東京都` are in neither.
+const LOCALES: [&str; 12] = [
+    "DE", "FR", "ES", "IT", "NL", "PL", "RU", "JA", "ZH", "KO", "AR", "HI",
+];
 
-/// The names FineType holds for those locales, in their own scripts.
-fn native_names(tables: &[fn(&str) -> &'static [&'static str]]) -> HashSet<&'static str> {
-    NATIVE_LOCALES
+fn local_names(tables: &[fn(&str) -> &'static [&'static str]]) -> HashSet<String> {
+    LOCALES
         .iter()
         .flat_map(|l| tables.iter().flat_map(move |names| names(l)))
-        .copied()
-        .filter(|name| in_other_script(name))
+        .map(|name| name.to_lowercase())
         .collect()
 }
 
-static NATIVE_PLACES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
-    use finetype_core::locale_data::{cities, states, states_or_regions};
-    native_names(&[cities, states, states_or_regions])
+static LOCAL_PLACES: LazyLock<HashSet<String>> = LazyLock::new(|| {
+    use finetype_core::locale_data::{cities, states};
+    local_names(&[cities, states])
 });
-static NATIVE_COUNTRIES: LazyLock<HashSet<&'static str>> =
-    LazyLock::new(|| native_names(&[finetype_core::locale_data::countries]));
+static LOCAL_COUNTRIES: LazyLock<HashSet<String>> =
+    LazyLock::new(|| local_names(&[finetype_core::locale_data::countries]));
 
-/// A city or region whose name, in its own script, FineType holds.
-pub(crate) fn is_native_place(v: &str) -> bool {
-    NATIVE_PLACES.contains(v)
+/// A city or region whose name in its own language FineType holds.
+pub(crate) fn is_local_place(v: &str) -> bool {
+    LOCAL_PLACES.contains(&v.to_lowercase())
 }
 
 /// The distinct values, and how many of them are listed places.
@@ -300,7 +301,7 @@ fn city_supported(header: &str, values: &[&str]) -> bool {
 }
 
 /// Half the distinct values are names of countries or short forms (`USA`, `U.K.`),
-/// or the header says country, which keeps names in other languages. `Land` is
+/// or the header says country, which keeps names no list holds. `Land` is
 /// German for it only as the whole header: `land_use` is not about countries.
 fn country_supported(header: &str, values: &[&str]) -> bool {
     const COUNTRY: [&str; 8] = [
@@ -319,7 +320,7 @@ fn country_supported(header: &str, values: &[&str]) -> bool {
     let distinct: HashSet<&str> = values.iter().copied().collect();
     let countries = distinct
         .iter()
-        .filter(|v| is_country_name(v) || NATIVE_COUNTRIES.contains(*v))
+        .filter(|v| is_country_name(v) || LOCAL_COUNTRIES.contains(&v.to_lowercase()))
         .count();
     countries * 2 >= distinct.len()
 }
