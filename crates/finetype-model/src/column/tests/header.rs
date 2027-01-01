@@ -689,15 +689,12 @@ fn a_longitude_header_decides_values_within_ninety_degrees() {
         "GTFS Longitude",
         "location.lon",
         "longitude",
-        // The hint table reads these two as an address and a telephone number.
-        "street_view_long",
-        "hotel_longitude",
-        // Parts of these words read as a fee, a charge and a count.
-        "coffee_shop_long",
-        "ev_charger_long",
-        "traffic_counter_long",
+        "long",
+        "site_long_dd",
         "long_wgs84",
-        "pickup_long_1",
+        // The hint table reads these as a telephone number and a fee.
+        "hotel_longitude",
+        "coffee_shop_lon",
     ] {
         for sense in [LATITUDE, LONGITUDE] {
             for confidence in [1.0, 0.8] {
@@ -721,8 +718,8 @@ fn a_longitude_header_decides_values_within_ninety_degrees() {
         "long_term_temperature",
         "long_price",
         "price_long",
-        "long_score",
-        "temperature_long",
+        "velocity_long",
+        "duration_long",
     ] {
         for confidence in [1.0, 0.8] {
             assert_ne!(

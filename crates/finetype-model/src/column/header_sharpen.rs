@@ -28,16 +28,13 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
     })
 }
 /// True if the header names a longitude and no latitude (`gis_longitude`,
-/// `GTFS Longitude`, `location.lon`, `street_view_long`). Decides a column the values
-/// cannot: longitudes within ±90 are also valid latitudes. Token-aware for the short
-/// forms, so `colon` and `belong` do not count, and a header naming both (`lat_long`)
-/// does not decide.
+/// `GTFS Longitude`, `location.lon`). Decides a column the values cannot: longitudes
+/// within ±90 are also valid latitudes. Token-aware for the short forms, so `colon`
+/// and `belong` do not count, and a header naming both (`lat_long`) does not decide.
 ///
-/// `long` is also an ordinary word, so it counts only where an abbreviation would
-/// stand, at the end of the header or before a coordinate qualifier (`long_dd`,
-/// `long_wgs84`, `pickup_long_1`), and not beside a word for a measurement or an
-/// amount (`price_long`). Those words are matched whole: the hint table matches parts
-/// of words, and finds a fee in `coffee_shop_long`.
+/// `long` is mostly an ordinary word in real headers (`how long`, `long_term_debt`,
+/// `velocity_long`), so it counts only as the whole header or right before a degrees
+/// or datum unit (`long_dd`, `long_wgs84`).
 pub(crate) fn header_names_longitude(header: &str) -> bool {
     let h = header.to_lowercase();
     if h.contains("latitude") {
@@ -60,39 +57,10 @@ pub(crate) fn header_names_longitude(header: &str) -> bool {
     {
         return true;
     }
-    const QUALIFIERS: &[&str] = &["dd", "deg", "degrees", "decimal", "coord", "wgs84"];
-    const QUANTITIES: &[&str] = &[
-        "amount",
-        "cost",
-        "count",
-        "depth",
-        "fee",
-        "height",
-        "length",
-        "percent",
-        "pct",
-        "pressure",
-        "price",
-        "rate",
-        "ratio",
-        "return",
-        "score",
-        "size",
-        "temp",
-        "temperature",
-        "total",
-        "value",
-        "weight",
-        "width",
-    ];
-    let abbreviates = tokens.iter().enumerate().any(|(i, t)| {
-        *t == "long"
-            && tokens.get(i + 1).is_none_or(|next| {
-                QUALIFIERS.contains(next)
-                    || (next.len() == 1 && next.bytes().all(|b| b.is_ascii_digit()))
-            })
-    });
-    abbreviates && !tokens.iter().any(|t| QUANTITIES.contains(t))
+    tokens == ["long"]
+        || tokens
+            .windows(2)
+            .any(|w| w[0] == "long" && matches!(w[1], "dd" | "deg" | "degrees" | "wgs84"))
 }
 
 /// Closed-vocabulary state/province codes for the three `state_code` locales the

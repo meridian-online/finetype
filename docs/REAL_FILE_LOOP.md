@@ -96,7 +96,7 @@ Right answers are cumulative over the rounds kept, from 549 open and 207 held ou
 |---|---|---|---|---|---|
 | 1 | A web address carrying a query (`https://example.com/a?b=1`) no longer counts as a query string | 557 | 209 | 1,152 | Kept |
 | 2 | Braces count as a JSON object only when empty or holding a colon, and a column of IDs in braces is `alphanumeric_id` | 558 | 209 | 216 | Kept: no held-out answer changed, and most of the moves are IDs in braces |
-| 3 | A header naming a longitude decides a column whose values all fit a latitude | 559 | 209 | 47 | Kept: no held-out answer changed, and 44 of the 47 are longitudes (the other three are a spread or a rate of change, and were called latitudes before) |
+| 3 | A header naming a longitude decides a column whose values all fit a latitude | 559 | 209 | 46 | Kept: no held-out answer changed, and 43 of the 46 are longitudes (the other three are a spread or a rate of change, and were called latitudes before) |
 | 4 | One number repeated down a column is not a year unless the header mentions time | +3 | -1 | 157 | Reverted: it lost a right held-out answer |
 | 5 | A `street` header means a full address only when the values carry house numbers | 0 | 0 | 0 | Reverted: the open count did not improve |
 | 6 | A header hint for words (`job`, `position`) does not rename a column of numbers | 560 | 209 | 47 | Kept: no held-out answer changed, and all 47 are columns of numbers |
