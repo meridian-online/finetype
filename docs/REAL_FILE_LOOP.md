@@ -71,7 +71,19 @@ Files added later follow the same order: check the licence, download, label blin
    - the open set improves;
    - the held-out set improves;
    - none of the 549 right open columns is lost;
-   - the corpus-honest gate for rule changes (`scripts/corpus_honest_gate_fast.sh`) returns GO.
-4. If a change alters no held-out answer, that set says nothing about it. Read a sample of the columns it moves in the corpus-honest gate's 33,000 files, and keep it only if most of those moves are right.
+   - the corpus-honest gate that fits the change returns GO (see below).
+4. If a change alters no held-out answer, that set says nothing about it. Read a sample of the columns it moves in the 33,000 files of the gate that fits it, and keep it only if most of those moves are right.
 5. After three rounds with no held-out gain, stop and sort the remaining open errors by cause. Only then are the held-out misses opened, and from that day the set is no longer held out.
 6. A corrected gold label is never counted as progress.
+
+### Which corpus-honest gate fits
+
+A GO counts only from a gate that can see the change. If a gate shows no column moving, find out whether it could have.
+
+| Change | Gate |
+|---|---|
+| A Sharpen rule in code | `scripts/corpus_honest_gate_fast.sh`, with a binary built with the rule and one without |
+| A validator in `labels/*.yaml` | A full `profile` pass for each side. `scripts/compact_ymd_gate.sh` does this, but as written it accepts only `labels/definitions_datetime.yaml`, so another file needs its check of the YAML changed first |
+| The validation veto in code | A full `profile` pass for each side, with a binary built before the change and one after, scored by `scripts/corpus_honest_gate.py` |
+
+The fast gate's GO means nothing for the last two. It never runs the veto, and both of its binaries read the same `labels/` directory from disk, so an edited validator gives two identical runs.
