@@ -57,7 +57,9 @@ Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column al
 
 A model from another maker, Gemini Decision 2, then labelled the 358 columns from the same input, without seeing the judges' labels or finetype's answers. It agreed on 332. A fresh Opus session settled the other 26 from the whole column in each file, without being told which label came from where or what finetype answers: 15 went to the judges, 10 to Gemini and 1 to neither, and it called 14 of the 26 close. That changed 11 labels, after the first score had been taken; the counts above use the settled labels.
 
-No person has checked these labels. The 332 rest on models agreeing, which can hide a mistake they share, and the session that settled the rest is the same kind of model as one of the judges. Treat the counts as a before-and-after measure, not an accuracy figure.
+Codex (GPT-6.3 Astra) and a Gemini 4 agent then each labelled all 358 blind from the same input. Both agree with the label on 329, one of the two on 25, and neither on 4. Counting all six sets of blind answers, no label outside the 26 is outvoted by another type. Three of the 26 are, and keep the label settled from the whole column, since the votes saw only a sample of it. This check changed no label.
+
+No person has checked these labels. They rest on models agreeing, which can hide a mistake they share, and the session that settled the 26 is the same kind of model as one of the judges. Treat the counts as a before-and-after measure, not an accuracy figure.
 
 Files added later follow the same order: check the licence, download, label blind, and only then score. Leave out any source already in the gold corpus or under `eval/datasets`.
 
