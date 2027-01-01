@@ -71,6 +71,10 @@
 //!      month and day are now bounded, so a date with its day in the other
 //!      place (`25/12/24` as month-first) rejects.
 //!
+//!  11. `datetime.date.mdy_slash` and `dmy_slash`: the same rule with a
+//!      four-digit year (`8/3/2011`), as CLDR writes it for
+//!      Hong Kong English (`d/M/y`).
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -4248,6 +4252,44 @@ fn pvc_widening_short_slash_dates_without_leading_zeros() {
         ("008/3/11", false, false),
         ("8-3-11", false, false),
         ("99/12/31", false, false),
+        ("", false, false),
+    ] {
+        for (label, want) in [(mdy, as_mdy), (dmy, as_dmy)] {
+            assert_eq!(
+                validate_value_for_label(v, label, &tax).unwrap().is_valid,
+                want,
+                "{v:?} as {label}"
+            );
+        }
+    }
+}
+
+#[test]
+fn pvc_widening_slash_dates_without_leading_zeros() {
+    let tax = load_taxonomy();
+    let mdy = "datetime.date.mdy_slash";
+    let dmy = "datetime.date.dmy_slash";
+    // (value, month-first accepts, day-first accepts)
+    for (v, as_mdy, as_dmy) in [
+        ("8/3/2011", true, true),
+        ("08/03/2011", true, true),
+        ("8/03/2011", true, true),
+        ("08/3/2011", true, true),
+        ("9/17/2017", true, false),
+        ("12/31/2023", true, false),
+        ("17/9/2017", false, true),
+        ("31/12/2023", false, true),
+        ("13/13/2013", false, false),
+        ("0/3/2011", false, false),
+        ("00/00/0000", false, false),
+        ("8/32/2011", false, false),
+        ("8/3/11", false, false),
+        ("8/3/201", false, false),
+        ("8/3/20111", false, false),
+        ("8/2011", false, false),
+        ("008/3/2011", false, false),
+        ("8-3-2011", false, false),
+        ("2011/8/3", false, false),
         ("", false, false),
     ] {
         for (label, want) in [(mdy, as_mdy), (dmy, as_dmy)] {

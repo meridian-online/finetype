@@ -33,7 +33,7 @@ datetime.date.dmy_dash_abbrev_short	false	^[0-3]?\d-[A-Z][a-z]{2}-\d{2}$	true
 datetime.date.dmy_dot	false	^\d{2}\.\d{2}\.\d{4}$	true
 datetime.date.dmy_short_dot	false	^\d{2}\.\d{2}\.\d{2}$	true
 datetime.date.dmy_short_slash	false	^(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/\d{2}$	true
-datetime.date.dmy_slash	false	^\d{2}/\d{2}/\d{4}$	true
+datetime.date.dmy_slash	false	^(?:0?[1-9]|[12]\d|3[01])/(?:0?[1-9]|1[0-2])/\d{4}$	true
 datetime.date.dmy_space_abbrev	false	^[0-3]?\d [A-Z][a-z]{2} \d{4}$	true
 datetime.date.dmy_space_full	false	^[0-3]?\d [A-Z][a-z]+ \d{4}$	true
 datetime.date.full_month_no_comma	false	^[A-Z][a-z]+ [0-3]?\d \d{4}$	true
@@ -46,7 +46,7 @@ datetime.date.korean_ymd	false	^\d{4}년 [1-9]\d?월 [1-3]?\d일$	true
 datetime.date.long_full_month	false	^(?:[A-Za-z]+ \d{1,2},? \d{4}|\d{1,2}\.? [A-Za-z]+ \d{4})$	true
 datetime.date.mdy_dash	false	^\d{2}-\d{2}-\d{4}$	true
 datetime.date.mdy_short_slash	false	^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/\d{2}$	true
-datetime.date.mdy_slash	false	^\d{2}/\d{2}/\d{4}$	true
+datetime.date.mdy_slash	false	^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])/\d{4}$	true
 datetime.date.month_year_abbrev	false	^(?:Jan|JAN|Feb|FEB|Mar|MAR|Apr|APR|May|MAY|June?|JUNE?|July?|JULY?|Aug|AUG|Sept?|SEPT?|Oct|OCT|Nov|NOV|Dec|DEC) \d{4}$	true
 datetime.date.month_year_full	false	^[A-Z][a-z]+ \d{4}$	true
 datetime.date.month_year_slash	false	^(0[1-9]|1[0-2])/(\d{2}|\d{4})$	true

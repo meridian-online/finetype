@@ -808,10 +808,11 @@ datetime.date.iso:
 datetime.date.mdy_slash:
   title: MDY Date (slash-separated)
   description: >
-    A US-style date, month first with slashes, such as 01/15/2024. You'll meet
-    it in US spreadsheets and business exports.
+    A US-style date, month first with slashes, such as 01/15/2024 or
+    8/3/2011. You'll meet it in US spreadsheets and business exports.
 
-    Month/Day/Year with slash separators. Standard US date format.
+    Month/Day/Year with slash separators and a four-digit year, the month and
+    day zero-padded or not. Standard US date format.
     Ambiguous with DMY format for days 1-12 — column-mode inference
     uses value distribution to disambiguate.
   designation: universal
@@ -828,8 +829,8 @@ datetime.date.mdy_slash:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{4}$"
-    minLength: 10
+    pattern: "^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])/\\d{4}$"
+    minLength: 8
     maxLength: 10
   tier: [DATE, date]
   aliases: [formatted_date]
@@ -838,21 +839,25 @@ datetime.date.mdy_slash:
     - "12/31/2019"
   icon: calendar
   references: null
-  notes: "v1 name: datetime.formatted_date. Ambiguous with dmy_slash when day <= 12."
+  notes: >
+    v1 name: datetime.formatted_date. Accepts unpadded single-digit month or
+    day, matching DuckDB strptime. Ambiguous with dmy_slash when day <= 12:
+    datetime_format_refinement settles the order from the whole column when one
+    value has a field over 12.
 
 datetime.date.dmy_slash:
   title: DMY Date (slash-separated)
   description: >
-    A day-first date with slashes, such as 15/01/2024. You'll meet it in
-    British, European, Australian and Asian spreadsheets and exports.
+    A day-first date with slashes, such as 15/01/2024 or 3/8/2011. You'll
+    meet it in British, European, Australian and Asian spreadsheets and exports.
 
-    Zero-padded Day/Month/Year with slash separators and a four-digit year
-    (DD/MM/YYYY, always 10 characters). Common in day-first exports across
-    Europe, Australia, and parts of Asia, though locale short-date defaults
-    vary. In the Unicode CLDR locale data, the short date pattern for British
-    English (en-GB) and French (fr) is dd/MM/y, whereas for Australian English
-    (en-AU) it is d/M/yy (unpadded day and month with a two-digit year, which
-    this 10-character type does not match). Ambiguous with MDY format for
+    Day/Month/Year with slash separators and a four-digit year, the day and
+    month zero-padded or not (8 to 10 characters). Common in day-first exports
+    across Europe, Australia, and parts of Asia, though locale short-date
+    defaults vary. In the Unicode CLDR locale data, the short date pattern is
+    dd/MM/y for British English (en-GB) and French (fr), and d/M/y for Hong Kong
+    English (en-HK). For Australian English (en-AU) it is d/M/yy, whose
+    two-digit year belongs to dmy_short_slash. Ambiguous with MDY format for
     days 1 to 12.
   designation: universal
   locales: [UNIVERSAL]
@@ -868,8 +873,8 @@ datetime.date.dmy_slash:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{4}$"
-    minLength: 10
+    pattern: "^(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/\\d{4}$"
+    minLength: 8
     maxLength: 10
   tier: [DATE, date]
   aliases: []
@@ -882,14 +887,15 @@ datetime.date.dmy_slash:
       link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-AU/ca-gregorian.json"
     - title: "Unicode CLDR British English Gregorian date formats"
       link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-GB/ca-gregorian.json"
+    - title: "Unicode CLDR Hong Kong English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-HK/ca-gregorian.json"
     - title: "Unicode CLDR French Gregorian date formats"
       link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/fr/ca-gregorian.json"
   notes: >
-    NEW in v2. Critical for non-US data. Requires zero-padded two-digit day
-    and month with a four-digit year (dd/MM/y in CLDR en-GB and fr; CLDR en-AU
-    uses d/M/yy, which does not match this pattern). Ambiguous with mdy_slash
-    when day <= 12: column-mode inference resolves by checking if any value
-    has first component > 12.
+    NEW in v2. Critical for non-US data. Accepts unpadded single-digit day or
+    month, matching DuckDB strptime. Ambiguous with mdy_slash when day <= 12:
+    datetime_format_refinement settles the order from the whole column when one
+    value has a field over 12.
 
 datetime.date.dmy_dot:
   title: DMY Date (dot-separated)

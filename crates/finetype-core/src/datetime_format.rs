@@ -430,7 +430,7 @@ fn ambiguous_families() -> &'static [AmbiguousFamily] {
     FAMS.get_or_init(|| {
         vec![
             AmbiguousFamily {
-                re: Regex::new(r"^(\d{2})/(\d{2})/(\d{4})$").unwrap(),
+                re: Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{4})$").unwrap(),
                 delimited: true,
                 day_first_leaf: "datetime.date.dmy_slash",
                 month_first_leaf: "datetime.date.mdy_slash",
@@ -1060,6 +1060,30 @@ mod tests {
             vec!["8/32/11", "0/17/17"],   // no such day or month
             vec!["99/12/31", "98/11/30"], // year first
             vec!["8/17/1", "9/17/2"],     // one-digit year
+        ] {
+            assert_eq!(det(&column), None, "{column:?}");
+        }
+    }
+
+    #[test]
+    fn slash_dates_without_leading_zeros_take_their_order_from_the_whole_column() {
+        for (column, want) in [
+            (vec!["8/3/2011", "9/17/2017"], "datetime.date.mdy_slash"),
+            (vec!["3/8/2011", "17/9/2017"], "datetime.date.dmy_slash"),
+            // A column may pad some values and not others.
+            (vec!["08/03/2011", "9/17/2017"], "datetime.date.mdy_slash"),
+            (vec!["20/01/1998", "5/5/1997"], "datetime.date.dmy_slash"),
+        ] {
+            let d = det(&column).unwrap();
+            assert_eq!(d.leaf, want, "{column:?}");
+            // A four-digit year after two slashes is a date whatever the model said.
+            assert!(d.delimited, "{column:?}");
+        }
+        for column in [
+            vec!["8/3/2011", "9/7/2017"],   // every field <= 12: order unknown
+            vec!["17/3/2011", "9/17/2017"], // evidence for both orders
+            vec!["8/32/2011", "0/17/2017"], // no such day or month
+            vec!["8/17/0214", "9/17/9999"], // no plausible year
         ] {
             assert_eq!(det(&column), None, "{column:?}");
         }

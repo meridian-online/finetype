@@ -1952,3 +1952,36 @@ fn short_slash_date_order_comes_from_the_column() {
         assert_eq!(r.label, want, "{values:?} read as {sense}");
     }
 }
+
+/// Four-digit-year slash dates written without leading zeros: the values settle the type
+/// and the order, whatever the model read.
+#[test]
+fn slash_dates_without_leading_zeros_keep_a_date_type() {
+    const MDY: &str = "datetime.date.mdy_slash";
+    const DMY: &str = "datetime.date.dmy_slash";
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    for (values, sense, want) in [
+        (["8/3/2011", "9/17/2017"], MDY, MDY),
+        (["3/8/2011", "17/9/2017"], MDY, DMY),
+        (["8/3/2011", "9/17/2017"], "datetime.date.ymd_slash", MDY),
+        (
+            ["8/3/2011", "9/17/2017"],
+            "representation.text.plain_text",
+            MDY,
+        ),
+        // No field over 12: the model's reading stands.
+        (["8/3/2011", "9/7/2017"], MDY, MDY),
+        (["8/3/2011", "9/7/2017"], DMY, DMY),
+    ] {
+        let column: Vec<String> = values
+            .iter()
+            .cycle()
+            .take(40)
+            .map(|v| v.to_string())
+            .collect();
+        let r = cc.compose_from_sense("col", &column, sense, 0.95).unwrap();
+        assert_eq!(r.label, want, "{values:?} read as {sense}");
+    }
+}
