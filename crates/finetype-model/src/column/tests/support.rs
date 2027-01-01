@@ -333,6 +333,21 @@ fn a_column_without_a_header_is_checked_too() {
 }
 
 #[test]
+fn places_in_scripts_the_lists_lack_are_not_judged() {
+    let city = "geography.location.city";
+    for locale in ["RU", "JA", "ZH", "KO", "AR", "HI"] {
+        let names = finetype_core::locale_data::cities(locale);
+        assert_eq!(label_of(city, "", names), city, "{locale}");
+    }
+    let country = "geography.location.country";
+    let names = ["Япония", "Франция", "Бразилия"];
+    assert_eq!(label_of(country, "", &names), country);
+    // Vietnamese is written in Latin letters.
+    let housing = ["Nhà ở", "Căn hộ", "Biệt thự"];
+    assert_eq!(label_of(city, "", &housing), PLAIN_TEXT);
+}
+
+#[test]
 fn a_boolean_has_two_states() {
     check(
         "representation.boolean.terms",

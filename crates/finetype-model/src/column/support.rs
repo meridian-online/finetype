@@ -8,9 +8,9 @@
 //! unsupported label back. What each one asks for, and why, is in
 //! `docs/REAL_FILE_LOOP.md`.
 //!
-//! A header may keep a label where a right column can fail the check: no list
-//! holds every town. It never supplies support for a type with a closed list or
-//! a format.
+//! A header may keep a city, country or region, because a right column can fail
+//! those checks: no list holds every town, or names in every language. It never
+//! supplies support for the other types.
 
 use super::guards::value_is_place;
 use super::*;
@@ -192,7 +192,7 @@ fn generic_type_for(values: &[&str]) -> &'static str {
 /// is not a distance (`31 km NW of Rincón`), or parts set apart by commas. Text in
 /// a script without spaces between words is not judged.
 fn supports_full_address(v: &str) -> bool {
-    if v.chars().any(|c| c.is_alphabetic() && c as u32 >= 0x0370) {
+    if in_other_script(v) {
         return true;
     }
     if !v.contains(char::is_alphabetic) {
@@ -210,28 +210,15 @@ fn supports_full_address(v: &str) -> bool {
     }
 }
 
-/// A header's words, lowercased, split on punctuation and at `camelCase` joins.
-fn header_words(header: &str) -> Vec<String> {
-    let mut words = vec![String::new()];
-    let mut after_lower = false;
-    for c in header.chars() {
-        if !c.is_alphanumeric() || (c.is_uppercase() && after_lower) {
-            words.push(String::new());
-        }
-        if c.is_alphanumeric() {
-            words
-                .last_mut()
-                .expect("never empty")
-                .extend(c.to_lowercase());
-        }
-        after_lower = c.is_lowercase();
-    }
-    words.retain(|w| !w.is_empty());
-    words
+/// Whether a value is written in a script other than Latin. The place and country
+/// lists hold none, so a value's absence from them says nothing.
+fn in_other_script(v: &str) -> bool {
+    v.chars()
+        .any(|c| c.is_alphabetic() && c >= '\u{0370}' && !('\u{1E00}'..='\u{1EFF}').contains(&c))
 }
 
 fn header_names(header: &str, names: &[&str]) -> bool {
-    header_words(header)
+    header_word_tokens(header)
         .iter()
         .any(|w| names.contains(&w.as_str()))
 }
@@ -263,19 +250,14 @@ fn city_supported(header: &str, values: &[&str]) -> bool {
         "cidade",
         "gemeinde",
     ];
-    if header_names(header, &CITY) {
+    if header_names(header, &CITY) || at_least_half(values, in_other_script) {
         return true;
     }
     let (distinct, places) = distinct_places(values);
     if distinct.len() == 1 {
         return places == 1 || !values[0].contains(|c: char| c.is_ascii_digit());
     }
-    // Chinese and Japanese names end in the kind of place: `基隆市`, `彰化縣`.
-    let named = distinct
-        .iter()
-        .filter(|v| !value_is_place(v) && v.ends_with(['市', '縣', '县']))
-        .count();
-    (places + named) * 3 >= distinct.len()
+    places * 3 >= distinct.len()
 }
 
 /// Half the distinct values are names of countries or short forms (`USA`, `U.K.`),
@@ -292,7 +274,10 @@ fn country_supported(header: &str, values: &[&str]) -> bool {
         "país",
         "paese",
     ];
-    if header_names(header, &COUNTRY) || header_words(header) == ["land"] {
+    if header_names(header, &COUNTRY)
+        || header_word_tokens(header) == ["land"]
+        || at_least_half(values, in_other_script)
+    {
         return true;
     }
     let distinct: HashSet<&str> = values.iter().copied().collect();
@@ -326,6 +311,7 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
     if header_corroborates_region(header)
         || header_corroborates_state(header)
         || header_names(header, &REGION)
+        || at_least_half(values, in_other_script)
     {
         return true;
     }
