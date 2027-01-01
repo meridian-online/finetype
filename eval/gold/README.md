@@ -90,6 +90,7 @@ any training/mining corpus.
 | `gold_eval_anchor.tsv` | The versioned fixture (spec ac-03): `family, file_path, file_content_sha256, column_name, curated_label, ydf_context, sense_context, labeller, provenance`. |
 | `curate_gold_anchor.py` | Discovery + independent labelling that materialises the fixture (spec ac-02/ac-03). |
 | `families.md` | The fixed confusion-family scope (spec ac-02). |
+| `reviews/` | Reviews of disputed gold labels. Each holds verdicts and proposed changes; a label changes only in `gold_corpus.tsv`, once the author ratifies it. |
 
 Scoring lives in `scripts/score_gold_anchor.py` (spec ac-04). The leakage guard
 (spec ac-06) is `scripts/gold_anchor_guard.py` — keyed on the
