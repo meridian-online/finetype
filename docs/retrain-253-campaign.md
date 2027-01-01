@@ -321,7 +321,7 @@ Committed snapshots: `output/destination-drift-precheck/sense_dist_m2v8m259cap2k
 
 ### Harness restatement (2 January 2027)
 
-The gold totals above were measured before `scripts/score_gold_anchor.py` was fixed to read a single-column `json-schema` property by position rather than header name. Under the old lookup, 10 headerless gold columns whose first cell is a bare number (`column0` under DuckDB's CSV sniffer) recorded a blank on every model. Re-scoring those 10 columns on the same `0.6.72` binary shifts the six models as follows, leaving the **NO-GO** verdict unchanged (all three 259-class seeds remain 15 to 25 columns below shipped default `m2v8m-s43`):
+The gold totals and `>= 885` parity bar above were measured before `scripts/score_gold_anchor.py` was fixed to read a single-column `json-schema` property by position rather than header name. Under the old lookup, 10 headerless gold columns whose first cell is a bare number (`column0` under DuckDB's CSV sniffer) recorded a blank on every model. Re-scoring those 10 columns on the same `0.6.72` binary shifts the six models as follows, leaving the **NO-GO** verdict unchanged (all three 259-class seeds remain 15 to 25 columns below shipped default `m2v8m-s43`):
 
 | Model (`0.6.72` binary) | Pre-fix legacy / reframe | Recovered (of 10) | Restated legacy (1,038) | Restated reframe (1,038) |
 |---|---:|---:|---:|---:|
@@ -333,6 +333,8 @@ The gold totals above were measured before `scripts/score_gold_anchor.py` was fi
 | `m2v8m259cap2k-s44` | 869 / 875 | +9 | 878 (0.846) | 884 (0.852) |
 
 On the two 10-digit epoch-like columns (`3187480517` and `3110054519`, curated as `integer_number`), `m2v8m-s42` predicts `datetime.epoch.unix_seconds` on both and `m2v8m-s44` and `m2v8m259cap2k-s44` predict `datetime.epoch.unix_seconds` on `3110054519`.
+
+**Promotion parity bar on the fixed-harness scale:** the `>= 885` bar cited in the pre-fix sections above was set against the pre-fix shipped baseline (885 on `0.6.69`, 887 on `0.6.72`). Do not compare fixed-harness scores against 885. On the fixed harness, shipped default `m2v8m-s43` scores 897 of 1,038 legacy on `0.6.72`, so the equivalent parity bar is **`>= 895` of 1,038 legacy** (within 2 columns of shipped default `m2v8m-s43`, matching the 2-column margin of `>= 885` against 887). Best-of-3 `m2v8m259cap2k-s42` at 882 remains 13 columns below that bar and 15 columns below `m2v8m-s43`.
 
 ### Failure pattern and next diagnostic
 

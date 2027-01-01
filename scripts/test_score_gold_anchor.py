@@ -8,8 +8,6 @@ corpus files are needed.
 """
 from __future__ import annotations
 
-import csv
-import json
 import sys
 import tempfile
 import unittest

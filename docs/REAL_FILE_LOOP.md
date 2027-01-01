@@ -6,7 +6,7 @@ FineType's worst mistake on a real file is a wrong, specific type stated with co
 
 ## Rules and value checks, not retraining
 
-The project's general guidance prefers retraining to adding rules. The author ruled on 2027-01-01 that the fixes before launch go through rules and value checks instead, and that retraining is paused. A session working in this loop does not need to stop on that guidance or ask again. The reason is noise: three training seeds of the shipped recipe score 852, 887 and 889 of 1,038 on the gold corpus, a wider spread than the gains the loop is after, while two profiles by one binary give identical output. The retraining record is `docs/retrain-253-campaign.md`.
+The project's general guidance prefers retraining to adding rules. The author ruled on 2027-01-01 that the fixes before launch go through rules and value checks instead, and that retraining is paused. A session working in this loop does not need to stop on that guidance or ask again. The reason is noise: three training seeds of the shipped recipe score 860, 897 and 898 of 1,038 on the gold corpus, a wider spread than the gains the loop is after, while two profiles by one binary give identical output. The retraining record is `docs/retrain-253-campaign.md`.
 
 ## Scoring
 
