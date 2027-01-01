@@ -4,8 +4,8 @@
 //! not be that type: airport names as addresses, clinical trial numbers as VAT
 //! numbers. Each check here says what counts as support for one type, and a
 //! column without it falls back to the generic type its values fit. The checks
-//! only ever demote, and run after every other guard, so nothing puts an
-//! unsupported label back. What each one asks for, and why, is in
+//! only ever demote. They run after the header hints and every guard, and the two
+//! rules that follow (compact dates, usernames) restore no label refused here. What each one asks for, and why, is in
 //! `docs/REAL_FILE_LOOP.md`.
 //!
 //! A header may keep a city, country or region, because a right column can fail
@@ -200,12 +200,19 @@ fn supports_full_address(v: &str) -> bool {
     }
     let mut words = v.split_whitespace();
     match words.find(|w| w.contains(|c: char| c.is_ascii_digit())) {
-        Some(_) => !words.next().is_some_and(|unit| {
-            matches!(
+        Some(number) => {
+            // The unit is joined to the number (`5km`) or is the next word.
+            let joined = number.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+            let unit = if joined.is_empty() {
+                words.next().unwrap_or("")
+            } else {
+                joined
+            };
+            !matches!(
                 unit.to_lowercase().as_str(),
                 "km" | "mi" | "miles" | "kilometers" | "kilometres"
             )
-        }),
+        }
         None => v.contains(','),
     }
 }

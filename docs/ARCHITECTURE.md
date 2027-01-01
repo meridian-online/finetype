@@ -54,6 +54,7 @@ flowchart TB
 | **Feature and value rules (Sharpen)** | `feature_sharpen()` then `value_sharpen()`: rules on the label, the confidence and what the values look like, such as leading zeros or the shape of a decimal. |
 | **Format reading (Sharpen)** | `datetime_format_refinement()` and `structured_string_refinement()` read a delimited timestamp or a structured string from the values and name its exact type, including types the model does not predict. |
 | **Header hints and guards (Sharpen)** | `apply_header_sharpen()` applies the header-hint table, then `apply_post_sharpen_guards()` checks the label it produced, check digits and code lists included. Both are skipped when there is no header. |
+| **Value support (Sharpen)** | `specific_type_support()` checks eleven specific types, such as an address, a country or an EU VAT number, against the values, with or without a header. A label they do not support falls back to a generic type. What counts as support is in `docs/REAL_FILE_LOOP.md`. |
 | **Locale** | `detect_locale_from_validation()` picks the locale whose patterns the values pass. It is reported beside the type and is not part of the label. |
 | **Veto and missing values** | `ColumnClassifier::profile_column()` sets `NA` aside in a column of numbers or dates, then checks the values against the label's own rule. A label they contradict is replaced by the plain type their shape fits, or by `unknown`. `finetype profile` and the DuckDB extension's two aggregates all take their label from it. `finetype infer` does not. |
 | **Profile** | CSV/Parquet parsing with null detection, then column-mode inference on each column. A value is missing when it is NULL (an empty CSV cell, or a Parquet NULL), and when it is the literal `NA` in a column whose other values are numbers or dates. Anywhere else `NA` is kept as a value, because it is North America's continent code and Namibia's country code. The column is typed on its other values: when that type is stored as a number, date, time or timestamp, or every other value is a plain number, the `NA` cells count as missing in every output, and the datapackage output declares `missingValues: ["", "NA"]` on that field (never on the whole schema, where it would cover the continent column too). The cost is that a number column using `NA` as a real code loses it. The other null-like strings (`N/A`, `null`, `None`) are always values, and so is `NA` in a column of nothing but `NA` or of flags written as words (`TRUE`/`FALSE`, `Y`/`N`); a 0/1 flag column is numbers, so its `NA` is missing. `validate` and the extension's `finetype_validate` apply the same test, taking the type from the schema's `x-finetype-label`; the rule lives in `finetype_core::missing`, whose label table a test compares with `labels/`. |
@@ -260,7 +261,8 @@ Vector of strings + header → single column type:
 3. Sharpen post-processing (no neural inference), in `run_sharpen()`:
    - `feature_sharpen()`: rules on label + `ColumnFeatures`
    - `value_sharpen()`: rules on label + values + confidence
-   - `apply_header_sharpen()`: hardcoded header-hint table matching
+   - `apply_header_sharpen()`: hardcoded header-hint table matching, then `apply_post_sharpen_guards()`; both need a header
+   - `specific_type_support()`: refuses eleven specific types the values do not support, header or not
 4. Post-hoc locale detection via `validation_by_locale` patterns
 
 Key implementation files: `column/mod.rs` (Sharpen rules + pipeline), `column/header_sharpen.rs` (the header-hint table).

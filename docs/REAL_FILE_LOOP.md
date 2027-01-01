@@ -117,11 +117,11 @@ Before round 7, the open errors were sorted by cause, as rule 5 asks. The held-o
 
 ## What counts as support
 
-The model can state a specific type with high confidence on values that could not be that type, so a confidence cut-off does not help. The checks of round 8, in `crates/finetype-model/src/column/support.rs`, ask for evidence in the values. A column without it falls back to the generic type its values fit: a plain number, `numeric_code`, `alphanumeric_id`, `word` or `plain_text`. They only demote, run after every other Sharpen rule, and need at least three values. They also run on a column with no header, which the rules before them skip; such a column has no header to keep a city or country the lists miss.
+The model can state a specific type with high confidence on values that could not be that type, so a confidence cut-off does not help. The checks of round 8, in `crates/finetype-model/src/column/support.rs`, ask for evidence in the values. A column without it falls back to the generic type its values fit: a plain number, `numeric_code`, `alphanumeric_id`, `word` or `plain_text`. They only demote, and need at least three values. They run after the header hints and guards; only the compact-date and username rules follow, and neither restores a refused label. They also run on a column with no header, which the hints and guards skip; such a column has no header to keep a city or country the lists miss.
 
 | Type | The label stands when |
 |---|---|
-| `full_address` | half the values hold a number that is not a distance (`31 km NW of`), or parts set apart by commas; text in non-Latin scripts is not judged |
+| `full_address` | half the values hold a number that is not a distance (`31 km NW of`, `5km NE of`), or parts set apart by commas; text in non-Latin scripts is not judged |
 | `postal_code` | half the values fit some country's format |
 | `city` | a third of the distinct values are listed places, or the header says city, town or similar |
 | `country` | half the distinct values are names of countries or short forms (`USA`), from `labels/sets/country_names.txt`, or the header says country |
@@ -133,7 +133,7 @@ The model can state a specific type with high confidence on values that could no
 | `month_name` | half the values hold a letter |
 | `boolean.terms` | at most one value, beyond marks for a missing answer, is not a boolean word |
 
-Three of these have no list or format to check against, so what counts is a judgement:
+For three of these no list or format settles the question, so what counts is a judgement:
 
 - **Addresses** need a number or commas, because a name of a place or a street has neither. An address written as a building name alone loses its type.
 - **People's names** are only refused for the species shape. A column mixing people and businesses still reads as people.

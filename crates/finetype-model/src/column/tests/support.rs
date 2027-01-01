@@ -69,6 +69,15 @@ fn a_full_address_needs_a_number_or_parts() {
                 PLAIN_TEXT,
             ),
             (
+                "place",
+                &[
+                    "5km NE of The Geysers, California",
+                    "10mi S of Reno, Nevada",
+                    "2.5km W of Cobb, California",
+                ],
+                PLAIN_TEXT,
+            ),
+            (
                 "street",
                 &["EAGLE WAY", "PASTON ROAD", "CHURCH LANE"],
                 PLAIN_TEXT,
@@ -83,6 +92,10 @@ fn a_full_address_needs_a_number_or_parts() {
                     "789 Rue de Rivoli, 75004 Paris",
                     "Hyde Park, London",
                 ],
+            ),
+            (
+                "location",
+                &["10B Mill Road", "221b Baker Street", "5 King Street"],
             ),
             (
                 "location",
