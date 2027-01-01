@@ -3708,10 +3708,12 @@ datetime.date.dmy_dash_abbrev_short:
 datetime.date.mdy_short_slash:
   title: MDY Short Date (slash, 2-digit year)
   description: >
-    A month-first date with slashes and a two-digit year, such as 01/15/24.
-    You'll meet it in US spreadsheets, where Excel writes short dates this way.
+    A month-first date with slashes and a two-digit year, such as 01/15/24 or
+    8/3/11. You'll meet it in US spreadsheets and exports.
 
-    Month/Day/ShortYear with slash separators. Excel US short date format.
+    Month/Day/ShortYear with slash separators, the month and day zero-padded or
+    not. In the Unicode CLDR locale data the short date pattern for US English
+    (en) is M/d/yy, which writes single-digit months and days without a zero.
     Ambiguous with dmy_short_slash when day <= 12.
   designation: universal
   locales: [UNIVERSAL]
@@ -3727,8 +3729,8 @@ datetime.date.mdy_short_slash:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{2}$"
-    minLength: 8
+    pattern: "^(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\\d|3[01])/\\d{2}$"
+    minLength: 6
     maxLength: 8
   tier: [DATE, date]
   aliases: []
@@ -3737,18 +3739,24 @@ datetime.date.mdy_short_slash:
     - "12/31/23"
     - "06/01/00"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR US English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en/ca-gregorian.json"
   notes: >
-    New in format coverage expansion. Excel US short date. Ambiguous with
-    dmy_short_slash — resolved by column-mode inference.
+    New in format coverage expansion. Accepts unpadded single-digit month or
+    day, matching DuckDB strptime. Ambiguous with dmy_short_slash when day <= 12:
+    datetime_format_refinement settles the order from the whole column when one
+    value has a field over 12.
 
 datetime.date.dmy_short_slash:
   title: DMY Short Date (slash, 2-digit year)
   description: >
-    A day-first date with slashes and a two-digit year, such as 15/01/24. You'll
-    meet it in British and European spreadsheets.
+    A day-first date with slashes and a two-digit year, such as 15/01/24 or
+    3/8/11. You'll meet it in Australian and European spreadsheets.
 
-    Day/Month/ShortYear with slash separators. Excel EU short date format.
+    Day/Month/ShortYear with slash separators, the day and month zero-padded or
+    not. In the Unicode CLDR locale data the short date pattern is d/M/yy for
+    Australian English (en-AU) and Spanish (es), and dd/MM/yy for Italian (it).
     Ambiguous with mdy_short_slash when day <= 12.
   designation: universal
   locales: [UNIVERSAL]
@@ -3764,8 +3772,8 @@ datetime.date.dmy_short_slash:
   decompose: null
   validation:
     type: string
-    pattern: "^\\d{2}/\\d{2}/\\d{2}$"
-    minLength: 8
+    pattern: "^(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/\\d{2}$"
+    minLength: 6
     maxLength: 8
   tier: [DATE, date]
   aliases: []
@@ -3774,10 +3782,16 @@ datetime.date.dmy_short_slash:
     - "31/12/23"
     - "01/06/00"
   icon: calendar
-  references: null
+  references:
+    - title: "Unicode CLDR Australian English Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/en-AU/ca-gregorian.json"
+    - title: "Unicode CLDR Italian Gregorian date formats"
+      link: "https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-dates-full/main/it/ca-gregorian.json"
   notes: >
-    New in format coverage expansion. Excel EU short date. Ambiguous with
-    mdy_short_slash — resolved by column-mode inference.
+    New in format coverage expansion. Accepts unpadded single-digit day or
+    month, matching DuckDB strptime. Ambiguous with mdy_short_slash when day <=
+    12: datetime_format_refinement settles the order from the whole column when
+    one value has a field over 12.
 
 datetime.date.dmy_short_dot:
   title: DMY Short Date (dot, 2-digit year)

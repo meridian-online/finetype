@@ -20,7 +20,8 @@
 //!   `*_micros*`. A column mixing fractional and non-fractional values (e.g. millis and
 //!   plain seconds) still clears no single format at threshold and asserts nothing.
 //! - **Column-wide locale disambiguation:** Pass 2 resolves two-sided slash/dash dates
-//!   (`dmy_slash`/`mdy_slash`, `dmy_dash`/`mdy_dash`), and Pass 3 resolves single-sided
+//!   (`dmy_slash`/`mdy_slash`, `dmy_short_slash`/`mdy_short_slash`,
+//!   `dmy_dash`/`mdy_dash`), and Pass 3 resolves single-sided
 //!   regional slash/dash timestamps (`dmy_hm`, `mdy_24h`, `dmy_dash_24h`,
 //!   `mdy_12h_seconds`, `mdy_12h`), both requiring at least one value with a field above
 //!   12 and zero contradictions so locale is never guessed.
@@ -33,8 +34,9 @@
 //! Bare-integer formats (epoch seconds/millis/…, a 4-digit year) are reported with
 //! `delimited = false`: a 10-digit integer is honestly epoch-or-id-or-phone, so the
 //! caller asserts those ONLY when the model already predicted a `datetime.*` leaf
-//! (corroboration). This module reports the reading; the corroboration gate lives at the
-//! call site.
+//! (corroboration). Two-digit-year slash dates are reported the same way: three short
+//! numbers joined by slashes (`10/15/12`) are also scores and ratios. This module reports
+//! the reading; the corroboration gate lives at the call site.
 
 use regex::Regex;
 use std::sync::OnceLock;
@@ -46,8 +48,8 @@ pub struct DetectedDatetime {
     pub leaf: &'static str,
     /// `true` when the format carries unambiguous datetime separators (delimiters / `T` /
     /// offset / letters). A delimited reading is safe to assert regardless of the model's
-    /// prediction. `false` for bare-integer formats (epoch, year), which the caller must
-    /// gate on a corroborating `datetime.*` model prediction.
+    /// prediction. `false` for bare-integer formats (epoch, year) and two-digit-year slash
+    /// dates, which the caller must gate on a corroborating `datetime.*` model prediction.
     pub delimited: bool,
 }
 
@@ -415,6 +417,8 @@ fn matches(fmt: &Format, value: &str) -> bool {
 /// (evidence for both) — we never guess locale.
 struct AmbiguousFamily {
     re: Regex,
+    /// See [`DetectedDatetime::delimited`].
+    delimited: bool,
     /// leaf when field 1 is the day (day-first)
     day_first_leaf: &'static str,
     /// leaf when field 2 is the day (month-first)
@@ -427,11 +431,19 @@ fn ambiguous_families() -> &'static [AmbiguousFamily] {
         vec![
             AmbiguousFamily {
                 re: Regex::new(r"^(\d{2})/(\d{2})/(\d{4})$").unwrap(),
+                delimited: true,
                 day_first_leaf: "datetime.date.dmy_slash",
                 month_first_leaf: "datetime.date.mdy_slash",
             },
             AmbiguousFamily {
+                re: Regex::new(r"^(\d{1,2})/(\d{1,2})/(\d{2})$").unwrap(),
+                delimited: false,
+                day_first_leaf: "datetime.date.dmy_short_slash",
+                month_first_leaf: "datetime.date.mdy_short_slash",
+            },
+            AmbiguousFamily {
                 re: Regex::new(r"^(\d{2})-(\d{2})-(\d{4})$").unwrap(),
+                delimited: true,
                 day_first_leaf: "datetime.date.dmy_dash",
                 month_first_leaf: "datetime.date.mdy_dash",
             },
@@ -452,9 +464,9 @@ fn resolve_ambiguous(fam: &AmbiguousFamily, values: &[&str]) -> Option<&'static 
         };
         let f1 = n(&caps, 1);
         let f2 = n(&caps, 2);
-        let y = n(&caps, 3);
-        // Both fields must be a plausible day or month, year plausible.
-        if !ok_year4(y) || !(1..=31).contains(&f1) || !(1..=31).contains(&f2) {
+        // Both fields must be a plausible day or month, and a four-digit year plausible.
+        let ok_year = caps[3].len() == 2 || ok_year4(n(&caps, 3));
+        if !ok_year || !(1..=31).contains(&f1) || !(1..=31).contains(&f2) {
             continue;
         }
         matched += 1;
@@ -479,7 +491,7 @@ fn resolve_ambiguous(fam: &AmbiguousFamily, values: &[&str]) -> Option<&'static 
 /// Deterministically read a column's datetime format from its sample values.
 ///
 /// Returns `Some` when ≥95% of the non-null values parse as exactly one format. Delimited
-/// readings (`delimited = true`) are safe to assert unconditionally; bare-integer readings
+/// readings (`delimited = true`) are safe to assert unconditionally; the others
 /// (`delimited = false`) must be gated by the caller on a corroborating `datetime.*` model
 /// prediction. Returns `None` for empty, mixed, or non-datetime columns.
 pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDatetime> {
@@ -516,7 +528,7 @@ pub fn detect_datetime_format<S: AsRef<str>>(samples: &[S]) -> Option<DetectedDa
         if let Some(leaf) = resolve_ambiguous(fam, &values) {
             return Some(DetectedDatetime {
                 leaf,
-                delimited: true,
+                delimited: fam.delimited,
             });
         }
     }
@@ -1021,6 +1033,36 @@ mod tests {
         );
         // 7+ fraction digits stay unrecognised (DuckDB %f caps at 6).
         assert_eq!(det(&["2014-09-08T20:58:08.051000000"]), None);
+    }
+
+    #[test]
+    fn short_slash_dates_take_their_order_from_the_whole_column() {
+        for (column, want) in [
+            (vec!["8/3/11", "9/17/17"], "datetime.date.mdy_short_slash"),
+            (
+                vec!["08/03/11", "09/17/17"],
+                "datetime.date.mdy_short_slash",
+            ),
+            (vec!["3/8/11", "17/9/17"], "datetime.date.dmy_short_slash"),
+            (
+                vec!["03/08/11", "17/09/17"],
+                "datetime.date.dmy_short_slash",
+            ),
+        ] {
+            let d = det(&column).unwrap();
+            assert_eq!(d.leaf, want, "{column:?}");
+            // Three short numbers are not proof of a date, so the model must agree.
+            assert!(!d.delimited, "{column:?}");
+        }
+        for column in [
+            vec!["8/3/11", "9/7/17"],     // every field <= 12: order unknown
+            vec!["17/3/11", "9/17/17"],   // evidence for both orders
+            vec!["8/32/11", "0/17/17"],   // no such day or month
+            vec!["99/12/31", "98/11/30"], // year first
+            vec!["8/17/1", "9/17/2"],     // one-digit year
+        ] {
+            assert_eq!(det(&column), None, "{column:?}");
+        }
     }
 
     #[test]

@@ -1488,8 +1488,11 @@ impl ColumnClassifier {
     /// model relocates it to — ac-2 destination drift). EXACTLY-ONE-MATCH gate: never
     /// guess on overlap; if two eligible leaves both validate, defer (the common
     /// overlaps — ip_v4 vs ip_v4_with_port, json vs json_array — are mutually
-    /// exclusive in practice, so this rarely costs recall). Value-based (decision
-    /// 0048); RHH-disableable.
+    /// exclusive in practice, so this rarely costs recall).
+    ///
+    /// CONTINENT CODES are not conclusive, though the continent rule accepts them: a
+    /// column of `NA` is usually missing values, and one of `SA` a company suffix. Only
+    /// spelled-out names recover the leaf. Value-based (decision 0048); RHH-disableable.
     fn ceded_leaf_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
         if rhh::is_disabled("ceded_leaf_recovery") {
             return;
@@ -1506,6 +1509,9 @@ impl ColumnClassifier {
             .iter()
             .copied()
             .filter(|leaf| *leaf != result.label.as_str())
+            .filter(|leaf| {
+                *leaf != "geography.location.continent" || !holds_two_letter_codes(sample)
+            })
             .filter(|leaf| label_validates_sample(tax, leaf, sample));
         let Some(leaf) = matches.next() else {
             return;

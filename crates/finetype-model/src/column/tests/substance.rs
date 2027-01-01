@@ -563,6 +563,51 @@ fn ceded_leaf_recovery_promotes_a_list_one_currency_column() {
     );
 }
 
+/// Continent codes pass the continent rule, but only the model may choose the type
+/// for them: `NA` is often a missing value, `SA` a company suffix, and `AS`/`AF`/`SA`
+/// are countries too. Spelled-out names still recover the leaf.
+#[test]
+fn ceded_leaf_recovery_does_not_choose_continent_from_codes() {
+    const CONTINENT: &str = "geography.location.continent";
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(shipped_taxonomy());
+    let settle = |header: &str, values: &[&str], sense: &str| {
+        let values: Vec<String> = values
+            .iter()
+            .cycle()
+            .take(40)
+            .map(|v| v.to_string())
+            .collect();
+        cc.compose_from_sense(header, &values, sense, 0.95)
+            .unwrap()
+            .label
+    };
+    let word = "representation.text.word";
+    for (header, values, sense) in [
+        ("notes", &["NA"][..], word),
+        ("legal_form", &["SA"][..], word),
+        ("status", &["NA", "AS", "OC"][..], word),
+        (
+            "country",
+            &["SA", "AF", "AS"][..],
+            "geography.location.country_code",
+        ),
+    ] {
+        assert_ne!(
+            settle(header, values, sense),
+            CONTINENT,
+            "{header}: {values:?}"
+        );
+    }
+    let codes = ["NA", "EU", "AS", "AF", "SA", "OC", "AN"];
+    assert_eq!(settle("continent", &codes, CONTINENT), CONTINENT);
+    assert_eq!(
+        settle("area", &["Europe", "Asia", "North America"], word),
+        CONTINENT
+    );
+}
+
 #[test]
 fn ceded_leaf_recovery_declines_non_validating_values() {
     // Same eligible leaf (uuid), but the values are NOT uuids — recovery must NOT fire

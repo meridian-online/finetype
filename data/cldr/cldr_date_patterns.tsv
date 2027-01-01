@@ -27,15 +27,15 @@ de-CH	short	dd.MM.yy	dd.MM.yy	datetime.date.dmy_short_dot	DMY dot
 de-CH	medium	dd.MM.y	dd.MM.y	datetime.date.dmy_dot	DMY dot
 de-CH	long	d. MMMM y	d. MMMM y	datetime.date.long_full_month	full month
 de-CH	full	EEEE, d. MMMM y	EEEE, d. MMMM y	datetime.date.weekday_full_month	weekday + full month
-el	short	d/M/yy	d/M/yy		DMY slash
+el	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 el	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 el	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 el	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-en	short	M/d/yy	M/d/yy		MDY slash
+en	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-en-AU	short	d/M/yy	d/M/yy		DMY slash
+en-AU	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 en-AU	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-AU	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-AU	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -59,15 +59,15 @@ en-ZA	short	y/MM/dd	y/MM/dd	datetime.date.ymd_slash	YMD slash
 en-ZA	medium	dd MMM y	dd MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-ZA	long	dd MMMM y	dd MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-ZA	full	EEEE, dd MMMM y	EEEE, dd MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-es	short	d/M/yy	d/M/yy		DMY slash
+es	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-AR	short	d/M/yy	d/M/yy		DMY slash
+es-AR	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-AR	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-AR	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-AR	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-CO	short	d/MM/yy	d/MM/yy		DMY slash padded
+es-CO	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 es-CO	medium	d/MM/y	d/MM/y		DMY slash padded
 es-CO	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-CO	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -87,7 +87,7 @@ fr	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 fr	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 fr	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 fr	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-fr-BE	short	d/MM/yy	d/MM/yy		DMY slash padded
+fr-BE	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 fr-BE	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 fr-BE	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 fr-BE	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
@@ -207,7 +207,7 @@ agq	short	d/M/y	d/M/y		DMY slash
 agq	medium	d MMM, y	d MMM, y		abbreviated month
 agq	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 agq	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-ak	short	M/d/yy	M/d/yy		MDY slash
+ak	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ak	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ak	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ak	full	EEE, MMMM d, y	EEE, MMMM d, y		weekday + full month (alt)
@@ -347,7 +347,7 @@ asa	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 asa	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 asa	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 asa	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-ast	short	d/M/yy	d/M/yy		DMY slash
+ast	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ast	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ast	long	d MMMM 'de' y	d MMMM y		full month
 ast	full	EEEE, d MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -387,7 +387,7 @@ bal-Arab	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 bal-Arab	medium	y MMM d	y MMM d		abbreviated month
 bal-Arab	long	y MMMM d	y MMMM d		full month
 bal-Arab	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-bal-Latn	short	d/M/yy	d/M/yy		DMY slash
+bal-Latn	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 bal-Latn	medium	d MMM, y	d MMM, y		abbreviated month
 bal-Latn	long	d MMMM, y	d MMMM, y		full month
 bal-Latn	full	dd,MM,y	dd,MM,y		DMY comma
@@ -459,11 +459,11 @@ bm-Nkoo	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 bm-Nkoo	medium	y MMM d	y MMM d		abbreviated month
 bm-Nkoo	long	y MMMM d	y MMMM d		full month
 bm-Nkoo	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-bn	short	d/M/yy	d/M/yy		DMY slash
+bn	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 bn	medium	d MMM, y	d MMM, y		abbreviated month
 bn	long	d MMMM, y	d MMMM, y		full month
 bn	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-bn-IN	short	d/M/yy	d/M/yy		DMY slash
+bn-IN	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 bn-IN	medium	d MMM, y	d MMM, y		abbreviated month
 bn-IN	long	d MMMM, y	d MMMM, y		full month
 bn-IN	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -503,23 +503,23 @@ byn	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 byn	medium	y MMM d	y MMM d		abbreviated month
 byn	long	y MMMM d	y MMMM d		full month
 byn	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ca	short	d/M/yy	d/M/yy		DMY slash
+ca	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ca	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ca	long	d MMMM 'del' y	d MMMM y		full month
 ca	full	EEEE, d MMMM 'del' y	EEEE, d MMMM y		weekday + full month
-ca-AD	short	d/M/yy	d/M/yy		DMY slash
+ca-AD	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ca-AD	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ca-AD	long	d MMMM 'del' y	d MMMM y		full month
 ca-AD	full	EEEE, d MMMM 'del' y	EEEE, d MMMM y		weekday + full month
-ca-ES-valencia	short	d/M/yy	d/M/yy		DMY slash
+ca-ES-valencia	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ca-ES-valencia	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ca-ES-valencia	long	d MMMM 'del' y	d MMMM y		full month
 ca-ES-valencia	full	EEEE, d MMMM 'del' y	EEEE, d MMMM y		weekday + full month
-ca-FR	short	d/M/yy	d/M/yy		DMY slash
+ca-FR	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ca-FR	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ca-FR	long	d MMMM 'del' y	d MMMM y		full month
 ca-FR	full	EEEE, d MMMM 'del' y	EEEE, d MMMM y		weekday + full month
-ca-IT	short	d/M/yy	d/M/yy		DMY slash
+ca-IT	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ca-IT	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ca-IT	long	d MMMM 'del' y	d MMMM y		full month
 ca-IT	full	EEEE, d MMMM 'del' y	EEEE, d MMMM y		weekday + full month
@@ -531,11 +531,11 @@ cch	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 cch	medium	y MMM d	y MMM d		abbreviated month
 cch	long	y MMMM d	y MMMM d		full month
 cch	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ccp	short	d/M/yy	d/M/yy		DMY slash
+ccp	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ccp	medium	d MMM, y	d MMM, y		abbreviated month
 ccp	long	d MMMM, y	d MMMM, y		full month
 ccp	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-ccp-IN	short	d/M/yy	d/M/yy		DMY slash
+ccp-IN	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ccp-IN	medium	d MMM, y	d MMM, y		abbreviated month
 ccp-IN	long	d MMMM, y	d MMMM, y		full month
 ccp-IN	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -543,7 +543,7 @@ ce	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 ce	medium	y MMM d	y MMM d		abbreviated month
 ce	long	y MMMM d	y MMMM d		full month
 ce	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ceb	short	M/d/yy	M/d/yy		MDY slash
+ceb	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ceb	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ceb	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ceb	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -555,7 +555,7 @@ cho	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 cho	medium	y MMM d	y MMM d		abbreviated month
 cho	long	y MMMM d	y MMMM d		full month
 cho	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-chr	short	M/d/yy	M/d/yy		MDY slash
+chr	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 chr	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 chr	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 chr	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -619,7 +619,7 @@ dje	short	d/M/y	d/M/y		DMY slash
 dje	medium	d MMM, y	d MMM, y		abbreviated month
 dje	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 dje	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-doi	short	d/M/yy	d/M/yy		DMY slash
+doi	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 doi	medium	d, MMM y	d, MMM y		abbreviated month
 doi	long	d, MMMM y	d, MMMM y		full month
 doi	full	EEEE, d, MMMM y	EEEE, d, MMMM y		weekday + full month
@@ -647,19 +647,19 @@ ebu	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 ebu	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ebu	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ebu	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-ee	short	M/d/yy	M/d/yy		MDY slash
+ee	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ee	medium	MMM d 'lia', y	MMM d , y		abbreviated month
 ee	long	MMMM d 'lia' y	MMMM d y		full month
 ee	full	EEEE, MMMM d 'lia' y	EEEE, MMMM d y		weekday + full month
-ee-TG	short	M/d/yy	M/d/yy		MDY slash
+ee-TG	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ee-TG	medium	MMM d 'lia', y	MMM d , y		abbreviated month
 ee-TG	long	MMMM d 'lia' y	MMMM d y		full month
 ee-TG	full	EEEE, MMMM d 'lia' y	EEEE, MMMM d y		weekday + full month
-el-CY	short	d/M/yy	d/M/yy		DMY slash
+el-CY	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 el-CY	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 el-CY	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 el-CY	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-el-polyton	short	d/M/yy	d/M/yy		DMY slash
+el-polyton	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 el-polyton	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 el-polyton	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 el-polyton	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
@@ -683,7 +683,7 @@ en-AI	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-AI	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-AI	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-AI	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-AS	short	M/d/yy	M/d/yy		MDY slash
+en-AS	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-AS	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-AS	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-AS	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -699,7 +699,7 @@ en-BE	short	dd/MM/yy	dd/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 en-BE	medium	dd MMM y	dd MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-BE	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-BE	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-BI	short	M/d/yy	M/d/yy		MDY slash
+en-BI	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-BI	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-BI	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-BI	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -803,7 +803,7 @@ en-GM	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-GM	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-GM	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-GM	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-GU	short	M/d/yy	M/d/yy		MDY slash
+en-GU	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-GU	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-GU	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-GU	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -875,7 +875,7 @@ en-MG	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-MG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-MG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-MG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-MH	short	M/d/yy	M/d/yy		MDY slash
+en-MH	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-MH	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-MH	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-MH	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -883,7 +883,7 @@ en-MO	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-MO	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-MO	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-MO	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-MP	short	M/d/yy	M/d/yy		MDY slash
+en-MP	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-MP	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-MP	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-MP	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -939,7 +939,7 @@ en-PG	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-PG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-PG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-PG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-PH	short	M/d/yy	M/d/yy		MDY slash
+en-PH	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-PH	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-PH	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-PH	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -951,7 +951,7 @@ en-PN	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-PN	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-PN	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-PN	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-PR	short	M/d/yy	M/d/yy		MDY slash
+en-PR	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-PR	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-PR	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-PR	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -979,7 +979,7 @@ en-SE	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 en-SE	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-SE	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-SE	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-SG	short	d/M/yy	d/M/yy		DMY slash
+en-SG	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 en-SG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-SG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-SG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -1039,7 +1039,7 @@ en-UG	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-UG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-UG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-UG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-UM	short	M/d/yy	M/d/yy		MDY slash
+en-UM	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-UM	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-UM	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-UM	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -1051,7 +1051,7 @@ en-VG	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 en-VG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 en-VG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 en-VG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-en-VI	short	M/d/yy	M/d/yy		MDY slash
+en-VI	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 en-VI	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 en-VI	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 en-VI	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -1075,19 +1075,19 @@ eo	short	yy-MM-dd	yy-MM-dd	datetime.date.short_ymd	YMD dash
 eo	medium	y-MMM-dd	y-MMM-dd		abbreviated month
 eo	long	y-MMMM-dd	y-MMMM-dd		full month
 eo	full	EEEE, 'la' d-'a' 'de' MMMM y	EEEE, d- MMMM y		weekday + full month
-es-419	short	d/M/yy	d/M/yy		DMY slash
+es-419	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-419	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-419	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-419	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-BO	short	d/M/yy	d/M/yy		DMY slash
+es-BO	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-BO	medium	d MMM 'de' y	d MMM y		abbreviated month
 es-BO	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-BO	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-BR	short	d/M/yy	d/M/yy		DMY slash
+es-BR	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-BR	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-BR	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-BR	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-BZ	short	d/M/yy	d/M/yy		DMY slash
+es-BZ	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-BZ	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-BZ	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-BZ	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -1095,43 +1095,43 @@ es-CL	short	dd-MM-yy	dd-MM-yy	datetime.date.short_dmy	DMY dash
 es-CL	medium	dd-MM-y	dd-MM-y	datetime.date.dmy_dash	DMY dash
 es-CL	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-CL	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-CR	short	d/M/yy	d/M/yy		DMY slash
+es-CR	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-CR	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-CR	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-CR	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-CU	short	d/M/yy	d/M/yy		DMY slash
+es-CU	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-CU	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-CU	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-CU	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-DO	short	d/M/yy	d/M/yy		DMY slash
+es-DO	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-DO	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-DO	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-DO	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-EA	short	d/M/yy	d/M/yy		DMY slash
+es-EA	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-EA	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-EA	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-EA	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-EC	short	d/M/yy	d/M/yy		DMY slash
+es-EC	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-EC	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-EC	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-EC	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-GQ	short	d/M/yy	d/M/yy		DMY slash
+es-GQ	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-GQ	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-GQ	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-GQ	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-GT	short	d/MM/yy	d/MM/yy		DMY slash padded
+es-GT	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 es-GT	medium	d/MM/y	d/MM/y		DMY slash padded
 es-GT	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-GT	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-HN	short	d/M/yy	d/M/yy		DMY slash
+es-HN	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-HN	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-HN	long	dd 'de' MMMM 'de' y	dd MMMM y		full month
 es-HN	full	EEEE dd 'de' MMMM 'de' y	EEEE dd MMMM y		weekday + full month
-es-IC	short	d/M/yy	d/M/yy		DMY slash
+es-IC	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-IC	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-IC	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-IC	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-NI	short	d/M/yy	d/M/yy		DMY slash
+es-NI	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-NI	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-NI	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-NI	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -1139,11 +1139,11 @@ es-PA	short	MM/dd/yy	MM/dd/yy	datetime.date.mdy_short_slash	MDY slash padded
 es-PA	medium	MM/dd/y	MM/dd/y	datetime.date.mdy_slash	MDY slash padded
 es-PA	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-PA	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-PE	short	d/MM/yy	d/MM/yy		DMY slash padded
+es-PE	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 es-PE	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-PE	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-PE	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-PH	short	d/M/yy	d/M/yy		DMY slash
+es-PH	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-PH	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-PH	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-PH	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -1151,11 +1151,11 @@ es-PR	short	MM/dd/yy	MM/dd/yy	datetime.date.mdy_short_slash	MDY slash padded
 es-PR	medium	MM/dd/y	MM/dd/y	datetime.date.mdy_slash	MDY slash padded
 es-PR	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-PR	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-PY	short	d/M/yy	d/M/yy		DMY slash
+es-PY	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-PY	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-PY	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-PY	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-SV	short	d/M/yy	d/M/yy		DMY slash
+es-SV	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-SV	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-SV	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-SV	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -1163,11 +1163,11 @@ es-US	short	d/M/y	d/M/y		DMY slash
 es-US	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-US	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-US	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-UY	short	d/M/yy	d/M/yy		DMY slash
+es-UY	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-UY	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-UY	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-UY	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-es-VE	short	d/M/yy	d/M/yy		DMY slash
+es-VE	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 es-VE	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 es-VE	long	d 'de' MMMM 'de' y	d MMMM y		full month
 es-VE	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
@@ -1287,7 +1287,7 @@ ff-Latn-SL	short	d/M/y	d/M/y		DMY slash
 ff-Latn-SL	medium	d MMM, y	d MMM, y		abbreviated month
 ff-Latn-SL	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ff-Latn-SL	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-fil	short	M/d/yy	M/d/yy		MDY slash
+fil	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 fil	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 fil	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 fil	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -1523,7 +1523,7 @@ gsw-LI	short	dd.MM.yy	dd.MM.yy	datetime.date.dmy_short_dot	DMY dot
 gsw-LI	medium	dd.MM.y	dd.MM.y	datetime.date.dmy_dot	DMY dot
 gsw-LI	long	d. MMMM y	d. MMMM y	datetime.date.long_full_month	full month
 gsw-LI	full	EEEE, d. MMMM y	EEEE, d. MMMM y	datetime.date.weekday_full_month	weekday + full month
-gu	short	d/M/yy	d/M/yy		DMY slash
+gu	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 gu	medium	d MMM, y	d MMM, y		abbreviated month
 gu	long	d MMMM, y	d MMMM, y		full month
 gu	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -1535,7 +1535,7 @@ gv	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 gv	medium	y MMM d	y MMM d		abbreviated month
 gv	long	y MMMM d	y MMMM d		full month
 gv	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ha	short	d/M/yy	d/M/yy		DMY slash
+ha	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ha	medium	d MMM, y	d MMM, y		abbreviated month
 ha	long	d MMMM, y	d MMMM, y		full month
 ha	full	EEEE d MMMM, y	EEEE d MMMM, y		weekday + full month
@@ -1547,11 +1547,11 @@ ha-Arab-SD	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 ha-Arab-SD	medium	y MMM d	y MMM d		abbreviated month
 ha-Arab-SD	long	y MMMM d	y MMMM d		full month
 ha-Arab-SD	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ha-GH	short	d/M/yy	d/M/yy		DMY slash
+ha-GH	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ha-GH	medium	d MMM, y	d MMM, y		abbreviated month
 ha-GH	long	d MMMM, y	d MMMM, y		full month
 ha-GH	full	EEEE d MMMM, y	EEEE d MMMM, y		weekday + full month
-ha-NE	short	d/M/yy	d/M/yy		DMY slash
+ha-NE	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ha-NE	medium	d MMM, y	d MMM, y		abbreviated month
 ha-NE	long	d MMMM, y	d MMMM, y		full month
 ha-NE	full	EEEE d MMMM, y	EEEE d MMMM, y		weekday + full month
@@ -1562,7 +1562,7 @@ he	short	d.M.y	d.M.y		DMY dot
 he	medium	d בMMM y	d בMMM y		abbreviated month
 he	long	d בMMMM y	d בMMMM y		full month
 he	full	EEEE, d בMMMM y	EEEE, d בMMMM y		weekday + full month
-hi	short	d/M/yy	d/M/yy		DMY slash
+hi	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 hi	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 hi	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 hi	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -1602,7 +1602,7 @@ ie	short	d.M.yy	d.M.yy		DMY dot
 ie	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ie	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ie	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-ig	short	d/M/yy	d/M/yy		DMY slash
+ig	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ig	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ig	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ig	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -1734,11 +1734,11 @@ kln	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 kln	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kln	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kln	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-km	short	d/M/yy	d/M/yy		DMY slash
+km	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 km	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 km	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 km	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-kn	short	d/M/yy	d/M/yy		DMY slash
+kn	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kn	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 kn	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 kn	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -1762,15 +1762,15 @@ kpe-GN	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 kpe-GN	medium	y MMM d	y MMM d		abbreviated month
 kpe-GN	long	y MMMM d	y MMMM d		full month
 kpe-GN	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ks	short	M/d/yy	M/d/yy		MDY slash
+ks	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ks	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ks	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ks	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-ks-Arab	short	M/d/yy	M/d/yy		MDY slash
+ks-Arab	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ks-Arab	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ks-Arab	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ks-Arab	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-ks-Deva	short	d/M/yy	d/M/yy		DMY slash
+ks-Deva	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ks-Deva	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ks-Deva	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ks-Deva	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -1794,27 +1794,27 @@ kw	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 kw	medium	y MMM d	y MMM d		abbreviated month
 kw	long	y MMMM d	y MMMM d		full month
 kw	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-kxv	short	d/M/yy	d/M/yy		DMY slash
+kxv	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kxv	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kxv	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kxv	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-kxv-Deva	short	d/M/yy	d/M/yy		DMY slash
+kxv-Deva	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kxv-Deva	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kxv-Deva	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kxv-Deva	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-kxv-Latn	short	d/M/yy	d/M/yy		DMY slash
+kxv-Latn	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kxv-Latn	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kxv-Latn	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kxv-Latn	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-kxv-Orya	short	d/M/yy	d/M/yy		DMY slash
+kxv-Orya	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kxv-Orya	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kxv-Orya	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kxv-Orya	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-kxv-Telu	short	d/M/yy	d/M/yy		DMY slash
+kxv-Telu	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 kxv-Telu	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 kxv-Telu	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 kxv-Telu	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-ky	short	d/M/yy	d/M/yy		DMY slash
+ky	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ky	medium	y-'ж'., d-MMM	y-, d-MMM		abbreviated month
 ky	long	y-'ж'., d-MMMM	y-, d-MMMM		full month
 ky	full	y-'ж'., d-MMMM, EEEE	y-, d-MMMM, EEEE		weekday + full month
@@ -1838,7 +1838,7 @@ lij	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 lij	medium	y MMM d	y MMM d		abbreviated month
 lij	long	y MMMM d	y MMMM d		full month
 lij	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-lkt	short	M/d/yy	M/d/yy		MDY slash
+lkt	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 lkt	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 lkt	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 lkt	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -1894,7 +1894,7 @@ luy	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 luy	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 luy	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 luy	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-mai	short	d/M/yy	d/M/yy		DMY slash
+mai	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 mai	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 mai	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 mai	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -1946,7 +1946,7 @@ mk	short	d.M.yy	d.M.yy		DMY dot
 mk	medium	d.M.y 'г'.	d.M.y		DMY dot
 mk	long	d MMMM y 'г'.	d MMMM y		full month
 mk	full	EEEE, d MMMM y 'г'.	EEEE, d MMMM y		weekday + full month
-ml	short	d/M/yy	d/M/yy		DMY slash
+ml	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ml	medium	y, MMM d	y, MMM d		abbreviated month
 ml	long	y, MMMM d	y, MMMM d		full month
 ml	full	y, MMMM d, EEEE	y, MMMM d, EEEE		weekday + full month
@@ -1962,11 +1962,11 @@ mn-Mong-MN	short	y.MM.dd	y.MM.dd	datetime.date.ymd_dot	YMD dot (Hungarian style)
 mn-Mong-MN	medium	y.MM.dd	y.MM.dd	datetime.date.ymd_dot	YMD dot (Hungarian style)
 mn-Mong-MN	long	y ᠋ᠣᠨ ᠤMMMM᠎᠎ ᠤᠩ d	y ᠋ᠣᠨ ᠤMMMM᠎᠎ ᠤᠩ d		full month
 mn-Mong-MN	full	y ᠣᠨ ᠎᠎᠎ᠤ MMMM᠎᠎ᠢᠢᠨd. EEEE ᠋ᠭᠠᠷᠠᠭ	y ᠣᠨ ᠎᠎᠎ᠤ MMMM᠎᠎ᠢᠢᠨd. EEEE ᠋ᠭᠠᠷᠠᠭ		weekday + full month
-mni	short	d/M/yy	d/M/yy		DMY slash
+mni	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 mni	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 mni	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 mni	full	MMMM d, y, EEEE	MMMM d, y, EEEE		weekday + full month
-mni-Beng	short	d/M/yy	d/M/yy		DMY slash
+mni-Beng	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 mni-Beng	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 mni-Beng	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 mni-Beng	full	MMMM d, y, EEEE	MMMM d, y, EEEE		weekday + full month
@@ -1978,23 +1978,23 @@ moh	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 moh	medium	y MMM d	y MMM d		abbreviated month
 moh	long	y MMMM d	y MMMM d		full month
 moh	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-mr	short	d/M/yy	d/M/yy		DMY slash
+mr	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 mr	medium	d MMM, y	d MMM, y		abbreviated month
 mr	long	d MMMM, y	d MMMM, y		full month
 mr	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-ms	short	d/MM/yy	d/MM/yy		DMY slash padded
+ms	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ms	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-ms-Arab	short	d/MM/yy	d/MM/yy		DMY slash padded
+ms-Arab	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms-Arab	medium	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 ms-Arab	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms-Arab	full	EEEE، d MMMM y	EEEE، d MMMM y		weekday + full month
-ms-Arab-BN	short	d/MM/yy	d/MM/yy		DMY slash padded
+ms-Arab-BN	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms-Arab-BN	medium	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 ms-Arab-BN	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms-Arab-BN	full	dd MMMM y	dd MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
-ms-BN	short	d/MM/yy	d/MM/yy		DMY slash padded
+ms-BN	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms-BN	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ms-BN	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms-BN	full	dd MMMM y	dd MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
@@ -2002,7 +2002,7 @@ ms-ID	short	dd/MM/yy	dd/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms-ID	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ms-ID	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms-ID	full	EEEE, dd MMMM y	EEEE, dd MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-ms-SG	short	d/MM/yy	d/MM/yy		DMY slash padded
+ms-SG	short	d/MM/yy	d/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 ms-SG	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 ms-SG	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 ms-SG	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2018,7 +2018,7 @@ mus	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 mus	medium	y MMM d	y MMM d		abbreviated month
 mus	long	y MMMM d	y MMMM d		full month
 mus	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-my	short	d/M/yy	d/M/yy		DMY slash
+my	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 my	medium	y MMM d	y MMM d		abbreviated month
 my	long	y MMMM d	y MMMM d		full month
 my	full	y MMMM d EEEE	y MMMM d EEEE		weekday + full month
@@ -2126,15 +2126,15 @@ oc-ES	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 oc-ES	medium	y MMM d	y MMM d		abbreviated month
 oc-ES	long	y MMMM d	y MMMM d		full month
 oc-ES	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-om	short	M/d/yy	M/d/yy		MDY slash
+om	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 om	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 om	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 om	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-om-KE	short	M/d/yy	M/d/yy		MDY slash
+om-KE	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 om-KE	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 om-KE	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 om-KE	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-or	short	M/d/yy	M/d/yy		MDY slash
+or	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 or	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 or	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 or	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -2150,7 +2150,7 @@ osa	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 osa	medium	y MMM d	y MMM d		abbreviated month
 osa	long	y MMMM d	y MMMM d		full month
 osa	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-pa	short	d/M/yy	d/M/yy		DMY slash
+pa	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 pa	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 pa	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 pa	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2158,7 +2158,7 @@ pa-Arab	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 pa-Arab	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 pa-Arab	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 pa-Arab	full	EEEE, dd MMMM y	EEEE, dd MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-pa-Guru	short	d/M/yy	d/M/yy		DMY slash
+pa-Guru	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 pa-Guru	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 pa-Guru	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 pa-Guru	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2234,15 +2234,15 @@ pt-TL	short	dd/MM/yy	dd/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 pt-TL	medium	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 pt-TL	long	d 'de' MMMM 'de' y	d MMMM y		full month
 pt-TL	full	EEEE, d 'de' MMMM 'de' y	EEEE, d MMMM y		weekday + full month
-qu	short	d/M/yy	d/M/yy		DMY slash
+qu	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 qu	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 qu	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 qu	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-qu-BO	short	d/M/yy	d/M/yy		DMY slash
+qu-BO	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 qu-BO	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 qu-BO	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 qu-BO	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-qu-EC	short	d/M/yy	d/M/yy		DMY slash
+qu-EC	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 qu-EC	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 qu-EC	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 qu-EC	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -2314,7 +2314,7 @@ rwk	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 rwk	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 rwk	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 rwk	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-sa	short	d/M/yy	d/M/yy		DMY slash
+sa	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 sa	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 sa	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 sa	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2326,7 +2326,7 @@ saq	short	dd/MM/y	dd/MM/y	datetime.date.dmy_slash	DMY slash padded
 saq	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 saq	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 saq	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-sat	short	d/M/yy	d/M/yy		DMY slash
+sat	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 sat	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 sat	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 sat	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2334,7 +2334,7 @@ sat-Deva	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 sat-Deva	medium	y MMM d	y MMM d		abbreviated month
 sat-Deva	long	y MMMM d	y MMMM d		full month
 sat-Deva	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-sat-Olck	short	d/M/yy	d/M/yy		DMY slash
+sat-Olck	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 sat-Olck	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 sat-Olck	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 sat-Olck	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2358,7 +2358,7 @@ sd-Arab	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 sd-Arab	medium	y MMM d	y MMM d		abbreviated month
 sd-Arab	long	y MMMM d	y MMMM d		full month
 sd-Arab	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-sd-Deva	short	M/d/yy	M/d/yy		MDY slash
+sd-Deva	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 sd-Deva	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 sd-Deva	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 sd-Deva	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
@@ -2534,11 +2534,11 @@ st-LS	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 st-LS	medium	y MMM d	y MMM d		abbreviated month
 st-LS	long	y MMMM d	y MMMM d		full month
 st-LS	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-su	short	d/M/yy	d/M/yy		DMY slash
+su	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 su	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 su	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 su	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-su-Latn	short	d/M/yy	d/M/yy		DMY slash
+su-Latn	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 su-Latn	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 su-Latn	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 su-Latn	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2578,19 +2578,19 @@ szl	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 szl	medium	y MMM d	y MMM d		abbreviated month
 szl	long	y MMMM d	y MMMM d		full month
 szl	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ta	short	d/M/yy	d/M/yy		DMY slash
+ta	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ta	medium	d MMM, y	d MMM, y		abbreviated month
 ta	long	d MMMM, y	d MMMM, y		full month
 ta	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-ta-LK	short	d/M/yy	d/M/yy		DMY slash
+ta-LK	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ta-LK	medium	d MMM, y	d MMM, y		abbreviated month
 ta-LK	long	d MMMM, y	d MMMM, y		full month
 ta-LK	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-ta-MY	short	d/M/yy	d/M/yy		DMY slash
+ta-MY	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ta-MY	medium	d MMM, y	d MMM, y		abbreviated month
 ta-MY	long	d MMMM, y	d MMMM, y		full month
 ta-MY	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
-ta-SG	short	d/M/yy	d/M/yy		DMY slash
+ta-SG	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ta-SG	medium	d MMM, y	d MMM, y		abbreviated month
 ta-SG	long	d MMMM, y	d MMMM, y		full month
 ta-SG	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -2610,15 +2610,15 @@ tg	short	dd/MM/yy	dd/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 tg	medium	dd MMM y	dd MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 tg	long	dd MMMM y	dd MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 tg	full	EEEE, dd MMMM y	EEEE, dd MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
-th	short	d/M/yy	d/M/yy		DMY slash
+th	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 th	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 th	long	d MMMM G y	d MMMM G y		full month
 th	full	EEEEที่ d MMMM G y	EEEEที่ d MMMM G y		weekday + full month
-ti	short	M/d/yy	M/d/yy		MDY slash
+ti	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ti	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ti	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ti	full	EEEE፣ d MMMM y	EEEE፣ d MMMM y		weekday + full month
-ti-ER	short	M/d/yy	M/d/yy		MDY slash
+ti-ER	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 ti-ER	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 ti-ER	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 ti-ER	full	EEEE፣ d MMMM y	EEEE፣ d MMMM y		weekday + full month
@@ -2638,7 +2638,7 @@ tn-BW	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 tn-BW	medium	y MMM d	y MMM d		abbreviated month
 tn-BW	long	y MMMM d	y MMMM d		full month
 tn-BW	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-to	short	d/M/yy	d/M/yy		DMY slash
+to	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 to	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 to	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 to	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
@@ -2690,11 +2690,11 @@ und	short	y-MM-dd	y-MM-dd	datetime.date.iso	YMD dash
 und	medium	y MMM d	y MMM d		abbreviated month
 und	long	y MMMM d	y MMMM d		full month
 und	full	y MMMM d, EEEE	y MMMM d, EEEE		weekday + full month
-ur	short	d/M/yy	d/M/yy		DMY slash
+ur	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ur	medium	d MMM، y	d MMM، y		abbreviated month
 ur	long	d MMMM، y	d MMMM، y		full month
 ur	full	EEEE، d MMMM، y	EEEE، d MMMM، y		weekday + full month
-ur-IN	short	d/M/yy	d/M/yy		DMY slash
+ur-IN	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 ur-IN	medium	d MMM، y	d MMM، y		abbreviated month
 ur-IN	long	d MMMM، y	d MMMM، y		full month
 ur-IN	full	EEEE، d MMMM، y	EEEE، d MMMM، y		weekday + full month
@@ -2734,7 +2734,7 @@ vec	short	dd/MM/yy	dd/MM/yy	datetime.date.dmy_short_slash	DMY slash padded
 vec	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 vec	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 vec	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-vi	short	d/M/yy	d/M/yy		DMY slash
+vi	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 vi	medium	d MMM, y	d MMM, y		abbreviated month
 vi	long	d MMMM, y	d MMMM, y		full month
 vi	full	EEEE, d MMMM, y	EEEE, d MMMM, y		weekday + full month
@@ -2770,11 +2770,11 @@ wo	short	dd-MM-y	dd-MM-y	datetime.date.dmy_dash	DMY dash
 wo	medium	d MMM, y	d MMM, y		abbreviated month
 wo	long	d MMMM, y	d MMMM, y		full month
 wo	full	EEEE, d MMM, y	EEEE, d MMM, y		abbreviated month
-xh	short	M/d/yy	M/d/yy		MDY slash
+xh	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 xh	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 xh	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 xh	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month
-xnr	short	d/M/yy	d/M/yy		DMY slash
+xnr	short	d/M/yy	d/M/yy	datetime.date.dmy_short_slash	DMY slash
 xnr	medium	d MMM y	d MMM y	datetime.date.abbreviated_month,datetime.date.dmy_space_abbrev	abbreviated month
 xnr	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 xnr	full	EEEE, d MMMM y	EEEE, d MMMM y	datetime.date.weekday_full_month,datetime.date.weekday_dmy_full	weekday + full month
@@ -2818,7 +2818,7 @@ zgh	short	d/M/y	d/M/y		DMY slash
 zgh	medium	d MMM, y	d MMM, y		abbreviated month
 zgh	long	d MMMM y	d MMMM y	datetime.date.long_full_month,datetime.date.dmy_space_full	full month
 zgh	full	EEEE d MMMM y	EEEE d MMMM y	datetime.date.weekday_full_month	weekday + full month
-zu	short	M/d/yy	M/d/yy		MDY slash
+zu	short	M/d/yy	M/d/yy	datetime.date.mdy_short_slash	MDY slash
 zu	medium	MMM d, y	MMM d, y	datetime.date.abbreviated_month	abbreviated month
 zu	long	MMMM d, y	MMMM d, y	datetime.date.long_full_month	full month
 zu	full	EEEE, MMMM d, y	EEEE, MMMM d, y	datetime.date.weekday_full_month	weekday + full month

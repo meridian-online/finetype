@@ -127,9 +127,9 @@ names, at those widths (`Jan` for `%b`, `January` for `%B`), plus the day and th
 digits in Latin, since the names and digits a locale writes have their own tables below.
 
 A row can map to more than one type: `d MMM y` (`5 Jan 2024`) is accepted by both
-`abbreviated_month` and `dmy_space_abbrev`. A row can map to none: 1,218 of the 2,823 rows
-have an empty `finetype_types`, mostly unpadded numeric layouts (`d/M/y` writes `5/1/2024`,
-and `dmy_slash` requires two-digit day and month) and year-first named layouts
+`abbreviated_month` and `dmy_space_abbrev`. A row can map to none: 1,104 of the 2,823 rows
+have an empty `finetype_types`, mostly unpadded numeric layouts with a four-digit year (`d/M/y`
+writes `5/1/2024`, and `dmy_slash` requires two-digit day and month) and year-first named layouts
 (`y MMMM d`), and layouts with a word no type holds (`MMMM d 'lia' y`). 22 date types are written by some locale. Rerun the script after adding or
 changing a date type; it prints the per-type counts.
 

@@ -446,6 +446,15 @@ fn label_validates_sample(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool
     finetype_core::fast_path::sample_validates_label(tax, leaf, sample)
 }
 
+/// Whether more than a tenth of the sample's non-empty values are two characters long,
+/// the share of misses `label_validates_sample` allows. Keeps a column of continent codes
+/// from counting as conclusive evidence for the continent leaf.
+fn holds_two_letter_codes(sample: &[String]) -> bool {
+    let non_empty = non_empty_trimmed(sample);
+    let codes = non_empty.iter().filter(|v| v.chars().count() == 2).count();
+    codes as f64 > non_empty.len() as f64 * 0.1
+}
+
 /// True when the column sample OUTRIGHT CONTRADICTS `leaf` — the leaf has a
 /// universal validator that fewer than half the non-empty values pass. The
 /// reliable-NO direction of the validation asymmetry (memory
@@ -2070,6 +2079,8 @@ impl ColumnClassifier {
     /// BARE-INTEGER reading (epoch seconds/millis/…, a 4-digit year) is asserted ONLY when
     /// the model already predicted a `datetime.*` leaf, because a bare 10-digit integer is
     /// genuinely epoch-or-id-or-phone and grabbing it would relocate non-datetime mass.
+    /// A two-digit-year slash date (`8/17/11`) is gated the same way: the model says it is
+    /// a date, the column says which of its fields is the day.
     /// Value-based (decision 0048); RHH-disableable.
     fn datetime_format_refinement(&self, result: &mut ColumnResult, sample: &[String]) {
         if rhh::is_disabled("datetime_format_refinement") {
@@ -2079,7 +2090,8 @@ impl ColumnClassifier {
             Some(d) => d,
             None => return,
         };
-        // Corroboration gate: a bare integer is only datetime when the model agrees.
+        // Corroboration gate: a bare integer or a two-digit-year slash date is only
+        // datetime when the model agrees.
         if !detected.delimited && !result.label.starts_with("datetime.") {
             return;
         }
