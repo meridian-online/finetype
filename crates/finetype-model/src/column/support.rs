@@ -256,9 +256,11 @@ static LOCAL_PLACES: LazyLock<HashSet<String>> = LazyLock::new(|| {
 static LOCAL_COUNTRIES: LazyLock<HashSet<String>> =
     LazyLock::new(|| local_names(&[finetype_core::locale_data::countries]));
 
-/// A city or region whose name in its own language FineType holds.
+/// A city or region in its own language: a name FineType holds, or one ending in
+/// the kind of region (`青森県`, `四川省`, `Томская область`).
 pub(crate) fn is_local_place(v: &str) -> bool {
-    LOCAL_PLACES.contains(&v.to_lowercase())
+    const ENDINGS: [&str; 6] = ["県", "縣", "省", "自治区", " область", " край"];
+    LOCAL_PLACES.contains(&v.to_lowercase()) || ENDINGS.iter().any(|e| v.ends_with(e))
 }
 
 /// The distinct values, and how many of them are listed places.
@@ -336,12 +338,10 @@ fn is_country_name(v: &str) -> bool {
     country_names(v) || country_names(name) || country_names(&v.replace('.', ""))
 }
 
-/// Codes count as places only when four in five of them are state codes: seismic
-/// networks (`us`, `ak`, `nc`, `uw`) share some. One repeated value needs to be a
-/// listed place or to hold a word for one. Of longer
-/// names half must be listed, as `region_nonmembership_veto` asks of a column with
-/// a header.
-fn region_supported(header: &str, values: &[&str]) -> bool {
+/// Whether a header says region, state, county or similar. `region_nonmembership_veto`
+/// runs first on a column of several values, and asks for the word on its own:
+/// under `regionId` and `Name_ClimateRegion` it refuses labels that are wrong.
+fn header_names_region(header: &str) -> bool {
     // The English words are here as well as in the two functions below, which do not
     // split `RegionName`.
     const REGION: [&str; 13] = [
@@ -359,20 +359,21 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
         "bundesland",
         "departamento",
     ];
-    if header_corroborates_region(header)
+    header_corroborates_region(header)
         || header_corroborates_state(header)
         || header_names(header, &REGION)
-    {
+}
+
+/// Codes count as places only when four in five of them are state codes: seismic
+/// networks (`us`, `ak`, `nc`, `uw`) share some. One repeated value needs to be a
+/// listed place or to hold a word for one. Of longer
+/// names half must be listed, as `region_nonmembership_veto` asks of a column with
+/// a header.
+fn region_supported(header: &str, values: &[&str]) -> bool {
+    if header_names_region(header) {
         return true;
     }
-    let (distinct, listed) = distinct_places(values);
-    // Names end in the kind of region: `青森県`, `四川省`, `Томская область`.
-    const ENDINGS: [&str; 6] = ["県", "縣", "省", "自治区", " область", " край"];
-    let named = distinct
-        .iter()
-        .filter(|v| !value_is_place(v) && ENDINGS.iter().any(|e| v.ends_with(e)))
-        .count();
-    let places = listed + named;
+    let (distinct, places) = distinct_places(values);
     if distinct.len() == 1 {
         return places == 1
             || values[0]

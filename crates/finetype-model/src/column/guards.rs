@@ -53,7 +53,7 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// [`ColumnClassifier::region_nonmembership_veto`]. A value is a place if it is a
 /// place NAME (`place_names`: GeoNames admin1 + countries + cities≥15k), an
 /// ISO-3166-2 subdivision code (`US-TX`), a bare US/CA/AU state code (`CA`/`NV`),
-/// a city or region in its own language (`東京都`),
+/// a city or region in its own language (`東京都`, `青森県`),
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among

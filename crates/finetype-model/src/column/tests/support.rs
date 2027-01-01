@@ -373,7 +373,9 @@ fn places_in_their_own_language_are_kept_and_other_words_are_not() {
         ["贵州省", "甘肃省", "青海省"],
         ["Томская область", "Омская область", "Пермский край"],
     ] {
-        assert_eq!(label_of(region, "", &unlisted), region);
+        for header in ["", "area", "都道府県"] {
+            assert_eq!(label_of(region, header, &unlisted), region);
+        }
     }
     assert_eq!(label_of(region, "direction", &["南", "西", "北"]), WORD);
     assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);
@@ -413,6 +415,12 @@ fn a_region_under_a_joined_header_is_kept() {
         label_of(region, "RegionName", &["East Midlands"; 3]),
         region
     );
+    let ids = [
+        "FINANCIAL_REGION~US",
+        "FINANCIAL_REGION~EUROPE",
+        "FINANCIAL_REGION~ASIA",
+    ];
+    assert_eq!(label_of(region, "regionId", &ids), WORD);
 }
 
 #[test]

@@ -125,7 +125,7 @@ The model can state a specific type with high confidence on values that could no
 | `postal_code` | half the values fit some country's format, in capitals or not |
 | `city` | a third of the distinct values are listed places or end in `市`, `縣` or `县`; one repeated value holds no digit; or the header says city, town or similar |
 | `country` | half the distinct values are names of countries or short forms (`USA`), from `labels/sets/country_names.txt`, or the header says country |
-| `region` | half the distinct values are listed places or end as regions do (`青森県`, `四川省`, `Томская область`); of two-letter codes, four in five are state codes; one repeated value is such a place or holds a word such as County; or the header says region, state, county or similar |
+| `region` | half the distinct values are listed places or end as regions do (`青森県`, `四川省`, `Томская область`); of two-letter codes, four in five are state codes; one repeated value is such a place or holds a word such as County; or the header says region, state, county or similar as a word of its own. Joined (`RegionName`) or in another language (`regione`) it keeps only one repeated value, because `regionId` and `Name_ClimateRegion` head columns that are not regions |
 | `geohash` | nine in ten values keep to the geohash alphabet |
 | `eu_vat` | half the values start with a member state's prefix |
 | `full_name` | fewer than half the values are shaped like a species (`Escherichia coli`) |
