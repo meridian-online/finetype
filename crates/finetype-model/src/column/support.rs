@@ -235,23 +235,26 @@ fn header_names(header: &str, names: &[&str]) -> bool {
 /// The locales whose place names the lists, written in Latin letters, do not hold.
 const NATIVE_LOCALES: [&str; 6] = ["RU", "JA", "ZH", "KO", "AR", "HI"];
 
-fn native_names(names: fn(&str) -> &'static [&'static str]) -> HashSet<&'static str> {
+/// The names FineType holds for those locales, in their own scripts.
+fn native_names(tables: &[fn(&str) -> &'static [&'static str]]) -> HashSet<&'static str> {
     NATIVE_LOCALES
         .iter()
-        .flat_map(|l| names(l))
+        .flat_map(|l| tables.iter().flat_map(move |names| names(l)))
         .copied()
+        .filter(|name| in_other_script(name))
         .collect()
 }
 
-static NATIVE_CITIES: LazyLock<HashSet<&'static str>> =
-    LazyLock::new(|| native_names(finetype_core::locale_data::cities));
+static NATIVE_PLACES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    use finetype_core::locale_data::{cities, states, states_or_regions};
+    native_names(&[cities, states, states_or_regions])
+});
 static NATIVE_COUNTRIES: LazyLock<HashSet<&'static str>> =
-    LazyLock::new(|| native_names(finetype_core::locale_data::countries));
+    LazyLock::new(|| native_names(&[finetype_core::locale_data::countries]));
 
-/// A city in its own script: a name FineType holds, or a Chinese or Japanese name
-/// ending in the kind of place (`基隆市`, `彰化縣`).
-fn is_native_city(v: &str) -> bool {
-    NATIVE_CITIES.contains(v) || v.ends_with(['市', '縣', '县'])
+/// A city or region whose name, in its own script, FineType holds.
+pub(crate) fn is_native_place(v: &str) -> bool {
+    NATIVE_PLACES.contains(v)
 }
 
 /// The distinct values, and how many of them are listed places.
@@ -288,11 +291,12 @@ fn city_supported(header: &str, values: &[&str]) -> bool {
     if distinct.len() == 1 {
         return places == 1 || !values[0].contains(|c: char| c.is_ascii_digit());
     }
-    let native = distinct
+    // Chinese and Japanese names end in the kind of place: `基隆市`, `彰化縣`.
+    let named = distinct
         .iter()
-        .filter(|v| !value_is_place(v) && is_native_city(v))
+        .filter(|v| !value_is_place(v) && v.ends_with(['市', '縣', '县']))
         .count();
-    (places + native) * 3 >= distinct.len()
+    (places + named) * 3 >= distinct.len()
 }
 
 /// Half the distinct values are names of countries or short forms (`USA`, `U.K.`),

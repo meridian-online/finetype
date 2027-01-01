@@ -355,6 +355,15 @@ fn places_in_their_own_script_are_kept_and_other_words_are_not() {
         let countries = finetype_core::locale_data::countries(locale);
         assert_eq!(label_of(country, "", countries), country, "{locale}");
     }
+    let region = "geography.location.region";
+    for locale in ["RU", "JA", "ZH", "KO", "AR"] {
+        let states = finetype_core::locale_data::states(locale);
+        for header in ["", "area"] {
+            assert_eq!(label_of(region, header, states), region, "{locale}");
+        }
+    }
+    assert_eq!(label_of(region, "", &["東京都"; 3]), region);
+    assert_eq!(label_of(region, "direction", &["南", "西", "北"]), WORD);
     assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);
     // Fur colours, departments and reasons for taking an animal in.
     let colours = ["黑色", "白色", "黃色"];
@@ -376,6 +385,12 @@ fn country_codes_without_a_header_stay_geographic() {
             "geography.location.country_code_alpha3"
         );
         assert_eq!(label_of(label, "", &["ABX", "QRS", "TUV"]), WORD);
+        // Four of these five are also country codes.
+        let states = ["CA", "PA", "IL", "GA", "TX"];
+        assert_eq!(
+            label_of(label, "", &states),
+            "geography.location.state_code"
+        );
     }
 }
 

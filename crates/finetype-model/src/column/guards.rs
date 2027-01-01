@@ -53,6 +53,7 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// [`ColumnClassifier::region_nonmembership_veto`]. A value is a place if it is a
 /// place NAME (`place_names`: GeoNames admin1 + countries + cities≥15k), an
 /// ISO-3166-2 subdivision code (`US-TX`), a bare US/CA/AU state code (`CA`/`NV`),
+/// a city or region in its own script (`東京都`),
 /// or a `City, State` / `City (State)` composite whose `,`/`/`/`(`/`)`-delimited
 /// parts are place names. Bare state codes are included at the value level so a
 /// genuine state column stays, yet seismic `net` (a few state-named networks among
@@ -67,6 +68,7 @@ pub(crate) fn value_is_place(v: &str) -> bool {
     if finetype_core::membership::place_names(t)
         || finetype_core::membership::iso_3166_2(t)
         || is_place_state_code(&t.to_ascii_uppercase())
+        || super::support::is_native_place(t)
     {
         return true;
     }
@@ -2356,7 +2358,7 @@ impl ColumnClassifier {
     /// us_state 0.21 votes it back to `country_code`. A genuine US-states column
     /// (state 1.0, country 0.51) votes `state_code`. Value-based (0048), RHH-disableable.
     /// Reads existing taxonomy enums — no new set files.
-    fn geo_code_membership_vote(
+    pub(crate) fn geo_code_membership_vote(
         &self,
         result: &mut ColumnResult,
         _header: &str,

@@ -2106,7 +2106,9 @@ impl ColumnClassifier {
         } else if result.label.starts_with("geography.location.") {
             // Country codes called a country or a region become codes, as they do
             // under a header, before the checks find no country names in them.
+            // The vote tells state codes from country codes, which share half.
             self.country_code_corroboration(result, header, sample);
+            self.geo_code_membership_vote(result, header, sample);
             self.country_code_alpha3_recovery(result, sample);
         }
         self.specific_type_support(result, header, sample);
