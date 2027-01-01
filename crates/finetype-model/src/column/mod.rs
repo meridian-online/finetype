@@ -1598,9 +1598,9 @@ impl ColumnClassifier {
         // a value past ±90 is a longitude whatever its header says.
         //
         // The header and the values have then settled the column, so the hint table
-        // must not run: it matches parts of words, and reads `street_view_long` as an
-        // address and `hotel_longitude` as a telephone number. A header the table
-        // itself reads as longitude goes on to it, to gain its confidence.
+        // must not run: it matches parts of words, and reads `hotel_longitude` as a
+        // telephone number and `coffee_shop_lon` as a fee. A header the table itself
+        // reads as longitude goes on to it, to gain its confidence.
         const LATITUDE: &str = "geography.coordinate.latitude";
         const LONGITUDE: &str = "geography.coordinate.longitude";
         if !rhh::is_disabled("longitude_header_recovery")
