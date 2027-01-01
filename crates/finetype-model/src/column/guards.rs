@@ -129,19 +129,6 @@ fn is_multi_grouped_integer(v: &str, group: char) -> bool {
     group_count(v, group).is_some_and(|n| n >= 2)
 }
 
-/// True when `v` is an ID in braces: letters, digits and hyphens, at least eight of
-/// them, with both a letter and a digit.
-fn is_braced_id(v: &str) -> bool {
-    v.strip_prefix('{')
-        .and_then(|v| v.strip_suffix('}'))
-        .is_some_and(|id| {
-            id.len() >= 8
-                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-                && id.bytes().any(|b| b.is_ascii_digit())
-                && id.bytes().any(|b| b.is_ascii_alphabetic())
-        })
-}
-
 impl ColumnClassifier {
     /// Guards that must fire on the POST-sharpen label — including labels a
     /// header hint created via an early `return` inside `apply_header_sharpen`.
@@ -1546,15 +1533,15 @@ impl ColumnClassifier {
     /// them) are not JSON, and the model guesses widely on them: coordinates, an IPv6
     /// address, an address line. When at least nine in ten values are braces around
     /// letters, digits and hyphens alone, eight or more characters long and holding
-    /// both a letter and a digit, the column is `alphanumeric_id`. Value-based.
+    /// both a letter and a digit, the column is `alphanumeric_id`. The published rule
+    /// takes no braces, so the validation veto fires on that label, and its fallback
+    /// (`veto_shape_fallback`) makes the same test and keeps it. Value-based.
     fn braced_id_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
         const LEAF: &str = "representation.identifier.alphanumeric_id";
         if rhh::is_disabled("braced_id_recovery") || result.label == LEAF {
             return;
         }
-        let non_empty = non_empty_trimmed(sample);
-        let braced = non_empty.iter().filter(|v| is_braced_id(v)).count();
-        if non_empty.len() < 3 || braced * 10 < non_empty.len() * 9 {
+        if !finetype_core::structure::holds_braced_ids(&non_empty_trimmed(sample)) {
             return;
         }
         result.label = LEAF.to_string();

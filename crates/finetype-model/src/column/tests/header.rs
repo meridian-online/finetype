@@ -663,11 +663,16 @@ fn entity_name_title_demotion_does_not_touch_other_labels() {
 
 /// Run the whole Sharpen stage over `values` under `header`, from a model label.
 fn composed(header: &str, values: &[&str], sense: &str) -> String {
+    composed_at(header, values, sense, 1.0)
+}
+
+/// As [`composed`], with the model's confidence in its label.
+fn composed_at(header: &str, values: &[&str], sense: &str, confidence: f32) -> String {
     let mut cc =
         ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
     cc.set_taxonomy(super::shipped_taxonomy());
     let values: Vec<String> = values.iter().map(|v| v.to_string()).collect();
-    cc.compose_from_sense(header, &values, sense, 1.0)
+    cc.compose_from_sense(header, &values, sense, confidence)
         .unwrap()
         .label
 }
@@ -683,16 +688,27 @@ fn a_longitude_header_decides_values_within_ninety_degrees() {
         "gis_longitude",
         "GTFS Longitude",
         "location.lon",
+        "longitude",
+        // The hint table reads these two as an address and a telephone number.
         "street_view_long",
+        "hotel_longitude",
     ] {
         for sense in [LATITUDE, LONGITUDE] {
-            assert_eq!(
-                composed(header, &new_york, sense),
-                LONGITUDE,
-                "{header} from {sense}"
-            );
+            for confidence in [1.0, 0.8] {
+                assert_eq!(
+                    composed_at(header, &new_york, sense, confidence),
+                    LONGITUDE,
+                    "{header} from {sense} at {confidence}"
+                );
+            }
         }
     }
+    // Past 90 degrees the values say longitude, and the header keeps it.
+    let tokyo = ["139.6917", "139.7528", "139.7003", "139.7745"];
+    assert_eq!(
+        composed_at("hotel_longitude", &tokyo, LONGITUDE, 0.8),
+        LONGITUDE
+    );
     let berlin = ["52.520008", "52.516275", "52.530644", "52.507222"];
     for header in ["gis_latitude", "lat", "lat_long", "coord_y"] {
         assert_eq!(composed(header, &berlin, LATITUDE), LATITUDE, "{header}");

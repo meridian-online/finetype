@@ -1596,17 +1596,29 @@ impl ColumnClassifier {
         // tell the two apart and both the model and `coordinate_disambiguation` call
         // them latitude. The header can. The reverse needs no rule: a column holding
         // a value past ±90 is a longitude whatever its header says.
+        //
+        // The header and the values have then settled the column, so the hint table
+        // must not run: it matches parts of words, and reads `street_view_long` as an
+        // address and `hotel_longitude` as a telephone number. A header the table
+        // itself reads as longitude goes on to it, to gain its confidence.
+        const LATITUDE: &str = "geography.coordinate.latitude";
+        const LONGITUDE: &str = "geography.coordinate.longitude";
         if !rhh::is_disabled("longitude_header_recovery")
-            && result.label == "geography.coordinate.latitude"
+            && matches!(result.label.as_str(), LATITUDE | LONGITUDE)
             && header_names_longitude(header)
             && values_look_like_generic_decimals(sample)
         {
-            result.label = "geography.coordinate.longitude".to_string();
-            result.disambiguation_applied = true;
-            result.disambiguation_rule = Some(format!(
-                "longitude_header_recovery:{}",
-                header.to_lowercase()
-            ));
+            if result.label == LATITUDE {
+                result.label = LONGITUDE.to_string();
+                result.disambiguation_applied = true;
+                result.disambiguation_rule = Some(format!(
+                    "longitude_header_recovery:{}",
+                    header.to_lowercase()
+                ));
+            }
+            if header_hint(header) != Some(LONGITUDE) {
+                return;
+            }
         }
 
         // 0094 — header hint family `header_hint_coord_veto` (default ON, like the

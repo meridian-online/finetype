@@ -342,8 +342,8 @@ pub(crate) fn parses_under(value: &str, format: &str) -> bool {
 /// type is contradicted by the values" — but the column may still carry a
 /// RESIDUAL shape the flat Sense head cannot express as a precedence:
 ///
-/// - id-shape: mostly-distinct values that mix letters and digits →
-///   `representation.identifier.alphanumeric_id`
+/// - id-shape: mostly-distinct values that mix letters and digits, or IDs in
+///   braces, repeated or not → `representation.identifier.alphanumeric_id`
 /// - vocab-shape: a small vocabulary repeated across the column →
 ///   `representation.discrete.categorical`
 ///
@@ -364,6 +364,12 @@ pub fn veto_shape_fallback(values: &[Option<&str>]) -> Option<&'static str> {
     let n = non_null.len();
     if n < 3 {
         return None;
+    }
+
+    // IDs in braces are IDs however often each repeats (a foreign key column), so
+    // this comes before the tests on how many values are distinct.
+    if crate::structure::holds_braced_ids(&non_null) {
+        return Some("representation.identifier.alphanumeric_id");
     }
 
     // epoch-shape (BACKLOG #5): a pure-integer column in the narrow Unix-epoch
