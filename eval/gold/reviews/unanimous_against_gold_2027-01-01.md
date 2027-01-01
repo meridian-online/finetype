@@ -9,14 +9,14 @@ One row per column, with its verdict and reason, is in `unanimous_against_gold_2
 | `finetype_wrong` | 38 | gold's label stands |
 | `harness` | 17 | finetype gives gold's answer once it is asked properly |
 | `either` | 16 | a careful reader could choose gold's label or the models' |
-| `gold_wrong` | 9 | gold's label should change; on 7 of them the models are wrong too |
+| `gold_wrong` | 9 | gold's label should change; on 7 of them the models are wrong too, though on one (`record_status`) finetype is right on the whole file |
 
 ## How each column was judged
 
 - Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone against the whole taxonomy. They were not shown gold's label, the models' answer, or that the two differ.
 - They saw the header, the sibling headers and statistics of the whole column for the 42 columns whose file is on disk. For the other 38 they saw the cached sample, usually eight values, so those verdicts are weaker.
 - A label two judges chose was taken, except on 15 contested columns that the reviewing session settled from the data. On 8 of those it overrode two judges: `3187480517`, `3110054519`, `uniqueid`, `category`, `ipni_id`, `keywords`, `PA` and the StockSharp documentation column. Every answer was written down before gold was seen.
-- Another label counted as acceptable if two judges named it, or if the session said so on a column it settled. Gold stands when its label is the answer or is acceptable and the models' is not. `conversation_no` stands that way: all three judges chose `numeric_code`, but two accepted gold's `integer_number`. None accepted it for `job__`, so that one is proposed.
+- Another label counted as acceptable if two judges named it, or if the session said so on a column it settled. Gold stands when its label is the answer or is acceptable and the models' is not. `conversation_no` stands that way: all three judges chose `numeric_code`, but two accepted gold's `integer_number`. None accepted it for `job__`, so that one is proposed. The table's `judges_also_accepted`, `settled_by` and `acceptable_labels` columns show what each verdict rests on.
 - After gold was seen, 9 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold. `uniqueid` went to `either` because the author had already ruled on the same evidence: neither identifier pattern accepts its values.
 
 The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
@@ -26,7 +26,7 @@ The judges and the reviewing session are models from one maker and can share a m
 The steps of `scripts/score_gold_anchor.py predict` were repeated on these 17 columns with the released 0.6.72, keeping every column name finetype returned.
 
 - **A header that is a number (10 columns).** These tables have no header row, so the column "name" is a value such as `145.07`. finetype reads that row as data and names the column `column0`. The harness looks up the original name, finds nothing and records a blank. In all 10 the answer under `column0` is gold's label, so the gold score is 10 columns too low. This is why the models appeared to give no answer.
-- **A sample that misrepresents the column (7 columns).** The harness gives finetype eight cached values, or the first 100 of a vendored file. On four New York date columns the first 100 are recent slash dates, while the whole column is 83% ISO.
+- **A sample that misrepresents the column (7 columns).** The harness gives finetype eight cached values, or the first 100 of a vendored file. On four New York date columns the first 100 are recent slash dates, while the whole column is 83% ISO. The same fault is behind the models' answer on `record_status`, whose first 100 rows all hold one value.
 
 Neither is fixed here, because a fix moves the published gold score.
 
