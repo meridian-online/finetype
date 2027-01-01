@@ -55,7 +55,7 @@ use finetype_duckdb_sys::{
     duckdb_v2_list_entry, duckdb_v2_uhugeint_t, duckdb_v2_vector_handle, duckdb_v2_vector_view,
     DUCKDB_V2_VECTOR_TYPE_DUCKDB_V2_VECTOR_TYPE_CONSTANT,
 };
-use finetype_model::ColumnResult;
+use finetype_model::column::{ColumnVerdict, ProfileOptions};
 use std::panic::AssertUnwindSafe;
 
 /// Stamped into every state by `init` and checked by every other callback.
@@ -586,25 +586,25 @@ fn struct_field_header<'a>(
 enum LeafVerdict {
     Empty,
     Failed(String),
-    Classified(Box<ColumnResult>),
+    Classified(Box<ColumnVerdict>),
 }
 
-/// Runs `ColumnClassifier` on `sample` with optional `header`, catching panics
-/// so no unwind crosses the C callback boundary.
+/// Types `sample` with optional `header`, as `finetype profile` types a column's
+/// values, catching panics so no unwind crosses the C callback boundary.
 fn classify_sample(sample: &[String], header: Option<&str>) -> LeafVerdict {
     if sample.is_empty() {
         return LeafVerdict::Empty;
     }
     let header_owned = header.map(str::to_string);
     let classified = std::panic::catch_unwind(AssertUnwindSafe(|| {
-        let classifier = get_column_classifier();
-        match header_owned.as_deref() {
-            Some(hint) => classifier.classify_column_with_header(sample, hint),
-            None => classifier.classify_column(sample),
-        }
+        get_column_classifier().profile_column(
+            sample,
+            header_owned.as_deref(),
+            ProfileOptions::default(),
+        )
     }));
     match classified {
-        Ok(Ok(result)) => LeafVerdict::Classified(Box::new(result)),
+        Ok(Ok(verdict)) => LeafVerdict::Classified(Box::new(verdict)),
         Ok(Err(error)) => LeafVerdict::Failed(error.to_string()),
         Err(_) => LeafVerdict::Failed("the classifier panicked".to_string()),
     }
@@ -662,7 +662,8 @@ fn finalize_profile_root(
         TypeNodeKind::ModelLeaf { slot, kind } => {
             let sample = leaf_sample(body, *slot);
             match classify_sample(sample, header) {
-                LeafVerdict::Classified(result) => {
+                LeafVerdict::Classified(verdict) => {
+                    let result = verdict.result;
                     let duckdb_type = type_mapping::to_duckdb_type(&result.label).to_string();
                     (result.label, result.confidence as f64, duckdb_type)
                 }
@@ -701,9 +702,10 @@ fn finalize_detail_node(
         TypeNodeKind::ModelLeaf { slot, kind } => {
             let sample = leaf_sample(body, *slot);
             match classify_sample(sample, enclosing_header) {
-                LeafVerdict::Classified(result) => {
-                    let duckdb_type = type_mapping::to_duckdb_type(&result.label).to_string();
-                    DetailNode::from_column_result(&result, duckdb_type)
+                LeafVerdict::Classified(verdict) => {
+                    let duckdb_type =
+                        type_mapping::to_duckdb_type(&verdict.result.label).to_string();
+                    DetailNode::from_verdict(&verdict, duckdb_type)
                 }
                 LeafVerdict::Empty => {
                     let (label, conf, duckdb_type) =
