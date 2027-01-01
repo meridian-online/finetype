@@ -1035,6 +1035,35 @@ fn json_detector_counts_multi_line_text_only_when_it_parses() {
     }
 }
 
+/// Braces alone do not make an object: its members are `name: value` pairs, so a
+/// braced ID or set conforms to the published rule but is not counted.
+#[test]
+fn json_detector_refuses_braces_without_a_pair() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(JSON_LABEL, &tax).expect("json rule");
+    let detector = detector_for(JSON_LABEL);
+    for braced in [
+        "{50D10B83-B032-B8D0-E063-4704A8C08D98}",
+        "{flood, flooding, damage}",
+        "{3}{W}",
+    ] {
+        assert!(rule.is_valid(braced), "{braced:?} conforms");
+        assert!(
+            !passes_detector_or_rule(detector, &rule, braced),
+            "{braced:?}"
+        );
+    }
+    for object in ["{}", "{ }", "{\"a\": 1}", "{'a': 1}", "{a: 1}"] {
+        assert!(
+            passes_detector_or_rule(detector, &rule, object),
+            "{object:?}"
+        );
+    }
+    assert!(!passes_detector_or_rule(detector, &rule, "{"));
+}
+
 const XML_LABEL: &str = "container.object.xml";
 
 /// XML 1.0: an optional declaration, Misc (comments, processing instructions,
@@ -1237,6 +1266,43 @@ fn query_string_detector_refuses_query_percent_encode_set() {
         assert!(
             !passes_detector_or_rule(detector, &rule, raw),
             "{raw:?} is refused"
+        );
+    }
+}
+
+/// A web address that carries a query is not itself a query string, though it
+/// passes the published rule: everything before its first `=` reads as a name.
+#[test]
+fn query_string_detector_refuses_web_addresses() {
+    use finetype_core::discrimination::{detector_for, passes_detector_or_rule};
+    use finetype_core::validator::resolve_label_validator;
+    let tax = load_taxonomy();
+    let rule = resolve_label_validator(QUERY_STRING_LABEL, &tax).expect("query_string rule");
+    let detector = detector_for(QUERY_STRING_LABEL);
+    for address in [
+        "https://example.com/im/pictures/2bdf.jpg?aki_policy=small",
+        "https://example.com/index.php?topic=4059499.0",
+        "/partner/report.asp?id=16282&page=1&code=R",
+        "index.php?topic=1",
+        "https://example.com/a=b",
+        "//cdn.example.com/a=b",
+    ] {
+        assert!(rule.is_valid(address), "{address:?} conforms");
+        assert!(
+            !passes_detector_or_rule(detector, &rule, address),
+            "{address:?} is refused"
+        );
+    }
+    // An address inside a parameter's value, and the `?` that introduces a query,
+    // do not make the value an address.
+    for query in [
+        "next=https://example.com/a?b=1&page=2",
+        "?q=rust&page=2",
+        "filter[a]=1&b=2",
+    ] {
+        assert!(
+            passes_detector_or_rule(detector, &rule, query),
+            "{query:?} is counted"
         );
     }
 }

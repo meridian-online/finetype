@@ -380,6 +380,34 @@ mod tests {
         assert_eq!(verdict.vetoed_type, None);
     }
 
+    /// IDs in braces stay IDs through the Sharpen stage and the veto after it,
+    /// however often each repeats.
+    #[test]
+    fn braced_ids_stay_ids_through_the_veto() {
+        const ID: &str = "representation.identifier.alphanumeric_id";
+        let ids: Vec<String> = (0..100)
+            .map(|i| format!("{{50D10B83-B032-B8D0-E063-4704A8C08D{i:02}}}"))
+            .collect();
+        let mut c = ColumnClassifier::with_defaults(Box::new(MockClassifier::new("unknown")));
+        c.set_taxonomy(labels_taxonomy());
+        for sense in [ID, "geography.coordinate.coordinates"] {
+            for distinct in [100, 20, 3, 1] {
+                let column: Vec<String> = (0..100).map(|i| ids[i % distinct].clone()).collect();
+                let sharpened = c
+                    .compose_from_sense("transaction_id", &column, sense, 1.0)
+                    .expect("sharpen");
+                let verdict = decide_label(
+                    sharpened,
+                    &column,
+                    c.taxonomy.as_ref(),
+                    audited_safe(),
+                    ProfileOptions::default(),
+                );
+                assert_eq!(verdict.result.label, ID, "{distinct} distinct from {sense}");
+            }
+        }
+    }
+
     #[test]
     fn profile_column_sets_na_aside_and_applies_the_veto() {
         let classifier = |label: &str| {

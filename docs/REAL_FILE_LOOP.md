@@ -87,3 +87,21 @@ A GO counts only from a gate that can see the change. If a gate shows no column 
 | The validation veto in code | A full `profile` pass for each side, with a binary built before the change and one after, scored by `scripts/corpus_honest_gate.py` |
 
 The fast gate's GO means nothing for the last two. It never runs the veto, and both of its binaries read the same `labels/` directory from disk, so an edited validator gives two identical runs.
+
+## Rounds so far
+
+Right answers are cumulative over the rounds kept, from 549 open and 207 held out. "Moved" is how many of the 837,625 columns in the gate's sample changed type. The gate returned GO for every round, the reverted ones included.
+
+| Round | Change | Open | Held out | Moved | Outcome |
+|---|---|---|---|---|---|
+| 1 | A web address carrying a query (`https://example.com/a?b=1`) no longer counts as a query string | 557 | 209 | 1,152 | Kept |
+| 2 | Braces count as a JSON object only when empty or holding a colon, and a column of IDs in braces is `alphanumeric_id` | 558 | 209 | 216 | Kept: no held-out answer changed, and most of the moves are IDs in braces |
+| 3 | A header naming a longitude decides a column whose values all fit a latitude | 559 | 209 | 46 | Kept: no held-out answer changed, and 43 of the 46 are longitudes (the other three are a spread or a rate of change, and were called latitudes before) |
+| 4 | One number repeated down a column is not a year unless the header mentions time | +3 | -1 | 157 | Reverted: it lost a right held-out answer |
+| 5 | A `street` header means a full address only when the values carry house numbers | 0 | 0 | 0 | Reverted: the open count did not improve |
+| 6 | A header hint for words (`job`, `position`) does not rename a column of numbers | 560 | 209 | 47 | Kept: no held-out answer changed, and all 47 are columns of numbers |
+
+What the reverted rounds leave for a later one:
+
+- **Repeated years.** The model itself calls most of these columns years, so changing `numeric_year_detection` alone does little. The round relied on a list of header words for time, and the held-out loss shows that a genuine year column can sit under a header the list misses. Extending the list until the held-out count recovers would be fitting to that set.
+- **Streets.** The round did turn `EAGLE WAY` from a full address into `geography.address.street_name`, but the label for that column is `plain_text`, as it is for another column of street names whose header is `street_name`. Whether those labels should be `street_name` is a question for the gold corpus.

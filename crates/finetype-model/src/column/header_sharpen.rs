@@ -27,6 +27,42 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
         )
     })
 }
+/// True if the header names a longitude and no latitude (`gis_longitude`,
+/// `GTFS Longitude`, `location.lon`). Decides a column the values cannot: longitudes
+/// within ±90 are also valid latitudes. Token-aware for the short forms, so `colon`
+/// and `belong` do not count, and a header naming both (`lat_long`) does not decide.
+///
+/// `long` is mostly an ordinary word in real headers (`how long`, `long_term_debt`,
+/// `velocity_long`), so it counts only as the whole header or right before a degrees
+/// or datum unit (`long_dd`, `long_wgs84`).
+pub(crate) fn header_names_longitude(header: &str) -> bool {
+    let h = header.to_lowercase();
+    if h.contains("latitude") {
+        return false;
+    }
+    let tokens: Vec<&str> = h
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens
+        .iter()
+        .any(|t| matches!(*t, "lat" | "lats" | "latdd"))
+    {
+        return false;
+    }
+    if h.contains("longitude")
+        || tokens
+            .iter()
+            .any(|t| matches!(*t, "lon" | "lng" | "lons" | "londd"))
+    {
+        return true;
+    }
+    tokens == ["long"]
+        || tokens
+            .windows(2)
+            .any(|w| w[0] == "long" && matches!(w[1], "dd" | "deg" | "degrees" | "wgs84"))
+}
+
 /// Closed-vocabulary state/province codes for the three `state_code` locales the
 /// taxonomy defines (EN_US, EN_CA, EN_AU; `geography.location.state_code`
 /// `validation_by_locale`). A copy, because the library cannot read `labels/`

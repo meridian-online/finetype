@@ -6,6 +6,26 @@
 //! first (and currently only) member is [`is_s_expression`], the balanced
 //! nested-parenthesis check behind `container.object.s_expression`.
 
+/// True when `v` is an ID in braces: letters, digits and hyphens, at least eight of
+/// them, with both a letter and a digit.
+pub fn is_braced_id(v: &str) -> bool {
+    v.strip_prefix('{')
+        .and_then(|v| v.strip_suffix('}'))
+        .is_some_and(|id| {
+            id.len() >= 8
+                && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+                && id.bytes().any(|b| b.is_ascii_digit())
+                && id.bytes().any(|b| b.is_ascii_alphabetic())
+        })
+}
+
+/// True when at least nine in ten of the non-empty `values` are IDs in braces
+/// ([`is_braced_id`]), and there are three or more of them.
+pub fn holds_braced_ids(values: &[&str]) -> bool {
+    let braced = values.iter().filter(|v| is_braced_id(v)).count();
+    values.len() >= 3 && braced * 10 >= values.len() * 9
+}
+
 /// True if `value` is an S-expression: a balanced, recursively-nested
 /// parenthetical structure `(head child child ...)`.
 ///

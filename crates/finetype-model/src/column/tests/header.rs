@@ -658,3 +658,96 @@ fn entity_name_title_demotion_does_not_touch_other_labels() {
         Some("entity_name_title_header_demotion")
     );
 }
+
+// ── Headers that decide a label the values leave open, or should not ──
+
+/// Run the whole Sharpen stage over `values` under `header`, from a model label.
+fn composed(header: &str, values: &[&str], sense: &str) -> String {
+    composed_at(header, values, sense, 1.0)
+}
+
+/// As [`composed`], with the model's confidence in its label.
+fn composed_at(header: &str, values: &[&str], sense: &str, confidence: f32) -> String {
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    let values: Vec<String> = values.iter().map(|v| v.to_string()).collect();
+    cc.compose_from_sense(header, &values, sense, confidence)
+        .unwrap()
+        .label
+}
+
+const LATITUDE: &str = "geography.coordinate.latitude";
+const LONGITUDE: &str = "geography.coordinate.longitude";
+const INTEGER: &str = "representation.numeric.integer_number";
+
+#[test]
+fn a_longitude_header_decides_values_within_ninety_degrees() {
+    let new_york = ["-73.992006", "-73.923824", "-74.092344", "-73.895698"];
+    for header in [
+        "gis_longitude",
+        "GTFS Longitude",
+        "location.lon",
+        "longitude",
+        "long",
+        "site_long_dd",
+        "long_wgs84",
+        // The hint table reads these as a telephone number and a fee.
+        "hotel_longitude",
+        "coffee_shop_lon",
+    ] {
+        for sense in [LATITUDE, LONGITUDE] {
+            for confidence in [1.0, 0.8] {
+                assert_eq!(
+                    composed_at(header, &new_york, sense, confidence),
+                    LONGITUDE,
+                    "{header} from {sense} at {confidence}"
+                );
+            }
+        }
+    }
+    // Past 90 degrees the values say longitude, and the header keeps it.
+    let tokyo = ["139.6917", "139.7528", "139.7003", "139.7745"];
+    assert_eq!(
+        composed_at("hotel_longitude", &tokyo, LONGITUDE, 0.8),
+        LONGITUDE
+    );
+    // `long` as an ordinary word is not a longitude.
+    let small = ["12.5", "-3.25", "18.75", "21.5"];
+    for header in [
+        "long_term_temperature",
+        "long_price",
+        "price_long",
+        "velocity_long",
+        "duration_long",
+    ] {
+        for confidence in [1.0, 0.8] {
+            assert_ne!(
+                composed_at(header, &small, LATITUDE, confidence),
+                LONGITUDE,
+                "{header} at {confidence}"
+            );
+        }
+    }
+    let berlin = ["52.520008", "52.516275", "52.530644", "52.507222"];
+    for header in ["gis_latitude", "lat", "lat_long", "coord_y"] {
+        assert_eq!(composed(header, &berlin, LATITUDE), LATITUDE, "{header}");
+    }
+}
+
+#[test]
+fn a_word_hint_does_not_rename_a_column_of_numbers() {
+    let permits = ["121190234", "321590012", "421876540", "140915001"];
+    for header in ["job__", "position"] {
+        assert_eq!(
+            composed(header, &permits, "finance.banking.aba_routing"),
+            INTEGER,
+            "{header}"
+        );
+    }
+    let jobs = ["Plumber", "Nurse", "Teacher", "Driver"];
+    assert_eq!(
+        composed("job", &jobs, "identity.person.last_name"),
+        "representation.text.word"
+    );
+}

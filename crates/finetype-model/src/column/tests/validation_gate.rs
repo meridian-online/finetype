@@ -517,6 +517,62 @@ fn query_string_does_not_recover_word_column() {
     );
 }
 
+/// A column of web addresses that each carry a query stays `url`: ceded-leaf
+/// recovery used to read everything before the first `=` as a parameter name.
+#[test]
+fn query_string_does_not_take_a_web_address_column() {
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    let addresses = v(&[
+        "https://example.com/im/pictures/2bdf.jpg?aki_policy=profile_small",
+        "https://example.com/im/pictures/389c.jpg?aki_policy=profile_small",
+        "https://example.com/im/pictures/39a3.jpg?aki_policy=profile_small",
+    ]);
+    for sense in ["technology.internet.url", "representation.text.plain_text"] {
+        let r = cc
+            .compose_from_sense("thumbnail", &addresses, sense, 1.0)
+            .unwrap();
+        assert_eq!(r.label, "technology.internet.url", "from {sense}");
+    }
+}
+
+/// A column of IDs in braces is not JSON, whose objects hold `name: value` pairs.
+#[test]
+fn json_does_not_take_a_braced_id_column() {
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    let ids = v(&[
+        "{50D10B83-B032-B8D0-E063-4704A8C08D98}",
+        "{50D10B84-405C-B8D0-E063-4704A8C08D98}",
+        "{0125DE56-E77D-4341-AA7B-949626E2717E}",
+    ]);
+    let id = "representation.identifier.alphanumeric_id";
+    for sense in [
+        id,
+        "container.object.json",
+        "geography.coordinate.coordinates",
+        "technology.internet.ip_v6",
+    ] {
+        let r = cc
+            .compose_from_sense("transaction_id", &ids, sense, 1.0)
+            .unwrap();
+        assert_eq!(r.label, id, "from {sense}");
+    }
+    // Braces around points, words or a bare number are not IDs.
+    for other in [
+        ["{446, 61}", "{591, 244}", "{49, 102}"],
+        ["{flood}", "{drought}", "{earthquake}"],
+        ["{12345678}", "{23456789}", "{34567890}"],
+    ] {
+        let r = cc
+            .compose_from_sense("value", &v(&other), "representation.text.plain_text", 1.0)
+            .unwrap();
+        assert_ne!(r.label, id, "{other:?}");
+    }
+}
+
 /// A column of boolean-expression text is not promoted to `query_string`
 /// either: `a == 1 && b == 2` splits on `&` into pieces the widened rule would
 /// otherwise read as bare names and pairs.
