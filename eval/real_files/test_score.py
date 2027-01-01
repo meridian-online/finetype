@@ -110,7 +110,7 @@ class EndToEnd(unittest.TestCase):
             ("gittables/edited.csv", a, "c", CITY, CITY),
         ])
         code, out = self.run_main("--set", "open", baseline=base)
-        self.assertEqual(code, 0, out)
+        self.assertEqual(code, 1, "a partial measurement is not a pass")
         self.assertIn("3 of 5 columns measured", out)
         self.assertRegex(out, r"right +2\n")
         self.assertRegex(out, r"wrong_specific +1\n")

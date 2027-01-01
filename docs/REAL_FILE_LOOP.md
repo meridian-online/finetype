@@ -29,7 +29,7 @@ An answer counts only if it is exactly the label. Each column lands in one of fo
 
 Generic means `word`, `plain_text`, `entity_name`, `categorical`, `alphanumeric_id`, `numeric_code`, `increment`, `integer_number`, `decimal_number` or `unknown`. Every other type is specific.
 
-A column whose file is missing, or no longer has the bytes that were labelled, is reported as not measured and never as wrong. A file finetype fails on is reported as failed, and the command exits 1.
+A column whose file is missing, or no longer has the bytes that were labelled, is reported as not measured and never as wrong. A file finetype fails on is reported as failed. Either way the command exits 1, since a partial run cannot show that no right answer was lost.
 
 ## The open set
 

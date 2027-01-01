@@ -16,7 +16,8 @@ one of four outcomes, "generic" being the types in GENERIC below:
 A column whose file is missing, or whose bytes differ from the ones that were
 labelled, is reported as not measured and is never counted as wrong. A file
 that finetype fails on, or a labelled column absent from its answer, is a
-failure: it is reported and the exit code is 1.
+failure: it is reported and the exit code is 1. So is a set that was only
+partly measured, because its counts cannot show that no right answer was lost.
 
 The held-out set's labels and answers live outside the checkout, and this
 script prints counts only for it, on every path including errors. How the two
@@ -233,7 +234,7 @@ def score_open(binary: Path, args: argparse.Namespace) -> bool:
         elif args.errors and answer != c.label:
             print(f"  {outcome(c.label, answer)}  {c.file_path}  {c.name}: "
                   f"label {c.label}, answer {answer}")
-    return not result.failed
+    return not (result.missing or result.changed or result.failed)
 
 
 def score_held_out(binary: Path, args: argparse.Namespace) -> bool:
@@ -263,7 +264,7 @@ def score_held_out(binary: Path, args: argparse.Namespace) -> bool:
             out.writerow(["file_path", "column_name", "answer"])
             out.writerows([*c.key, result.answers[c.key]] for c in columns)
         print("  saved as the shipped version's answers")
-    return not result.failed
+    return not (result.missing or result.changed or result.failed)
 
 
 def main() -> int:
