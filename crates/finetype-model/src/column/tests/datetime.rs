@@ -1918,3 +1918,37 @@ fn pg_short_offset_does_not_capture_neighbouring_timestamps() {
         "datetime.timestamp.rfc_3339"
     );
 }
+
+/// Two-digit-year slash dates: the model says the column holds dates, the values say
+/// which field is the day. A column it did not read as a date is left alone.
+#[test]
+fn short_slash_date_order_comes_from_the_column() {
+    const MDY: &str = "datetime.date.mdy_short_slash";
+    const DMY: &str = "datetime.date.dmy_short_slash";
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(super::shipped_taxonomy());
+    for (values, sense, want) in [
+        (["8/3/11", "9/17/17"], MDY, MDY),
+        (["8/3/11", "9/17/17"], DMY, MDY),
+        (["3/8/11", "17/9/17"], MDY, DMY),
+        (["03/08/11", "17/09/17"], MDY, DMY),
+        // No field over 12: the model's reading stands.
+        (["8/3/11", "9/7/17"], MDY, MDY),
+        // Not read as a date: three numbers alone do not make it one.
+        (
+            ["8/3/11", "9/17/17"],
+            "representation.text.plain_text",
+            "representation.text.plain_text",
+        ),
+    ] {
+        let column: Vec<String> = values
+            .iter()
+            .cycle()
+            .take(40)
+            .map(|v| v.to_string())
+            .collect();
+        let r = cc.compose_from_sense("col", &column, sense, 0.95).unwrap();
+        assert_eq!(r.label, want, "{values:?} read as {sense}");
+    }
+}

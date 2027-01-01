@@ -61,6 +61,16 @@
 //!      and registers write them. Each group must be closed, hold name
 //!      characters and follow a name, so a stray bracket or quote still rejects.
 //!
+//!   9. `geography.location.continent`: the seven two-letter continent codes
+//!      GeoNames and OurAirports publish (`AF`, `AS`, `EU`, `NA`, `SA`, `OC`,
+//!      `AN`) conform beside the seven English names.
+//!
+//!  10. `datetime.date.mdy_short_slash` and `dmy_short_slash`: a single-digit
+//!      month or day may be written without its zero, as CLDR's short pattern
+//!      for US (`M/d/yy`) and Australian (`d/M/yy`) English writes it. The
+//!      month and day are now bounded, so a date with its day in the other
+//!      place (`25/12/24` as month-first) rejects.
+//!
 //! When future iterations add widenings, append additional `pvc_widening_*`
 //! tests in this file. The accept/reject fixtures double as living
 //! documentation of the boundary each pattern guards.
@@ -4184,5 +4194,68 @@ fn icd10_detector_does_not_count_undotted_codes() {
             !passes_detector_or_rule(detector, &rule, rejected),
             "{rejected:?} rejected"
         );
+    }
+}
+
+#[test]
+fn pvc_widening_continent_codes() {
+    let tax = load_taxonomy();
+    let label = "geography.location.continent";
+    for v in [
+        "AF",
+        "AS",
+        "EU",
+        "NA",
+        "SA",
+        "OC",
+        "AN",
+        "Europe",
+        "North America",
+    ] {
+        assert!(
+            validate_value_for_label(v, label, &tax).unwrap().is_valid,
+            "{v:?} is a continent"
+        );
+    }
+    for v in ["", "US", "GB", "AM", "AU", "AFR", "EU ", "Atlantis"] {
+        assert!(
+            !validate_value_for_label(v, label, &tax).unwrap().is_valid,
+            "{v:?} is not a continent"
+        );
+    }
+}
+
+#[test]
+fn pvc_widening_short_slash_dates_without_leading_zeros() {
+    let tax = load_taxonomy();
+    let mdy = "datetime.date.mdy_short_slash";
+    let dmy = "datetime.date.dmy_short_slash";
+    // (value, month-first accepts, day-first accepts)
+    for (v, as_mdy, as_dmy) in [
+        ("8/3/11", true, true),
+        ("08/03/11", true, true),
+        ("8/03/11", true, true),
+        ("9/17/17", true, false),
+        ("12/31/23", true, false),
+        ("17/9/17", false, true),
+        ("31/12/23", false, true),
+        ("13/13/13", false, false),
+        ("0/3/11", false, false),
+        ("8/32/11", false, false),
+        ("8/3/2011", false, false),
+        ("8/3/1", false, false),
+        ("8/3", false, false),
+        ("008/3/11", false, false),
+        ("8-3-11", false, false),
+        ("99/12/31", false, false),
+        ("", false, false),
+    ] {
+        for (label, want) in [(mdy, as_mdy), (dmy, as_dmy)] {
+            assert_eq!(
+                validate_value_for_label(v, label, &tax).unwrap().is_valid,
+                want,
+                "{v:?} as {label}"
+            );
+        }
     }
 }

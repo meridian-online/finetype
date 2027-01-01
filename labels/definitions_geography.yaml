@@ -783,13 +783,15 @@ geography.location.state_code:
     three-letter forms the pattern accepts conform but are not counted.
 
 geography.location.continent:
-  title: "Continent Name"
+  title: "Continent"
   description: >
-    The name of a continent, such as Europe, Asia or North America. You'll meet
-    it as a grouping column in geographic and population data.
+    A continent, by name (Europe) or two-letter code (EU). You'll meet it as a
+    grouping column in geographic, airport and population data.
 
-    Name of geographic continent (Africa, Asia, Europe, North America,
-    South America, Oceania, Antarctica). Locale-specific.
+    One of seven continents, by English name (Africa, Asia, Europe, North
+    America, South America, Oceania, Antarctica) or by the two-letter code
+    GeoNames and OurAirports both give it (AF, AS, EU, NA, SA, OC, AN).
+    Locale-specific.
   designation: locale_specific
   locales: [EN, EN_AU, EN_GB, EN_CA, EN_US, DE, FR, ES, IT, NL, PL, RU, JA, ZH, KO, AR]
   broad_type: VARCHAR
@@ -809,6 +811,13 @@ geography.location.continent:
       - South America
       - Oceania
       - Antarctica
+      - AF
+      - AS
+      - EU
+      - NA
+      - SA
+      - OC
+      - AN
   tier: [VARCHAR, location]
   aliases: null
   samples:
@@ -817,10 +826,17 @@ geography.location.continent:
     - "Asia"
     - "Africa"
   icon: map-pin
-  references: null
+  references:
+    - title: "GeoNames export readme (continent codes)"
+      link: "https://download.geonames.org/export/dump/readme.txt"
+    - title: "OurAirports data dictionary (continent)"
+      link: "https://ourairports.com/help/data-dictionary.html"
   notes: >
     v1 migration: Was address.continent. Locale-specific for continent name
-    representation. 7-continent model shown in enum.
+    representation. 7-continent model shown in enum. The codes conform but are
+    not evidence for choosing the type: AF, AS, NA and SA are also ISO 3166-1
+    country codes, NA often marks a missing value and SA is a company suffix,
+    so a column of codes is a continent only when the model reads it as one.
 
 geography.location.region:
   title: "Region / State"
