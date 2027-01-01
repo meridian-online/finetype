@@ -17,11 +17,13 @@ One row per column, with its verdict and reason, is in `unanimous_against_gold_2
 - They saw the header, the sibling headers and statistics of the whole column for the 42 columns whose file is on disk. For the other 38 they saw the cached sample, usually eight values, so those verdicts are weaker.
 - A label two judges chose was taken, except on 15 contested columns that the reviewing session settled from the data. On 8 of those it overrode two judges: `3187480517`, `3110054519`, `uniqueid`, `category`, `ipni_id`, `keywords`, `PA` and the StockSharp documentation column. Every answer was written down before gold was seen.
 - Another label counted as acceptable if two judges named it. On the 15 columns the session settled, its own list replaces that test. Gold stands when its label is the answer or is acceptable and the models' is not. `conversation_no` stands that way: all three judges chose `numeric_code`, but two accepted gold's `integer_number`. None accepted it for `job__`, so that one is proposed. The table's `judges_also_accepted`, `settled_by` and `acceptable_labels` columns show what each verdict rests on.
-- On 5 of those 15 the session's list leaves out a label that two or more judges accepted. On the judges' lists gold's `integer_number` would be acceptable on both epoch columns, and `house__`, `keywords` and one `href` would be `either`, making the totals 35 and 19 instead of 38 and 16. The session's reasons:
+- On 5 of those 15 the session's list leaves out a label that two or more judges accepted. The session's reasons:
   - `3187480517` and `3110054519`: two and three judges accepted gold's `integer_number`. The value matches the timestamp beside it to the second, so the exact type is known.
-  - `house__`: two accepted `integer_number`, which refuses the 21% that are hyphenated; the author has ruled for `numeric_code`.
+  - `house__`: two accepted `integer_number`, but house numbers name a building and do not count anything. Neither pattern accepts the 21% that are hyphenated.
   - `keywords`: two accepted `entity_name`, but many cells are airport codes or notes.
   - `href` (IT000003): two accepted `query_string`, but each value is a path followed by a query.
+- It went the other way on two: `category` and `ipni_id` are `either` only because the session accepted a label that one judge named.
+- With the judges' lists in place of the session's, `house__`, `keywords` and that `href` become `either`, and `category` and `ipni_id` become `finetype_wrong`. The totals would be 37 and 17 instead of 38 and 16.
 - After gold was seen, 9 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold. `uniqueid` went to `either` because the author had already ruled on the same evidence: neither identifier pattern accepts its values.
 
 The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
@@ -31,9 +33,14 @@ The judges and the reviewing session are models from one maker and can share a m
 The steps of `scripts/score_gold_anchor.py predict` were repeated on these 17 columns with the released 0.6.72, keeping every column name finetype returned.
 
 - **A header that is a number (10 columns): a bug.** These tables have no header row, so the column "name" is a value such as `145.07`. finetype reads that row as data and names the column `column0`. The harness looks up the original name, finds nothing and records a blank. In all 10 the answer under `column0` is gold's label, so the gold score is 10 columns too low. This is why the models appeared to give no answer.
-- **A sample that misrepresents the column (7 columns): a known cost of the design.** The harness gives finetype eight cached values, or the first 100 of a vendored file. On four New York date columns the first 100 are recent slash dates, while the whole column is 83% ISO. The same thing is behind the models' answer on `record_status`, whose first 100 rows all hold one value.
+- **Eight cached values that misrepresent the column (1 column, `confirmed`): a known cost of the design.** The eight are all 0 or 1, and the whole column holds 28 distinct counts.
+- **The first 100 rows of a vendored file (6 columns): an open question.** On the four New York date columns those rows are recent slash dates, while the whole column is 83% ISO. `airport_id` and `PrevGlobalRank` count up by one only at the start. The same cap is behind the models' answer on `record_status`, whose first 100 rows all hold one value.
 
-The bug is not fixed here, because the fix moves the published gold score. The small sample is deliberate and this review does not propose changing it: most gold labels were judged from the same few values, and feeding whole columns lowered the score from 0.785 to 0.707 when it was measured on 2026-06-17 (see the top of `scripts/score_gold_anchor.py`). The real-file score already covers whole files.
+None of this is changed here:
+
+- **The bug:** fixing it moves the published gold score.
+- **The eight values:** deliberate. Gold was judged from them, and feeding whole columns lowered the score from 0.785 to 0.707 when it was measured on 2026-06-17 (see the top of `scripts/score_gold_anchor.py`).
+- **The 100-row cap:** that reason does not cover it. The four date labels were corrected in July 2026 from the whole column, so the harness scores them on rows that do not show what the label was based on. Rows drawn from the whole file would be a fairer sample; the author has yet to decide.
 
 ## Proposed gold changes, for the author to ratify
 
