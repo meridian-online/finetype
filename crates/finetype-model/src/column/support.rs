@@ -14,6 +14,7 @@
 
 use super::guards::value_is_place;
 use super::*;
+use finetype_core::missing::is_plain_number;
 use std::collections::HashSet;
 
 /// Prefixes an EU VAT number can carry: the member states' codes, with `EL` for
@@ -160,27 +161,27 @@ fn at_least_half(values: &[&str], supports: impl Fn(&str) -> bool) -> bool {
 
 /// The generic type a column falls back to, from the shape of its values.
 fn generic_type_for(values: &[&str]) -> &'static str {
+    const WORD: &str = "representation.text.word";
+    if values.iter().all(|v| v.parse::<i64>().is_ok()) {
+        let zero_padded = |v: &&str| v.len() > 1 && v.starts_with('0');
+        return if values.iter().any(zero_padded) {
+            "representation.identifier.numeric_code"
+        } else {
+            "representation.numeric.integer_number"
+        };
+    }
+    if values.iter().all(|v| is_plain_number(v)) {
+        return "representation.numeric.decimal_number";
+    }
     // The veto's own reading of a small, repeated vocabulary, so such a column is
     // `word` whichever of the two refuses its label.
-    const WORD: &str = "representation.text.word";
     let present: Vec<Option<&str>> = values.iter().map(|v| Some(*v)).collect();
     if finetype_core::veto_shape_fallback(&present) == Some(WORD) {
         return WORD;
     }
-    let zero_padded =
-        |v: &str| v.len() > 1 && v.starts_with('0') && v.bytes().all(|b| b.is_ascii_digit());
-    let most = |test: &dyn Fn(&str) -> bool| at_least_half(values, test);
-    if values.iter().all(|v| v.parse::<i64>().is_ok()) {
-        if values.iter().any(|v| zero_padded(v)) {
-            "representation.identifier.numeric_code"
-        } else {
-            "representation.numeric.integer_number"
-        }
-    } else if values.iter().all(|v| v.parse::<f64>().is_ok()) {
-        "representation.numeric.decimal_number"
-    } else if most(&|v| v.contains(char::is_whitespace)) {
+    if at_least_half(values, |v| v.contains(char::is_whitespace)) {
         "representation.text.plain_text"
-    } else if most(&|v| v.contains(|c: char| c.is_ascii_digit())) {
+    } else if at_least_half(values, |v| v.contains(|c: char| c.is_ascii_digit())) {
         "representation.identifier.alphanumeric_id"
     } else {
         WORD
@@ -277,33 +278,34 @@ fn city_supported(header: &str, values: &[&str]) -> bool {
     (places + named) * 3 >= distinct.len()
 }
 
-/// Half the distinct values are country names or short forms (`USA`, `U.K.`), or
-/// the header says country, which keeps names in other languages.
+/// Half the distinct values are names of countries or short forms (`USA`, `U.K.`),
+/// or the header says country, which keeps names in other languages. `Land` is
+/// German for it only as the whole header: `land_use` is not about countries.
 fn country_supported(header: &str, values: &[&str]) -> bool {
-    const COUNTRY: [&str; 9] = [
+    const COUNTRY: [&str; 8] = [
         "country",
         "countries",
         "nation",
         "nationality",
-        "land",
         "pays",
         "pais",
         "país",
         "paese",
     ];
-    if header_names(header, &COUNTRY) {
+    if header_names(header, &COUNTRY) || header_words(header) == ["land"] {
         return true;
     }
-    let (distinct, _) = distinct_places(values);
-    let countries = distinct
-        .iter()
-        .filter(|v| {
-            let letters: String = v.chars().filter(|c| *c != '.').collect();
-            value_is_place(v)
-                || (letters.len() <= 3 && letters.chars().all(|c| c.is_ascii_uppercase()))
-        })
-        .count();
+    let distinct: HashSet<&str> = values.iter().copied().collect();
+    let countries = distinct.iter().filter(|v| is_country_name(v)).count();
     countries * 2 >= distinct.len()
+}
+
+/// A country's name, whole or before a qualifier (`Egypt, Arab Rep.`), with or
+/// without full stops (`U.K.`).
+fn is_country_name(v: &str) -> bool {
+    use finetype_core::membership::country_names;
+    let name = v.split([',', '(']).next().unwrap_or(v);
+    country_names(v) || country_names(name) || country_names(&v.replace('.', ""))
 }
 
 /// Codes count as places only when four in five of them are state codes: seismic

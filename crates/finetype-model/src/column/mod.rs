@@ -2091,8 +2091,8 @@ impl ColumnClassifier {
     /// hint just CREATED is unreachable from inside it (the
     /// `amount_bare_number_veto` trap). Such guards live in
     /// `apply_post_sharpen_guards`, which runs here regardless of which hint
-    /// branch fired. No-op on an empty header, matching the previous call-site
-    /// `!header.is_empty()` guard.
+    /// branch fired. Both are skipped without a header. The value-support checks
+    /// are not: they come last, so no guard puts back a label they refuse.
     fn sharpen_and_guard(
         &self,
         result: &mut ColumnResult,
@@ -2100,11 +2100,11 @@ impl ColumnClassifier {
         sample: &[String],
         values: &[String],
     ) {
-        if header.is_empty() {
-            return;
+        if !header.is_empty() {
+            self.apply_header_sharpen(result, header, sample);
+            self.apply_post_sharpen_guards(result, header, sample, values);
         }
-        self.apply_header_sharpen(result, header, sample);
-        self.apply_post_sharpen_guards(result, header, sample, values);
+        self.specific_type_support(result, header, sample);
     }
 
     /// `datetime_format_refinement` (default ON). Deterministic datetime sub-format

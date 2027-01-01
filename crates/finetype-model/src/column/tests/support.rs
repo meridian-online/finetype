@@ -172,10 +172,15 @@ fn a_country_is_a_country_name() {
                 WORD,
             ),
             ("policy", &["strict", "strict", "strict"], WORD),
+            ("place", &["Paris", "Houston", "Toronto"], WORD),
+            ("currency", &["EUR", "USD", "GBP"], WORD),
+            ("land_use", &["Forest", "Urban", "Pasture"], WORD),
         ],
         &[
             ("origin", &["France", "Japan", "Brazil"]),
             ("origin", &["USA", "U.K.", "UAE"]),
+            ("origin", &["Egypt, Arab Rep.", "Korea, Rep.", "Norway"]),
+            ("Land", &["Deutschland", "Frankreich", "Spanien"]),
             // Names in another language, kept by the header.
             ("toCountry", &["Deutschland", "Frankreich", "Spanien"]),
         ],
@@ -297,6 +302,28 @@ fn the_fallback_keeps_leading_zeros_and_reads_a_vocabulary_as_words() {
     );
     let bases = ["per Annum", "per Day", "per Annum", "per Hour", "per Annum"];
     assert_eq!(label_of(label, "pay_basis", &bases), WORD);
+}
+
+#[test]
+fn repeated_numbers_fall_back_to_numbers() {
+    let month = "datetime.component.month_name";
+    let repeated = ["10", "20", "10", "20", "10", "30"];
+    assert_eq!(label_of(month, "estimate", &repeated), INTEGER);
+    let address = "geography.address.full_address";
+    let codes = ["03364", "11163", "03364", "11163", "03364"];
+    assert_eq!(
+        label_of(address, "district", &codes),
+        "representation.identifier.numeric_code"
+    );
+}
+
+#[test]
+fn a_column_without_a_header_is_checked_too() {
+    let trials = ["NCT01510080", "NCT02990039", "NCT01272557"];
+    assert_eq!(label_of("identity.government.eu_vat", "", &trials), ID);
+    let countries = ["France", "Japan", "Brazil"];
+    let country = "geography.location.country";
+    assert_eq!(label_of(country, "", &countries), country);
 }
 
 #[test]

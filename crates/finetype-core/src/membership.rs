@@ -37,6 +37,7 @@ const UNLOCODE_CODES_RAW: &str = include_str!("../data/sets/unlocode_codes.txt")
 const ISO_3166_2_CODES_RAW: &str = include_str!("../data/sets/iso_3166_2_codes.txt");
 const US_TICKERS_RAW: &str = include_str!("../data/sets/us_tickers.txt");
 const PLACE_NAMES_RAW: &str = include_str!("../data/sets/place_names.txt");
+const COUNTRY_NAMES_RAW: &str = include_str!("../data/sets/country_names.txt");
 
 fn parse_set(raw: &'static str) -> HashSet<&'static str> {
     raw.lines()
@@ -88,6 +89,11 @@ fn us_tickers_set() -> &'static HashSet<&'static str> {
 fn place_names_set() -> &'static HashSet<&'static str> {
     static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
     SET.get_or_init(|| parse_set(PLACE_NAMES_RAW))
+}
+
+fn country_names_set() -> &'static HashSet<&'static str> {
+    static SET: OnceLock<HashSet<&'static str>> = OnceLock::new();
+    SET.get_or_init(|| parse_set(COUNTRY_NAMES_RAW))
 }
 
 /// `true` when the value (trimmed, case-folded to uppercase) is a published
@@ -169,6 +175,13 @@ pub fn place_names(value: &str) -> bool {
     place_names_set().contains(value.trim().to_lowercase().as_str())
 }
 
+/// `true` when the value (trimmed, case-folded to lowercase) is the name of a
+/// country or territory, or a short form such as `USA`. Cities and states, which
+/// [`place_names`] also holds, are not members.
+pub fn country_names(value: &str) -> bool {
+    country_names_set().contains(value.trim().to_lowercase().as_str())
+}
+
 /// Every named membership set as `(directive_name, predicate)`, in a stable
 /// order. Single source of truth: [`resolve`] looks up its arm here, and
 /// diagnostics that must check a value or column against *all* sets (e.g. the
@@ -186,6 +199,7 @@ pub fn all_sets() -> &'static [(&'static str, MembershipFn)] {
         ("iso_3166_2", iso_3166_2),
         ("us_tickers", us_tickers),
         ("place_names", place_names),
+        ("country_names", country_names),
     ]
 }
 
@@ -262,7 +276,24 @@ mod tests {
         assert!(resolve("iso_3166_2").is_some());
         assert!(resolve("us_tickers").is_some());
         assert!(resolve("place_names").is_some());
+        assert!(resolve("country_names").is_some());
         assert!(resolve("no_such_set").is_none());
+    }
+
+    #[test]
+    fn country_names_hold_countries_and_not_cities_or_states() {
+        for name in [
+            "France",
+            " south korea ",
+            "USA",
+            "Scotland",
+            "Åland Islands",
+        ] {
+            assert!(country_names(name), "{name}");
+        }
+        for other in ["Paris", "California", "EUR", "Percentage"] {
+            assert!(!country_names(other), "{other}");
+        }
     }
 
     #[test]

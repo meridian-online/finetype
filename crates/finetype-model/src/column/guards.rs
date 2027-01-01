@@ -254,9 +254,6 @@ impl ColumnClassifier {
         self.locale_code_substance_guard(result, sample);
         self.password_substance_guard(result, sample);
         self.jwt_substance_guard(result, sample);
-        // After every guard that can set a label, so none puts back a type the
-        // values do not support.
-        self.specific_type_support(result, header, sample);
     }
 
     /// `timezone_abbreviation_recovery` (default ON). Recovers the
