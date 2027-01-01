@@ -291,7 +291,7 @@ mod tests {
         ] {
             assert!(country_names(name), "{name}");
         }
-        for name in crate::locale_data::geography::countries("EN") {
+        for name in crate::locale_data::countries("EN") {
             assert!(country_names(name), "{name}");
         }
         for other in ["Paris", "California", "EUR", "Percentage"] {
