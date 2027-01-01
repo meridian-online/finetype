@@ -487,6 +487,17 @@ fn sample_contradicts_label(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bo
     (pass as f64) / (non_empty.len() as f64) <= 0.10
 }
 
+/// True when there is a value to judge and none passes `leaf`'s universal validator.
+/// Unlike [`sample_contradicts_label`] it answers for one or two values, so it suits
+/// only a leaf whose validator accepts every genuine member.
+fn no_value_passes_label(tax: &Taxonomy, leaf: &str, sample: &[String]) -> bool {
+    let Some(validator) = tax.get_validator(leaf) else {
+        return false;
+    };
+    let non_empty = non_empty_trimmed(sample);
+    !non_empty.is_empty() && !non_empty.iter().any(|v| validator.is_valid(v))
+}
+
 fn values_form_increment(values: &[String]) -> Option<bool> {
     let n_nonempty = values.iter().filter(|v| !v.trim().is_empty()).count();
     let ints: Vec<i64> = values
@@ -1778,6 +1789,15 @@ impl ColumnClassifier {
                 // strip the path that rescues a 0/1 `perm_unlink` column.
                 let (is_bare, _) = values_look_like_bare_numbers(sample);
                 !is_bare && values_are_clearly_non_url(sample)
+            } else if hinted_type == "datetime.date.iso" {
+                // A `dob`, `birth` or `born` header says what the column is about, not
+                // how its dates are written: it would replace the `mdy_slash` read from
+                // `06/18/2011` with a type every value fails, and the veto then ships
+                // `unknown`. `birth_place` and `birth_rate` match the same substring.
+                self.taxonomy.as_ref().is_some_and(|tax| {
+                    sample_contradicts_label(tax, hinted_type, sample)
+                        || no_value_passes_label(tax, hinted_type, sample)
+                })
             } else if CORROBORATION_SCOPE.contains(&hinted_type) {
                 self.taxonomy
                     .as_ref()
