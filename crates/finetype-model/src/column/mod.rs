@@ -2091,8 +2091,9 @@ impl ColumnClassifier {
     /// hint just CREATED is unreachable from inside it (the
     /// `amount_bare_number_veto` trap). Such guards live in
     /// `apply_post_sharpen_guards`, which runs here regardless of which hint
-    /// branch fired. Both are skipped without a header. The value-support checks
-    /// are not: they come last, so no guard puts back a label they refuse.
+    /// branch fired. Without a header only the country and state code
+    /// guards run, on a location label. The value-support checks always run, and
+    /// come last, so no guard puts back a label they refuse.
     fn sharpen_and_guard(
         &self,
         result: &mut ColumnResult,

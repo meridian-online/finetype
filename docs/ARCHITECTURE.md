@@ -53,7 +53,7 @@ flowchart TB
 | **Multi-branch model (Sense)** | One branch per input, merged into one flat layer of 244 labels. One pass per column, not one per value. |
 | **Feature and value rules (Sharpen)** | `feature_sharpen()` then `value_sharpen()`: rules on the label, the confidence and what the values look like, such as leading zeros or the shape of a decimal. |
 | **Format reading (Sharpen)** | `datetime_format_refinement()` and `structured_string_refinement()` read a delimited timestamp or a structured string from the values and name its exact type, including types the model does not predict. |
-| **Header hints and guards (Sharpen)** | `apply_header_sharpen()` applies the header-hint table, then `apply_post_sharpen_guards()` checks the label it produced, check digits and code lists included. Both are skipped when there is no header. |
+| **Header hints and guards (Sharpen)** | `apply_header_sharpen()` applies the header-hint table, then `apply_post_sharpen_guards()` checks the label it produced, check digits and code lists included. Both are skipped when there is no header, except that a column labelled as a location still passes the guards that tell country and state codes apart. |
 | **Value support (Sharpen)** | `specific_type_support()` checks eleven specific types, such as an address, a country or an EU VAT number, against the values, with or without a header. A label they do not support falls back to a generic type. What counts as support is in `docs/REAL_FILE_LOOP.md`. |
 | **Locale** | `detect_locale_from_validation()` picks the locale whose patterns the values pass. It is reported beside the type and is not part of the label. |
 | **Veto and missing values** | `ColumnClassifier::profile_column()` sets `NA` aside in a column of numbers or dates, then checks the values against the label's own rule. A label they contradict is replaced by the plain type their shape fits, or by `unknown`. `finetype profile` and the DuckDB extension's two aggregates all take their label from it. `finetype infer` does not. |
@@ -261,7 +261,7 @@ Vector of strings + header → single column type:
 3. Sharpen post-processing (no neural inference), in `run_sharpen()`:
    - `feature_sharpen()`: rules on label + `ColumnFeatures`
    - `value_sharpen()`: rules on label + values + confidence
-   - `apply_header_sharpen()`: hardcoded header-hint table matching, then `apply_post_sharpen_guards()`; both need a header
+   - `apply_header_sharpen()`: hardcoded header-hint table matching, then `apply_post_sharpen_guards()`; both need a header, except the country and state code guards on a location label
    - `specific_type_support()`: refuses eleven specific types the values do not support, header or not
 4. Post-hoc locale detection via `validation_by_locale` patterns
 

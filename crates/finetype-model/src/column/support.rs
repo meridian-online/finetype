@@ -190,7 +190,8 @@ fn generic_type_for(values: &[&str]) -> &'static str {
     }
 }
 
-/// What an address has and a name of a place or a street does not: a number that
+/// What an address has and a name of a place or a street does not, beside a
+/// letter: a number that
 /// is not a distance (`31 km NW of Rincón`), or parts set apart by commas. Text in
 /// a script other than Latin is not judged.
 fn supports_full_address(v: &str) -> bool {
@@ -242,13 +243,15 @@ fn local_names(tables: &[fn(&str) -> &'static [&'static str]]) -> HashSet<String
     LOCALES
         .iter()
         .flat_map(|l| tables.iter().flat_map(move |names| names(l)))
+        // A language without a table falls back to English, state codes included.
+        .filter(|name| !(name.is_ascii() && name.len() <= 3))
         .map(|name| name.to_lowercase())
         .collect()
 }
 
 static LOCAL_PLACES: LazyLock<HashSet<String>> = LazyLock::new(|| {
-    use finetype_core::locale_data::{cities, states};
-    local_names(&[cities, states])
+    use finetype_core::locale_data::{cities, states, states_or_regions};
+    local_names(&[cities, states, states_or_regions])
 });
 static LOCAL_COUNTRIES: LazyLock<HashSet<String>> =
     LazyLock::new(|| local_names(&[finetype_core::locale_data::countries]));
@@ -362,7 +365,14 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
     {
         return true;
     }
-    let (distinct, places) = distinct_places(values);
+    let (distinct, listed) = distinct_places(values);
+    // Names end in the kind of region: `青森県`, `四川省`, `Томская область`.
+    const ENDINGS: [&str; 6] = ["県", "縣", "省", "自治区", " область", " край"];
+    let named = distinct
+        .iter()
+        .filter(|v| !value_is_place(v) && ENDINGS.iter().any(|e| v.ends_with(e)))
+        .count();
+    let places = listed + named;
     if distinct.len() == 1 {
         return places == 1
             || values[0]

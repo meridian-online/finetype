@@ -367,6 +367,14 @@ fn places_in_their_own_language_are_kept_and_other_words_are_not() {
     let hindi = finetype_core::locale_data::cities("HI");
     assert_eq!(label_of(city, "", hindi), city);
     assert_eq!(label_of(region, "", &["東京都"; 3]), region);
+    assert_eq!(label_of(region, "", &["강원도"; 3]), region);
+    for unlisted in [
+        ["青森県", "岩手県", "秋田県"],
+        ["贵州省", "甘肃省", "青海省"],
+        ["Томская область", "Омская область", "Пермский край"],
+    ] {
+        assert_eq!(label_of(region, "", &unlisted), region);
+    }
     assert_eq!(label_of(region, "direction", &["南", "西", "北"]), WORD);
     assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);
     // Fur colours, departments and reasons for taking an animal in.
