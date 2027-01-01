@@ -2300,7 +2300,7 @@ impl ColumnClassifier {
     /// would trade one error for another. Measured on gold: 5 columns
     /// (country_code_filter=MT, exchange_country=HK, PA, id=AU/AT/…, Country)
     /// emitted as `region`/`country`.
-    fn country_code_corroboration(
+    pub(crate) fn country_code_corroboration(
         &self,
         result: &mut ColumnResult,
         _header: &str,
@@ -2450,7 +2450,11 @@ impl ColumnClassifier {
     /// country codes cannot come from either). The distinct gate stops a
     /// constant column (`CAN`, `ESP`) matching one code by coincidence. Uppercase only, like the two-letter leaf's
     /// validator. Value-based (0048), RHH-disableable, no retrain (0096).
-    fn country_code_alpha3_recovery(&self, result: &mut ColumnResult, sample: &[String]) {
+    pub(crate) fn country_code_alpha3_recovery(
+        &self,
+        result: &mut ColumnResult,
+        sample: &[String],
+    ) {
         if rhh::is_disabled("country_code_alpha3_recovery") {
             return;
         }

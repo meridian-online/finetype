@@ -16,6 +16,7 @@ use super::guards::value_is_place;
 use super::*;
 use finetype_core::missing::is_plain_number;
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 /// Prefixes an EU VAT number can carry: the member states' codes, with `EL` for
 /// Greece and `XI` for Northern Ireland (Directive 2006/112/EC, Article 215).
@@ -109,10 +110,11 @@ impl ColumnClassifier {
         else {
             return true;
         };
-        // A ZIP code column with gaps is often stored as decimals: `26250.0`.
+        // The formats are in capitals, and people type `sw1a 1aa`. A ZIP code
+        // column with gaps is often stored as decimals: `26250.0`.
         at_least_half(values, |v| {
-            let code = v.strip_suffix(".0").unwrap_or(v);
-            formats.values().any(|f| f.is_valid(code))
+            let code = v.strip_suffix(".0").unwrap_or(v).to_ascii_uppercase();
+            formats.values().any(|f| f.is_valid(&code))
         })
     }
 
@@ -202,7 +204,8 @@ fn supports_full_address(v: &str) -> bool {
     match words.find(|w| w.contains(|c: char| c.is_ascii_digit())) {
         Some(number) => {
             // The unit is joined to the number (`5km`) or is the next word.
-            let joined = number.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+            // The number may be `1,200`, `10-15`, `1/2` or `~5`.
+            let joined = number.trim_start_matches(|c: char| !c.is_alphabetic());
             let unit = if joined.is_empty() {
                 words.next().unwrap_or("")
             } else {
@@ -217,8 +220,7 @@ fn supports_full_address(v: &str) -> bool {
     }
 }
 
-/// Whether a value is written in a script other than Latin. The place and country
-/// lists hold none, so a value's absence from them says nothing.
+/// Whether a value is written in a script other than Latin.
 fn in_other_script(v: &str) -> bool {
     v.chars()
         .any(|c| c.is_alphabetic() && c >= '\u{0370}' && !('\u{1E00}'..='\u{1EFF}').contains(&c))
@@ -228,6 +230,28 @@ fn header_names(header: &str, names: &[&str]) -> bool {
     header_word_tokens(header)
         .iter()
         .any(|w| names.contains(&w.as_str()))
+}
+
+/// The locales whose place names the lists, written in Latin letters, do not hold.
+const NATIVE_LOCALES: [&str; 6] = ["RU", "JA", "ZH", "KO", "AR", "HI"];
+
+fn native_names(names: fn(&str) -> &'static [&'static str]) -> HashSet<&'static str> {
+    NATIVE_LOCALES
+        .iter()
+        .flat_map(|l| names(l))
+        .copied()
+        .collect()
+}
+
+static NATIVE_CITIES: LazyLock<HashSet<&'static str>> =
+    LazyLock::new(|| native_names(finetype_core::locale_data::cities));
+static NATIVE_COUNTRIES: LazyLock<HashSet<&'static str>> =
+    LazyLock::new(|| native_names(finetype_core::locale_data::countries));
+
+/// A city in its own script: a name FineType holds, or a Chinese or Japanese name
+/// ending in the kind of place (`基隆市`, `彰化縣`).
+fn is_native_city(v: &str) -> bool {
+    NATIVE_CITIES.contains(v) || v.ends_with(['市', '縣', '县'])
 }
 
 /// The distinct values, and how many of them are listed places.
@@ -257,14 +281,18 @@ fn city_supported(header: &str, values: &[&str]) -> bool {
         "cidade",
         "gemeinde",
     ];
-    if header_names(header, &CITY) || at_least_half(values, in_other_script) {
+    if header_names(header, &CITY) {
         return true;
     }
     let (distinct, places) = distinct_places(values);
     if distinct.len() == 1 {
         return places == 1 || !values[0].contains(|c: char| c.is_ascii_digit());
     }
-    places * 3 >= distinct.len()
+    let native = distinct
+        .iter()
+        .filter(|v| !value_is_place(v) && is_native_city(v))
+        .count();
+    (places + native) * 3 >= distinct.len()
 }
 
 /// Half the distinct values are names of countries or short forms (`USA`, `U.K.`),
@@ -281,14 +309,14 @@ fn country_supported(header: &str, values: &[&str]) -> bool {
         "país",
         "paese",
     ];
-    if header_names(header, &COUNTRY)
-        || header_word_tokens(header) == ["land"]
-        || at_least_half(values, in_other_script)
-    {
+    if header_names(header, &COUNTRY) || header_word_tokens(header) == ["land"] {
         return true;
     }
     let distinct: HashSet<&str> = values.iter().copied().collect();
-    let countries = distinct.iter().filter(|v| is_country_name(v)).count();
+    let countries = distinct
+        .iter()
+        .filter(|v| is_country_name(v) || NATIVE_COUNTRIES.contains(*v))
+        .count();
     countries * 2 >= distinct.len()
 }
 
@@ -306,7 +334,15 @@ fn is_country_name(v: &str) -> bool {
 /// names half must be listed, as `region_nonmembership_veto` asks of a column with
 /// a header.
 fn region_supported(header: &str, values: &[&str]) -> bool {
-    const REGION: [&str; 7] = [
+    // The English words are here as well as in the two functions below, which do not
+    // split `RegionName`.
+    const REGION: [&str; 13] = [
+        "region",
+        "county",
+        "district",
+        "borough",
+        "state",
+        "province",
         "regione",
         "región",
         "região",
@@ -318,7 +354,6 @@ fn region_supported(header: &str, values: &[&str]) -> bool {
     if header_corroborates_region(header)
         || header_corroborates_state(header)
         || header_names(header, &REGION)
-        || at_least_half(values, in_other_script)
     {
         return true;
     }

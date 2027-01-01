@@ -2103,6 +2103,11 @@ impl ColumnClassifier {
         if !header.is_empty() {
             self.apply_header_sharpen(result, header, sample);
             self.apply_post_sharpen_guards(result, header, sample, values);
+        } else if result.label.starts_with("geography.location.") {
+            // Country codes called a country or a region become codes, as they do
+            // under a header, before the checks find no country names in them.
+            self.country_code_corroboration(result, header, sample);
+            self.country_code_alpha3_recovery(result, sample);
         }
         self.specific_type_support(result, header, sample);
     }

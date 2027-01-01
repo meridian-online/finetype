@@ -346,18 +346,67 @@ fn a_column_without_a_header_is_checked_too() {
 }
 
 #[test]
-fn places_in_scripts_the_lists_lack_are_not_judged() {
+fn places_in_their_own_script_are_kept_and_other_words_are_not() {
     let city = "geography.location.city";
-    for locale in ["RU", "JA", "ZH", "KO", "AR", "HI"] {
-        let names = finetype_core::locale_data::cities(locale);
-        assert_eq!(label_of(city, "", names), city, "{locale}");
-    }
     let country = "geography.location.country";
-    let names = ["Япония", "Франция", "Бразилия"];
-    assert_eq!(label_of(country, "", &names), country);
-    // Vietnamese is written in Latin letters.
-    let housing = ["Nhà ở", "Căn hộ", "Biệt thự"];
-    assert_eq!(label_of(city, "", &housing), PLAIN_TEXT);
+    for locale in ["RU", "JA", "ZH", "KO", "AR", "HI"] {
+        let cities = finetype_core::locale_data::cities(locale);
+        assert_eq!(label_of(city, "", cities), city, "{locale}");
+        let countries = finetype_core::locale_data::countries(locale);
+        assert_eq!(label_of(country, "", countries), country, "{locale}");
+    }
+    assert_eq!(label_of(city, "", &["基隆市", "彰化縣", "嘉義市"]), city);
+    // Fur colours, departments and reasons for taking an animal in.
+    let colours = ["黑色", "白色", "黃色"];
+    assert_eq!(label_of(city, "毛色", &colours), WORD);
+    let departments = ["경제학과", "인문학부", "심리학전공"];
+    assert_eq!(label_of(country, "학과", &departments), WORD);
+    let reasons = ["陳情案", "民眾拾獲", "飼主不擬飼養"];
+    assert_eq!(label_of(country, "進所原因", &reasons), WORD);
+}
+
+#[test]
+fn country_codes_without_a_header_stay_geographic() {
+    for label in ["geography.location.country", "geography.location.region"] {
+        let two = ["FR", "DE", "JP", "BR"];
+        assert_eq!(label_of(label, "", &two), "geography.location.country_code");
+        let three = ["FRA", "DEU", "JPN", "BRA"];
+        assert_eq!(
+            label_of(label, "", &three),
+            "geography.location.country_code_alpha3"
+        );
+        assert_eq!(label_of(label, "", &["ABX", "QRS", "TUV"]), WORD);
+    }
+}
+
+#[test]
+fn a_region_under_a_joined_header_is_kept() {
+    let region = "geography.location.region";
+    assert_eq!(
+        label_of(region, "RegionName", &["East Midlands"; 3]),
+        region
+    );
+}
+
+#[test]
+fn a_distance_is_read_however_its_number_is_written() {
+    let address = "geography.address.full_address";
+    let distances = [
+        "1,200 km SE of Easter Island",
+        "10-15 km N of Reno",
+        "1/2 mi S of Cobb",
+        "~5 km W of Hilo",
+    ];
+    assert_eq!(label_of(address, "place", &distances), PLAIN_TEXT);
+    let streets = ["5-7 King Street", "10B Mill Road", "12/4 High Street"];
+    assert_eq!(label_of(address, "location", &streets), address);
+}
+
+#[test]
+fn a_postal_code_may_be_typed_in_lower_case() {
+    let postal = "geography.address.postal_code";
+    let codes = ["sw1a 1aa", "ec1v 9bd", "bn1 1ae"];
+    assert_eq!(label_of(postal, "postcode", &codes), postal);
 }
 
 #[test]

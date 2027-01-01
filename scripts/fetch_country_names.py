@@ -13,6 +13,7 @@ Usage:
 import argparse
 import csv
 import subprocess
+from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -39,7 +40,7 @@ HEADER = """\
 # Names of countries and territories only, never cities or states.
 # Source: GeoNames countryInfo.txt (https://www.geonames.org/, CC BY 4.0), the ISO
 # 3166-1 short names, and the aliases in scripts/fetch_country_names.py, which
-# writes this file. Snapshot: 2027-01-02.
+# writes this file. Snapshot: {date}.
 """
 
 
@@ -48,8 +49,11 @@ def main() -> None:
     ap.add_argument("--countries", help="a saved countryInfo.txt")
     args = ap.parse_args()
     if args.countries:
-        text = Path(args.countries).read_text(encoding="utf-8")
+        saved = Path(args.countries)
+        text = saved.read_text(encoding="utf-8")
+        snapshot = date.fromtimestamp(saved.stat().st_mtime).isoformat()
     else:
+        snapshot = date.today().isoformat()
         text = subprocess.run(["curl", "-fsS", "--max-time", "120", URL],
                               check=True, capture_output=True).stdout.decode("utf-8")
     names = {line.split("\t")[4] for line in text.splitlines()
@@ -63,7 +67,7 @@ def main() -> None:
     names |= {n.removeprefix("the ") for n in names}
     names |= {n.split(",")[0] for n in names}
     names = sorted(names | set(ALIASES))
-    OUT.write_text(HEADER + "".join(f"{n}\n" for n in names), encoding="utf-8")
+    OUT.write_text(HEADER.format(date=snapshot) + "".join(f"{n}\n" for n in names), encoding="utf-8")
     print(f"wrote {len(names)} country names to {OUT.relative_to(REPO)}")
 
 
