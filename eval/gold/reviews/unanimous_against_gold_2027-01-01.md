@@ -1,0 +1,68 @@
+# The 80 gold columns where six models agree and gold disagrees
+
+Six models scored on the gold corpus (three seeds of the shipped recipe, three of the paused retrain's last candidate) give the same answer on 80 of the 1,038 columns, and it is not gold's. This review asks who is right. **Mostly gold is: 38 are FineType's errors, 17 are the scoring harness's, 10 are gold's, and on 15 either label can be defended.**
+
+One row per column, with its verdict and reason, is in `unanimous_against_gold_2027-01-01.tsv` beside this file. No gold label has been changed. 13 changes are proposed below and wait for the author.
+
+| Verdict | Columns | What it means |
+|---|---|---|
+| `finetype_wrong` | 38 | gold's label stands |
+| `harness` | 17 | finetype gives gold's answer once it is asked properly |
+| `either` | 15 | a careful reader could choose gold's label or the models' |
+| `gold_wrong` | 10 | gold's label should change; on 7 of them the models are wrong too |
+
+## How each column was judged
+
+- Three judges (an Opus, a Sonnet and a Haiku model) each labelled every column alone against the whole taxonomy. They were not shown gold's label, the models' answer, or that the two differ.
+- They saw the header, the sibling headers and statistics of the whole column for the 42 columns whose file is on disk. For the other 38 they saw the cached sample, usually eight values, so those verdicts are weaker.
+- A label two judges chose was taken. The reviewing session settled 15 contested columns from counts over the data, and wrote down every answer before looking at gold.
+- After gold was seen, 8 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold.
+
+The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
+
+## The harness's two faults
+
+`scripts/score_gold_anchor.py predict` was re-run on these 17 columns with the released 0.6.72.
+
+- **A header that is a number (10 columns).** These tables have no header row, so the column "name" is a value such as `145.07`. finetype reads that row as data and names the column `column0`. The harness looks up the original name, finds nothing and records a blank. In all 10 the answer under `column0` is gold's label, so the gold score is 10 columns too low. This is why the models appeared to give no answer.
+- **A sample that misrepresents the column (7 columns).** The harness gives finetype eight cached values, or the first 100 of a vendored file. On four New York date columns the first 100 are recent slash dates, while the whole column is 83% ISO.
+
+Neither is fixed here, because a fix moves the published gold score.
+
+## Proposed gold changes, for the author to ratify
+
+| Column | Gold now | Proposed | Why |
+|---|---|---|---|
+| `street_name` (NYC permits) | `plain_text` | `street_name` | street names under a street header |
+| `street` (UK price paid) | `plain_text` | `street_name` | the same |
+| `continent` (OurAirports) | `word` | `continent` | all seven continent codes; gold was a default set without values |
+| `symbol` (GNL) | `word` | `ticker` | labelled before the ticker type existed |
+| `3187480517` | `integer_number` | `unix_seconds` | equals the sibling timestamp to the second |
+| `3110054519` | `integer_number` | `unix_seconds` | the same |
+| `transaction_id` (UK price paid) | `alphanumeric_id` | `uuid` | UUIDs in curly braces, which the `uuid` pattern refuses today |
+| `job__` (NYC permits) | `integer_number` | `numeric_code` | nine-digit filing numbers |
+| `1001` | `integer_number` | `numeric_code` | EDIFACT code-list entries |
+| `neighborhoods_analysis_boundaries` (SF) | `plain_text` | `entity_name` | neighbourhood names, not free text; the nearest type, not an exact one |
+| `gis_nta_name` (NYC permits) | `plain_text` | `entity_name` | the same |
+| `record_status` (UK price paid) | `numeric_code` | `word` | **reopens an author ruling**: letters only, and `numeric_code` accepts digits only |
+| `uniqueid` (SF) | `word` | `alphanumeric_id` | **reopens an author ruling**: gold gives `ipni_id`, the same shape, `alphanumeric_id` |
+
+The first seven rest on the values. The next four turn on how the generic types are meant to divide. If all 13 are accepted, the harness answers on `street_name`, `continent` and `uniqueid` become right. The three headerless columns, blank today, would stay wrong after the lookup is fixed.
+
+Two more `symbol` columns outside the 80 (`DDOG.parquet`, `FTS.parquet`) are also labelled `word` and have the same fault if `GNL` does.
+
+Accepted changes do not count as progress on the real-file score, whose labels are pinned (`docs/REAL_FILE_LOOP.md`).
+
+## What the 38 errors have in common
+
+22 of them fall into five groups:
+
+| Columns | What finetype does |
+|---|---|
+| 7 | calls a link `query_string` because it contains `?`; five are full https addresses |
+| 5 | calls digits that name something `integer_number` |
+| 4 | calls a count `binary` because the values seen are 0 and 1 |
+| 3 | calls an object's `state` (static or dynamic) a `region` |
+| 3 | calls Unix seconds stored with a trailing `.0` `decimal_number` |
+
+The `numeric_code` against `integer_number` columns are one question, not many. Eight have the same kind of evidence; four are `finetype_wrong` and four `either` only because more judges named `integer_number` as acceptable on the second four. Read those eight together.
