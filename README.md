@@ -296,10 +296,12 @@ transformation contract.
 
 | Metric | Value |
 |--------|-------|
-| Accuracy | 0.850 (881/1,037 columns, 95% CI 0.827–0.870) on the human-or-calibrated-verified gold corpus, `scripts/score_gold_anchor.py` |
+| Accuracy | 0.864 (897/1,038 columns, 95% CI 0.842 to 0.884) on the human-or-calibrated-verified gold corpus, `scripts/score_gold_anchor.py` (FineType 0.6.72, `m2v8m-s43`) |
 | Actionability | 99.9% (232,321/232,541 values transformed across 120 types) |
 | Model classes | 244 |
 | Profile (model load + classify) | ~150 ms; ~180 MB peak RSS |
+
+The gold figure was restated from 0.850 (881/1,037, measured prior to 0.6.72) to 0.864 (897/1,038) on released 0.6.72 after fixing a lookup bug in `scripts/score_gold_anchor.py` that recorded 10 headerless numeric-name columns as blank; released 0.6.72 scored 887/1,038 (0.855) before the harness fix and gained those 10 columns without FineType changing.
 
 The dual-encoder model (potion-8M value branch + potion-4M header branch) is the
 dominant footprint; value-determinable inputs (emails, IPs, ISO datetimes) take a

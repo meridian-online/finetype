@@ -26,7 +26,12 @@ from pathlib import Path
 _S = os.path.dirname(os.path.abspath(__file__))
 if _S not in sys.path:
     sys.path.insert(0, _S)
-from score_gold_anchor import SEP, _vendored_values, load_gold  # noqa: E402
+from score_gold_anchor import (  # noqa: E402
+    SEP,
+    _single_property_label,
+    _vendored_values,
+    load_gold,
+)
 
 TARGET_DIR = "target/inject-label"
 BIN = str(Path(TARGET_DIR, "release", "finetype").resolve())
@@ -53,8 +58,7 @@ def compose_one(column_name, values, inject_label):
                            capture_output=True, text=True, timeout=120, env=env)
         if r.returncode != 0:
             return ""
-        defn = json.loads(r.stdout).get("properties", {}).get(column_name, {})
-        return defn.get("x-finetype-label", "") if isinstance(defn, dict) else ""
+        return _single_property_label(json.loads(r.stdout))
 
 
 def main():

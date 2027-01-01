@@ -319,6 +319,21 @@ Seeds 43 and 44 were trained on Metal on the same already-built `output/multibra
 
 Committed snapshots: `output/destination-drift-precheck/sense_dist_m2v8m259cap2k_s43_drift1000.json` and `output/destination-drift-precheck/sense_dist_m2v8m259cap2k_s44_drift1000.json`.
 
+### Harness restatement (2 January 2027)
+
+The gold totals above were measured before `scripts/score_gold_anchor.py` was fixed to read a single-column `json-schema` property by position rather than header name. Under the old lookup, 10 headerless gold columns whose first cell is a bare number (`column0` under DuckDB's CSV sniffer) recorded a blank on every model. Re-scoring those 10 columns on the same `0.6.72` binary shifts the six models as follows, leaving the **NO-GO** verdict unchanged (all three 259-class seeds remain 15 to 25 columns below shipped default `m2v8m-s43`):
+
+| Model (`0.6.72` binary) | Pre-fix legacy / reframe | Recovered (of 10) | Restated legacy (1,038) | Restated reframe (1,038) |
+|---|---:|---:|---:|---:|
+| Sibling `m2v8m-s42` | 852 / 859 | +8 | 860 (0.829) | 867 (0.835) |
+| Shipped default `m2v8m-s43` | 887 / 891 | +10 | 897 (0.864) | 901 (0.868) |
+| Sibling `m2v8m-s44` | 889 / 896 | +9 | 898 (0.865) | 905 (0.872) |
+| `m2v8m259cap2k-s42` | 872 / 880 | +10 | 882 (0.850) | 890 (0.857) |
+| `m2v8m259cap2k-s43` | 862 / 867 | +10 | 872 (0.840) | 877 (0.845) |
+| `m2v8m259cap2k-s44` | 869 / 875 | +9 | 878 (0.846) | 884 (0.852) |
+
+On the two 10-digit epoch-like columns (`3187480517` and `3110054519`, curated as `integer_number`), `m2v8m-s42` predicts `datetime.epoch.unix_seconds` on both and `m2v8m-s44` and `m2v8m259cap2k-s44` predict `datetime.epoch.unix_seconds` on `3110054519`.
+
 ### Failure pattern and next diagnostic
 
 - **What stayed fixed across all three seeds:** geography over-emission stays eliminated (`city + region + country` 335 to 396 vs shipped 374), `comma_separated` stays flat (4 to 19 vs 4), `last_name` stays flat (54 to 71 vs 62), and `region` gold recall matches or beats every shipped seed (15 of 16 across all three seeds vs `s42` 15, `s43` 13, `s44` 14).
