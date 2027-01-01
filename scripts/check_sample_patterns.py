@@ -48,10 +48,10 @@ WHAT IS *NOT* ASSERTED, AND THE CROSS-LEAF DECISION
     DIFFERENT leaf's pattern would also accept, because that is a judgement and
     not a violation: patterns here are shape, and a shape-only pattern "confirms
     90% of random input" (`Validation::is_precise`, crates/finetype-core/src/
-    taxonomy.rs). Eight patterns in `labels/` are shared BYTE-FOR-BYTE by two or
+    taxonomy.rs). Several patterns in `labels/` are shared BYTE-FOR-BYTE by two or
     three leaves each — `^[0-9]+$` by `representation.identifier.increment` and
-    `representation.identifier.numeric_code`, `^\\d{2}/\\d{2}/\\d{4}$` by
-    `datetime.date.mdy_slash` and `datetime.date.dmy_slash` — so for those pairs
+    `representation.identifier.numeric_code`, `^\\d{2}-\\d{2}-\\d{4}$` by
+    `datetime.date.mdy_dash` and `datetime.date.dmy_dash` — so for those pairs
     no pattern check can tell the two apart even in principle. The self-test pins
     that decision rather than leaving it to prose: `a sample is swapped for one
     another leaf with the identical pattern publishes` is a case that must stay

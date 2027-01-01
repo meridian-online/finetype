@@ -3,22 +3,22 @@
   "dataset_version": "46.0.0",
   "snapshot_date": "2027-01-01",
   "snapshot_mode": "full",
-  "registered_by": "scripts/dataset_register.py@60b3740cf7a0",
+  "registered_by": "scripts/dataset_register.py@c7036d8ac4f6",
   "local_path": "repo://data/cldr",
-  "total_size_bytes": 733336,
+  "total_size_bytes": 734525,
   "file_count": 9,
   "files": {
     "README.md": {
-      "size_bytes": 11497,
-      "sha256": "253e99841761852a8aaf9492f2971d2607028702dcd5d64f54d21f8fe5d15fc1"
+      "size_bytes": 11490,
+      "sha256": "f36d19ac6935b91d33e4e225a726ac56158d9ae26f2759c675b5a5f6fc71d416"
     },
     "cldr_calendars.tsv": {
       "size_bytes": 12993,
       "sha256": "3aa7a33d4386383867f076fc5a8a986414a0094b49511471d25a9cc8d332000a"
     },
     "cldr_date_patterns.tsv": {
-      "size_bytes": 210418,
-      "sha256": "7d6884c858274bb0a2d846a1ba24a84d5771319e25be2b90474223ca9cdb51d4"
+      "size_bytes": 211614,
+      "sha256": "87cbc33f3c447233c49bab4b1702daccfd6505cc04ed8708fd241b087c51da0a"
     },
     "cldr_datetime_formats.tsv": {
       "size_bytes": 55624,
