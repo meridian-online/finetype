@@ -23,7 +23,7 @@ The judges and the reviewing session are models from one maker and can share a m
 
 ## The harness's two faults
 
-`scripts/score_gold_anchor.py predict` was re-run on these 17 columns with the released 0.6.72.
+The steps of `scripts/score_gold_anchor.py predict` were repeated on these 17 columns with the released 0.6.72, keeping every column name finetype returned.
 
 - **A header that is a number (10 columns).** These tables have no header row, so the column "name" is a value such as `145.07`. finetype reads that row as data and names the column `column0`. The harness looks up the original name, finds nothing and records a blank. In all 10 the answer under `column0` is gold's label, so the gold score is 10 columns too low. This is why the models appeared to give no answer.
 - **A sample that misrepresents the column (7 columns).** The harness gives finetype eight cached values, or the first 100 of a vendored file. On four New York date columns the first 100 are recent slash dates, while the whole column is 83% ISO.
