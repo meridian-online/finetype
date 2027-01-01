@@ -28,21 +28,45 @@ pub(crate) fn header_corroborates_coordinate(header: &str) -> bool {
     })
 }
 /// True if the header names a longitude and no latitude (`gis_longitude`,
-/// `GTFS Longitude`, `location.lon`, `long_dd`). Decides a column the values cannot:
-/// longitudes within ±90 are also valid latitudes. Token-aware for the short forms,
-/// so `colon` and `belong` do not count, and a header naming both (`lat_long`) does
-/// not decide.
+/// `GTFS Longitude`, `location.lon`, `street_view_long`). Decides a column the values
+/// cannot: longitudes within ±90 are also valid latitudes. Token-aware for the short
+/// forms, so `colon` and `belong` do not count, and a header naming both (`lat_long`)
+/// does not decide.
+///
+/// `long` is also an ordinary word, so it counts only where an abbreviation would
+/// stand, at the end of the header or before a unit (`long_dd`), and not in a header
+/// that names a measurement or an amount (`long_term_temperature`, `price_long`).
 pub(crate) fn header_names_longitude(header: &str) -> bool {
     let h = header.to_lowercase();
-    let (mut lon, mut lat) = (h.contains("longitude"), h.contains("latitude"));
-    for tok in h.split(|c: char| !c.is_alphanumeric()) {
-        match tok {
-            "lon" | "lng" | "long" | "lons" | "londd" => lon = true,
-            "lat" | "lats" | "latdd" => lat = true,
-            _ => {}
-        }
+    if h.contains("latitude") {
+        return false;
     }
-    lon && !lat
+    let tokens: Vec<&str> = h
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens
+        .iter()
+        .any(|t| matches!(*t, "lat" | "lats" | "latdd"))
+    {
+        return false;
+    }
+    if h.contains("longitude")
+        || tokens
+            .iter()
+            .any(|t| matches!(*t, "lon" | "lng" | "lons" | "londd"))
+    {
+        return true;
+    }
+    let abbreviates = tokens.iter().enumerate().any(|(i, t)| {
+        *t == "long"
+            && tokens
+                .get(i + 1)
+                .is_none_or(|next| matches!(*next, "dd" | "deg" | "degrees"))
+    });
+    abbreviates
+        && !header_hint(header)
+            .is_some_and(|t| t.starts_with("representation.numeric.") || t.starts_with("finance."))
 }
 /// Closed-vocabulary state/province codes for the three `state_code` locales the
 /// taxonomy defines (EN_US, EN_CA, EN_AU; `geography.location.state_code`

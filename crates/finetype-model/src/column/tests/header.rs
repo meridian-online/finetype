@@ -709,6 +709,22 @@ fn a_longitude_header_decides_values_within_ninety_degrees() {
         composed_at("hotel_longitude", &tokyo, LONGITUDE, 0.8),
         LONGITUDE
     );
+    // `long` as an ordinary word is not a longitude.
+    let small = ["12.5", "-3.25", "18.75", "21.5"];
+    for header in [
+        "long_term_temperature",
+        "long_price",
+        "price_long",
+        "long_score",
+    ] {
+        for confidence in [1.0, 0.8] {
+            assert_ne!(
+                composed_at(header, &small, LATITUDE, confidence),
+                LONGITUDE,
+                "{header} at {confidence}"
+            );
+        }
+    }
     let berlin = ["52.520008", "52.516275", "52.530644", "52.507222"];
     for header in ["gis_latitude", "lat", "lat_long", "coord_y"] {
         assert_eq!(composed(header, &berlin, LATITUDE), LATITUDE, "{header}");
