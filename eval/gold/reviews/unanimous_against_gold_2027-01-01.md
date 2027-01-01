@@ -1,15 +1,15 @@
 # The 80 gold columns where six models agree and gold disagrees
 
-Six models scored on the gold corpus (three seeds of the shipped recipe, three of the paused retrain's last candidate) give the same answer on 80 of the 1,038 columns, and it is not gold's. This review asks who is right. **Mostly gold is: 38 are FineType's errors, 17 are the scoring harness's, 10 are gold's, and on 15 either label can be defended.**
+Six models scored on the gold corpus (three seeds of the shipped recipe, three of the paused retrain's last candidate) give the same answer on 80 of the 1,038 columns, and it is not gold's. This review asks who is right. **Mostly gold is: 38 are FineType's errors, 17 are the scoring harness's, 9 are gold's, and on 16 either label can be defended.**
 
-One row per column, with its verdict and reason, is in `unanimous_against_gold_2027-01-01.tsv` beside this file. No gold label has been changed. 13 changes are proposed below and wait for the author.
+One row per column, with its verdict and reason, is in `unanimous_against_gold_2027-01-01.tsv` beside this file. No gold label has been changed. 12 changes are proposed below and wait for the author.
 
 | Verdict | Columns | What it means |
 |---|---|---|
 | `finetype_wrong` | 38 | gold's label stands |
 | `harness` | 17 | finetype gives gold's answer once it is asked properly |
-| `either` | 15 | a careful reader could choose gold's label or the models' |
-| `gold_wrong` | 10 | gold's label should change; on 7 of them the models are wrong too |
+| `either` | 16 | a careful reader could choose gold's label or the models' |
+| `gold_wrong` | 9 | gold's label should change; on 7 of them the models are wrong too |
 
 ## How each column was judged
 
@@ -17,7 +17,7 @@ One row per column, with its verdict and reason, is in `unanimous_against_gold_2
 - They saw the header, the sibling headers and statistics of the whole column for the 42 columns whose file is on disk. For the other 38 they saw the cached sample, usually eight values, so those verdicts are weaker.
 - A label two judges chose was taken, except on 15 contested columns that the reviewing session settled from the data. On 8 of those it overrode two judges: `3187480517`, `3110054519`, `uniqueid`, `category`, `ipni_id`, `keywords`, `PA` and the StockSharp documentation column. Every answer was written down before gold was seen.
 - Another label counted as acceptable if two judges named it, or if the session said so on a column it settled. Gold stands when its label is the answer or is acceptable and the models' is not. `conversation_no` stands that way: all three judges chose `numeric_code`, but two accepted gold's `integer_number`. None accepted it for `job__`, so that one is proposed.
-- After gold was seen, 8 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold.
+- After gold was seen, 9 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold. `uniqueid` went to `either` because the author had already ruled on the same evidence: neither identifier pattern accepts its values.
 
 The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
 
@@ -46,9 +46,8 @@ Neither is fixed here, because a fix moves the published gold score.
 | `neighborhoods_analysis_boundaries` (SF) | `plain_text` | `entity_name` | **reopens an author ruling**: neighbourhood names, not free text; the nearest type, not an exact one |
 | `gis_nta_name` (NYC permits) | `plain_text` | `entity_name` | neighbourhood names, as above; not an author ruling |
 | `record_status` (UK price paid) | `numeric_code` | `word` | **reopens an author ruling**: letters only, and `numeric_code` accepts digits only |
-| `uniqueid` (SF) | `word` | `alphanumeric_id` | **reopens an author ruling**: gold gives `ipni_id`, also digits and hyphens, `alphanumeric_id`. The weakest of the 13: the pattern needs a letter and refuses every value, and two judges said `numeric_code` |
 
-The first seven rest on the values. The next four turn on how the generic types are meant to divide. If all 13 are accepted, the harness answers on `street_name`, `continent` and `uniqueid` become right. The three headerless columns, blank today, would stay wrong after the lookup is fixed.
+The first seven rest on the values. The other five turn on how the generic types are meant to divide. If all 12 are accepted, the harness answers on `street_name` and `continent` become right. The three headerless columns, blank today, would stay wrong after the lookup is fixed.
 
 Two more `symbol` columns outside the 80 (`DDOG.parquet`, `FTS.parquet`) are also labelled `word` and have the same fault if `GNL` does.
 
