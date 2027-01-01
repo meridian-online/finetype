@@ -1488,6 +1488,53 @@ fn compact_ymd_recovery_outlasts_date_headers_but_not_postal_headers() {
     assert_ne!(r.label, "datetime.date.compact_ymd");
 }
 
+/// A birth header names `date.iso`, whatever the column holds. Where the values are not
+/// ISO dates the hint is declined, and the type read from the values stands.
+#[test]
+fn birth_header_keeps_the_type_its_values_pass() {
+    let mut taxonomy = Taxonomy::from_yaml(include_str!(
+        "../../../../../labels/definitions_datetime.yaml"
+    ))
+    .unwrap();
+    taxonomy.compile_validators();
+    let mut cc =
+        ColumnClassifier::with_defaults(Box::new(crate::inference::MockClassifier::new("unknown")));
+    cc.set_taxonomy(taxonomy);
+
+    let cases: &[(&[&str], &str)] = &[
+        (
+            &["06/18/2011", "08/23/2011", "03/10/2010"],
+            "datetime.date.mdy_slash",
+        ),
+        (
+            &["6/18/2011", "8/23/2011", "3/10/2010"],
+            "datetime.date.mdy_slash",
+        ),
+        (
+            &["18/06/1984", "23/08/1971", "03/10/1990"],
+            "datetime.date.dmy_slash",
+        ),
+        // Too few values for a pass rate, but none of them is an ISO date.
+        (&["06/18/2011"], "datetime.date.mdy_slash"),
+        (&["06/18/2011", "08/23/2011"], "datetime.date.mdy_slash"),
+        (
+            &["2011-06-18", "2011-08-23", "2010-03-10"],
+            "datetime.date.iso",
+        ),
+    ];
+    for (values, want) in cases {
+        for header in ["DOB", "Birthdate", "birthday", "born"] {
+            // Both the model's own slash reading and one the values had to correct.
+            for model in [want, "datetime.component.year"] {
+                let r = cc
+                    .compose_from_sense(header, &vals(values), model, 0.6)
+                    .unwrap();
+                assert_eq!(r.label, *want, "{header:?} {values:?} from {model}");
+            }
+        }
+    }
+}
+
 // ── value-shape datetime recoveries: one value up ────────────────────────────
 
 fn vals(v: &[&str]) -> Vec<String> {
