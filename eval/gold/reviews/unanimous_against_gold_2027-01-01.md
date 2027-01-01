@@ -23,7 +23,7 @@ One row per column, with its verdict and reason, is in `unanimous_against_gold_2
   - `keywords`: two accepted `entity_name`, but many cells are airport codes or notes.
   - `href` (IT000003): two accepted `query_string`, but each value is a path followed by a query.
 - It went the other way on two: `category` and `ipni_id` are `either` only because the session accepted a label that one judge named.
-- With the judges' lists in place of the session's, `house__`, `keywords` and that `href` become `either`, and `category` and `ipni_id` become `finetype_wrong`. The totals would be 37 and 17 instead of 38 and 16.
+- With the judges' lists in place of the session's, `house__`, `keywords` and that `href` become `either`, and `category` and `ipni_id` become `finetype_wrong`. The totals would be 37 and 17 instead of 38 and 16. Gold's `integer_number` would also be acceptable on the two epoch columns, so those two proposals rest on the session's choice.
 - After gold was seen, 9 verdicts were set by evidence other than the blind answer. 7 readable columns went to `harness` because the shipped build gives gold's label on the whole file. `PA` went to `finetype_wrong` because one repeated value is too thin to change gold. `uniqueid` went to `either` because the author had already ruled on the same evidence: neither identifier pattern accepts its values.
 
 The judges and the reviewing session are models from one maker and can share a mistake. No person has checked these verdicts.
@@ -34,7 +34,7 @@ The steps of `scripts/score_gold_anchor.py predict` were repeated on these 17 co
 
 - **A header that is a number (10 columns): a bug.** These tables have no header row, so the column "name" is a value such as `145.07`. finetype reads that row as data and names the column `column0`. The harness looks up the original name, finds nothing and records a blank. In all 10 the answer under `column0` is gold's label, so the gold score is 10 columns too low. This is why the models appeared to give no answer.
 - **Eight cached values that misrepresent the column (1 column, `confirmed`): a known cost of the design.** The eight are all 0 or 1, and the whole column holds 28 distinct counts.
-- **The first 100 rows of a vendored file (6 columns): an open question.** On the four New York date columns those rows are recent slash dates, while the whole column is 83% ISO. `airport_id` and `PrevGlobalRank` count up by one only at the start. The same cap is behind the models' answer on `record_status`, whose first 100 rows all hold one value.
+- **The first 100 rows of a vendored file (6 columns): an open question.** On the four New York date columns those rows are recent slash dates, while the whole column is 83% ISO. The first 100 values of `airport_id` and `PrevGlobalRank` look like a counter, and the whole columns have gaps. The same cap is behind the models' answer on `record_status`, whose first 100 rows all hold one value.
 
 None of this is changed here:
 
