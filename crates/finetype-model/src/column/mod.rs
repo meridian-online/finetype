@@ -2262,6 +2262,7 @@ impl ColumnClassifier {
             "geography.address.full_address",
             "representation.identifier.alphanumeric_id",
             "identity.government.eu_vat",
+            "technology.code.qualified_name",
         ];
         // RHH toggle for the override tier (gate baseline = residual-only, the prior behaviour).
         let url_fire_on: &[&str] = if rhh::is_disabled("url_override_tier") {
@@ -2299,7 +2300,7 @@ impl ColumnClassifier {
             // OVERRIDE tier (reservoir-mining sweep 2026-07-14): the residual-only fire-on
             // could not reach real URL columns the sibling-aware model labels with a CONFIDENT
             // wrong type — ip_v6 / xml (namespace URIs) / aws_arn / bitcoin_address / jwt /
-            // entity_name / full_address / alphanumeric_id / eu_vat. A genuine member of any of
+            // entity_name / full_address / alphanumeric_id / eu_vat / qualified_name. A genuine member of any of
             // those lacks a `scheme://dotted-host`, so the url validator (the real guard) rejects
             // it; adding them to fire-on only lets the validator adjudicate. Deliberately NOT
             // "any label": url-subtype leaves (doi/urn) where url would be a demotion are
@@ -2330,6 +2331,7 @@ mod guards;
 mod header_sharpen;
 mod helpers;
 mod substance;
+mod support;
 mod value_sharpen;
 mod verdict;
 

@@ -59,7 +59,7 @@ fn org_suffix_ratio(values: &[String]) -> f32 {
 /// many non-geo codes) still falls below the veto's 50% column bar. The military
 /// codes AA, AE and AP are state codes but not places (they route military mail),
 /// so they do not count: `aa` is also a dialogue-act tag.
-fn value_is_place(v: &str) -> bool {
+pub(crate) fn value_is_place(v: &str) -> bool {
     let t = v.trim();
     if t.is_empty() {
         return false;
@@ -254,6 +254,9 @@ impl ColumnClassifier {
         self.locale_code_substance_guard(result, sample);
         self.password_substance_guard(result, sample);
         self.jwt_substance_guard(result, sample);
+        // After every guard that can set a label, so none puts back a type the
+        // values do not support.
+        self.specific_type_support(result, header, sample);
     }
 
     /// `timezone_abbreviation_recovery` (default ON). Recovers the

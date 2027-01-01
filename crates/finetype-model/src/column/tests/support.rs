@@ -1,0 +1,341 @@
+//! Each check is tested on values it must reject and values it must keep, against
+//! the shipped taxonomy.
+
+use super::super::*;
+use super::vals;
+use std::sync::OnceLock;
+
+/// A classifier over the shipped taxonomy, built once: compiling its validators
+/// is most of the cost of these tests.
+fn classifier() -> &'static ColumnClassifier {
+    static CLASSIFIER: OnceLock<ColumnClassifier> = OnceLock::new();
+    CLASSIFIER.get_or_init(|| {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labels");
+        let mut taxonomy = Taxonomy::from_directory(dir).expect("load labels");
+        taxonomy.compile_validators();
+        taxonomy.compile_locale_validators();
+        let mut classifier = ColumnClassifier::with_defaults(Box::new(
+            crate::inference::MockClassifier::new("unknown"),
+        ));
+        classifier.set_taxonomy(taxonomy);
+        classifier
+    })
+}
+
+/// The label a column ends with when the model says `label`.
+fn label_of(label: &str, header: &str, values: &[&str]) -> String {
+    classifier()
+        .compose_from_sense(header, &vals(values), label, 0.95)
+        .unwrap()
+        .label
+}
+
+fn check(label: &str, rejects: &[(&str, &[&str], &str)], keeps: &[(&str, &[&str])]) {
+    for (header, values, expected) in rejects {
+        let got = label_of(label, header, values);
+        assert_eq!(&got, expected, "{header}: {values:?}");
+    }
+    for (header, values) in keeps {
+        assert_eq!(
+            label_of(label, header, values),
+            label,
+            "{header}: {values:?}"
+        );
+    }
+}
+
+const PLAIN_TEXT: &str = "representation.text.plain_text";
+const WORD: &str = "representation.text.word";
+const ID: &str = "representation.identifier.alphanumeric_id";
+const INTEGER: &str = "representation.numeric.integer_number";
+
+#[test]
+fn a_full_address_needs_a_number_or_parts() {
+    check(
+        "geography.address.full_address",
+        &[
+            (
+                "name",
+                &["Goroka Airport", "Nadzab Airport", "Lowell Field"],
+                PLAIN_TEXT,
+            ),
+            (
+                "place",
+                &[
+                    "31 km NW of Rincón, Puerto Rico",
+                    "47 km NW of Valparaíso, Chile",
+                    "South Sandwich Islands region",
+                ],
+                PLAIN_TEXT,
+            ),
+            (
+                "street",
+                &["EAGLE WAY", "PASTON ROAD", "CHURCH LANE"],
+                PLAIN_TEXT,
+            ),
+            ("coord_id", &["15_77227420", "2_32884931", "X_46654699"], ID),
+        ],
+        &[
+            (
+                "location",
+                &[
+                    "123 Main Street, New York, NY 10001",
+                    "789 Rue de Rivoli, 75004 Paris",
+                    "Hyde Park, London",
+                ],
+            ),
+            (
+                "location",
+                &["東京都千代田区丸の内", "大阪市北区梅田", "京都市中京区"],
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_postal_code_fits_some_country() {
+    check(
+        "geography.address.postal_code",
+        &[
+            ("ident", &["00AA", "1TX7", "CFE7", "42NY"], ID),
+            ("code", &["F10/10", "M54/50", "J45/909", "E11/9"], ID),
+        ],
+        &[
+            ("area", &["DN31 2NG", "BR3 5LE", "LS28 5ED"]),
+            ("area", &["10001", "73102-5805", "94102"]),
+            // A ZIP code column with gaps, stored as decimals.
+            ("area", &["26250.0", "26062.0", "25177.0"]),
+        ],
+    );
+}
+
+#[test]
+fn a_city_is_listed_or_headed_as_one() {
+    check(
+        "geography.location.city",
+        &[
+            (
+                "neighborhood",
+                &[
+                    "South of Market",
+                    "Pacific Heights",
+                    "Inner Sunset",
+                    "Nob Hill",
+                ],
+                PLAIN_TEXT,
+            ),
+            ("property_type", &["Apartment", "House", "Loft"], WORD),
+            (
+                "STRUCTURE_ID",
+                &[
+                    "WB.DATA360:DS(1.4)",
+                    "WB.DATA360:DS(1.4)",
+                    "WB.DATA360:DS(1.4)",
+                ],
+                ID,
+            ),
+        ],
+        &[
+            ("place", &["Paris", "Houston", "Toronto", "Copmanhurst"]),
+            ("place", &["基隆市", "彰化縣", "新北市"]),
+            // Villages no list holds, kept by the header.
+            ("locality", &["QUARRINGTON", "WEXHAM", "BIRDBROOK"]),
+            ("homeTown", &["Quarrington", "Wexham", "Birdbrook"]),
+            // One small town repeated says nothing either way.
+            ("place", &["Wexham", "Wexham", "Wexham"]),
+        ],
+    );
+}
+
+#[test]
+fn a_header_word_is_not_found_inside_another() {
+    for header in ["simplicity", "publicity", "ethnicity"] {
+        assert_eq!(
+            label_of(
+                "geography.location.city",
+                header,
+                &["low", "medium", "high"]
+            ),
+            WORD
+        );
+    }
+}
+
+#[test]
+fn a_country_is_a_country_name() {
+    check(
+        "geography.location.country",
+        &[
+            (
+                "UNIT_MEASURE_LABEL",
+                &["Percentage", "Persons", "Percentage"],
+                WORD,
+            ),
+            ("policy", &["strict", "strict", "strict"], WORD),
+        ],
+        &[
+            ("origin", &["France", "Japan", "Brazil"]),
+            ("origin", &["USA", "U.K.", "UAE"]),
+            // Names in another language, kept by the header.
+            ("toCountry", &["Deutschland", "Frankreich", "Spanien"]),
+        ],
+    );
+}
+
+#[test]
+fn a_region_is_not_a_network_code_or_a_repeated_word() {
+    check(
+        "geography.location.region",
+        &[
+            (
+                "net",
+                &["pr", "us", "ak", "nc", "ci", "tx", "nm", "uu", "hv", "ok"],
+                WORD,
+            ),
+            ("type", &["earthquake", "earthquake", "earthquake"], WORD),
+        ],
+        &[
+            ("area", &["Bavaria", "Bavaria", "Bavaria"]),
+            // An autonomous region no list spells this way, kept by the header.
+            ("REGIONE", &["P.A. Bolzano", "P.A. Bolzano", "P.A. Bolzano"]),
+            (
+                "area",
+                &["ST JOHNS COUNTY", "ST JOHNS COUNTY", "ST JOHNS COUNTY"],
+            ),
+            (
+                "buyer",
+                &[
+                    "London Borough of Barnet",
+                    "London Borough of Barnet",
+                    "London Borough of Barnet",
+                ],
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_geohash_uses_only_the_geohash_alphabet() {
+    check(
+        "geography.coordinate.geohash",
+        &[(
+            "id",
+            &["us7000sqx9", "us7000spql", "us7000sqr1", "ak0262xbcd"],
+            ID,
+        )],
+        &[
+            ("cell", &["9q8yyk8yuv", "u4pruydqqvj", "dr5ru7c02wnm"]),
+            // A quarter shorter than most, which the stricter detector skips.
+            ("cell", &["9q8", "u4pruydq", "dr5ru7c02wnm", "gcpvj0"]),
+        ],
+    );
+}
+
+#[test]
+fn a_vat_number_starts_with_a_member_state() {
+    check(
+        "identity.government.eu_vat",
+        &[("nct_id", &["NCT01510080", "NCT02990039", "NCT01272557"], ID)],
+        &[("vat", &["DE123456789", "EL123456789", "XI123456789"])],
+    );
+}
+
+#[test]
+fn a_species_is_not_a_person() {
+    check(
+        "identity.person.full_name",
+        &[(
+            "target_organism",
+            &[
+                "Escherichia coli",
+                "Escherichia coli",
+                "Gorilla beringei graueri",
+            ],
+            PLAIN_TEXT,
+        )],
+        &[
+            (
+                "author",
+                &["Ludwig van Beethoven", "María García", "Bao Nguyen"],
+            ),
+            ("author", &["john smith", "norma fisher", "susan levy"]),
+        ],
+    );
+}
+
+#[test]
+fn a_blood_type_is_more_than_a_and_b() {
+    check(
+        "identity.person.blood_type",
+        &[("ppd_category_type", &["A", "B", "A", "A"], WORD)],
+        &[
+            ("group", &["A+", "B-", "O+"]),
+            ("group", &["A", "B", "O", "AB"]),
+        ],
+    );
+}
+
+#[test]
+fn a_month_name_has_letters() {
+    check(
+        "datetime.component.month_name",
+        &[(
+            "District 04 Estimate",
+            &["723377", "39985", "46094"],
+            INTEGER,
+        )],
+        &[("month", &["January", "février", "März"])],
+    );
+}
+
+#[test]
+fn the_fallback_keeps_leading_zeros_and_reads_a_vocabulary_as_words() {
+    let label = "geography.address.full_address";
+    assert_eq!(
+        label_of(label, "district", &["82766", "11163", "03364"]),
+        "representation.identifier.numeric_code"
+    );
+    let bases = ["per Annum", "per Day", "per Annum", "per Hour", "per Annum"];
+    assert_eq!(label_of(label, "pay_basis", &bases), WORD);
+}
+
+#[test]
+fn a_boolean_has_two_states() {
+    check(
+        "representation.boolean.terms",
+        &[(
+            "leave_status",
+            &["ACTIVE", "ACTIVE", "ACTIVE", "CEASED", "ON LEAVE"],
+            WORD,
+        )],
+        &[
+            ("answer", &["yes", "no", "yes", "unknown", "N/A"]),
+            ("answer", &["active", "inactive", "active"]),
+        ],
+    );
+}
+
+#[test]
+fn web_addresses_called_a_qualified_name_are_web_addresses() {
+    assert_eq!(
+        label_of(
+            "technology.code.qualified_name",
+            "home_link",
+            &[
+                "https://www.nghs.com/locations/lumpkin",
+                "http://airparknorth.net/?page_id=6",
+                "https://pgcsoaring.org/gliderport.cfm",
+            ],
+        ),
+        "technology.internet.url"
+    );
+    let names = [
+        "com.example.app.Main",
+        "org.apache.spark.Core",
+        "java.util.List",
+    ];
+    assert_eq!(
+        label_of("technology.code.qualified_name", "class", &names),
+        "technology.code.qualified_name"
+    );
+}

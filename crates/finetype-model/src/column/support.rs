@@ -1,0 +1,360 @@
+//! A specific type stands only when the column's values support it.
+//!
+//! The model can state a specific type with high confidence on values that could
+//! not be that type: airport names as addresses, clinical trial numbers as VAT
+//! numbers. Each check here says what counts as support for one type, and a
+//! column without it falls back to the generic type its values fit. The checks
+//! only ever demote, and run after every other guard, so nothing puts an
+//! unsupported label back. What each one asks for, and why, is in
+//! `docs/REAL_FILE_LOOP.md`.
+//!
+//! A header may keep a label where a right column can fail the check: no list
+//! holds every town. It never supplies support for a type with a closed list or
+//! a format.
+
+use super::guards::value_is_place;
+use super::*;
+use std::collections::HashSet;
+
+/// Prefixes an EU VAT number can carry: the member states' codes, with `EL` for
+/// Greece and `XI` for Northern Ireland (Directive 2006/112/EC, Article 215).
+const EU_VAT_PREFIXES: [&str; 28] = [
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT",
+    "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK", "XI",
+];
+
+/// Words a region's name carries, for the one-value column no list can settle
+/// (`ST JOHNS COUNTY`, `London Borough of Barnet`).
+const PLACE_WORDS: [&str; 16] = [
+    "borough",
+    "canton",
+    "city",
+    "council",
+    "county",
+    "department",
+    "district",
+    "governorate",
+    "oblast",
+    "parish",
+    "prefecture",
+    "province",
+    "region",
+    "state",
+    "territory",
+    "valley",
+];
+
+impl ColumnClassifier {
+    /// Demote a specific label the values do not support.
+    pub(crate) fn specific_type_support(
+        &self,
+        result: &mut ColumnResult,
+        header: &str,
+        sample: &[String],
+    ) {
+        let values = non_empty_trimmed(sample);
+        if values.len() < 3 {
+            return;
+        }
+        let (rule, supported) = match result.label.as_str() {
+            "geography.address.full_address" => (
+                "address_support",
+                at_least_half(&values, supports_full_address),
+            ),
+            "geography.address.postal_code" => {
+                ("postal_support", self.postal_code_supported(&values))
+            }
+            "geography.location.city" => ("city_support", city_supported(header, &values)),
+            "geography.location.country" => ("country_support", country_supported(header, &values)),
+            "geography.location.region" => ("region_support", region_supported(header, &values)),
+            "geography.coordinate.geohash" => ("geohash_support", self.geohash_supported(&values)),
+            "identity.government.eu_vat" => (
+                "eu_vat_support",
+                at_least_half(&values, |v| {
+                    v.get(..2).is_some_and(|p| EU_VAT_PREFIXES.contains(&p))
+                }),
+            ),
+            "identity.person.full_name" => (
+                "full_name_support",
+                !at_least_half(&values, is_species_name_shaped),
+            ),
+            "identity.person.blood_type" => ("blood_type_support", blood_type_supported(&values)),
+            "datetime.component.month_name" => (
+                "month_name_support",
+                at_least_half(&values, |v| v.chars().any(char::is_alphabetic)),
+            ),
+            "representation.boolean.terms" => (
+                "boolean_terms_support",
+                self.boolean_terms_supported(&values),
+            ),
+            _ => return,
+        };
+        if supported || rhh::is_disabled(rule) {
+            return;
+        }
+        let from = std::mem::replace(&mut result.label, generic_type_for(&values).to_string());
+        result.confidence = result.confidence.min(0.6);
+        result.disambiguation_applied = true;
+        result.disambiguation_rule = Some(format!("{rule}:{from}"));
+        result.detected_locale = None;
+    }
+
+    /// At least half the values fit some country's postal code format.
+    fn postal_code_supported(&self, values: &[&str]) -> bool {
+        let Some(formats) = self
+            .taxonomy
+            .as_ref()
+            .and_then(|tax| tax.get_locale_validators("geography.address.postal_code"))
+        else {
+            return true;
+        };
+        // A ZIP code column with gaps is often stored as decimals: `26250.0`.
+        at_least_half(values, |v| {
+            let code = v.strip_suffix(".0").unwrap_or(v);
+            formats.values().any(|f| f.is_valid(code))
+        })
+    }
+
+    /// Nine in ten values keep to the geohash alphabet. It leaves out only four
+    /// letters, so a value breaking it says more than one keeping to it.
+    fn geohash_supported(&self, values: &[&str]) -> bool {
+        let Some(alphabet) = self
+            .taxonomy
+            .as_ref()
+            .and_then(|tax| tax.get_validator("geography.coordinate.geohash"))
+        else {
+            return true;
+        };
+        let valid = values.iter().filter(|v| alphabet.is_valid(v)).count();
+        valid * 10 >= values.len() * 9
+    }
+
+    /// Two states at most, beyond marks for a missing answer. A status column
+    /// (`ACTIVE`, `CEASED`, `ON LEAVE`) shares words with a boolean but is not one.
+    fn boolean_terms_supported(&self, values: &[&str]) -> bool {
+        let Some(terms) = self
+            .taxonomy
+            .as_ref()
+            .and_then(|tax| tax.get_validator("representation.boolean.terms"))
+        else {
+            return true;
+        };
+        let others: HashSet<String> = values
+            .iter()
+            .filter(|v| !terms.is_valid(v))
+            .map(|v| v.to_lowercase())
+            .filter(|v| {
+                !matches!(
+                    v.as_str(),
+                    "na" | "n/a" | "none" | "null" | "nan" | "unknown" | "-" | "?"
+                )
+            })
+            .collect();
+        others.len() < 2
+    }
+}
+
+fn at_least_half(values: &[&str], supports: impl Fn(&str) -> bool) -> bool {
+    values.iter().filter(|v| supports(v)).count() * 2 >= values.len()
+}
+
+/// The generic type a column falls back to, from the shape of its values.
+fn generic_type_for(values: &[&str]) -> &'static str {
+    // The veto's own reading of a small, repeated vocabulary, so such a column is
+    // `word` whichever of the two refuses its label.
+    const WORD: &str = "representation.text.word";
+    let present: Vec<Option<&str>> = values.iter().map(|v| Some(*v)).collect();
+    if finetype_core::veto_shape_fallback(&present) == Some(WORD) {
+        return WORD;
+    }
+    let zero_padded =
+        |v: &str| v.len() > 1 && v.starts_with('0') && v.bytes().all(|b| b.is_ascii_digit());
+    let most = |test: &dyn Fn(&str) -> bool| at_least_half(values, test);
+    if values.iter().all(|v| v.parse::<i64>().is_ok()) {
+        if values.iter().any(|v| zero_padded(v)) {
+            "representation.identifier.numeric_code"
+        } else {
+            "representation.numeric.integer_number"
+        }
+    } else if values.iter().all(|v| v.parse::<f64>().is_ok()) {
+        "representation.numeric.decimal_number"
+    } else if most(&|v| v.contains(char::is_whitespace)) {
+        "representation.text.plain_text"
+    } else if most(&|v| v.contains(|c: char| c.is_ascii_digit())) {
+        "representation.identifier.alphanumeric_id"
+    } else {
+        WORD
+    }
+}
+
+/// What an address has and a name of a place or a street does not: a number that
+/// is not a distance (`31 km NW of Rincón`), or parts set apart by commas. Text in
+/// a script without spaces between words is not judged.
+fn supports_full_address(v: &str) -> bool {
+    if v.chars().any(|c| c.is_alphabetic() && c as u32 >= 0x0370) {
+        return true;
+    }
+    if !v.contains(char::is_alphabetic) {
+        return false;
+    }
+    let mut words = v.split_whitespace();
+    match words.find(|w| w.contains(|c: char| c.is_ascii_digit())) {
+        Some(_) => !words.next().is_some_and(|unit| {
+            matches!(
+                unit.to_lowercase().as_str(),
+                "km" | "mi" | "miles" | "kilometers" | "kilometres"
+            )
+        }),
+        None => v.contains(','),
+    }
+}
+
+/// A header's words, lowercased, split on punctuation and at `camelCase` joins.
+fn header_words(header: &str) -> Vec<String> {
+    let mut words = vec![String::new()];
+    let mut after_lower = false;
+    for c in header.chars() {
+        if !c.is_alphanumeric() || (c.is_uppercase() && after_lower) {
+            words.push(String::new());
+        }
+        if c.is_alphanumeric() {
+            words
+                .last_mut()
+                .expect("never empty")
+                .extend(c.to_lowercase());
+        }
+        after_lower = c.is_lowercase();
+    }
+    words.retain(|w| !w.is_empty());
+    words
+}
+
+fn header_names(header: &str, names: &[&str]) -> bool {
+    header_words(header)
+        .iter()
+        .any(|w| names.contains(&w.as_str()))
+}
+
+/// The distinct values, and how many of them are listed places.
+fn distinct_places<'a>(values: &[&'a str]) -> (HashSet<&'a str>, usize) {
+    let distinct: HashSet<&str> = values.iter().copied().collect();
+    let places = distinct.iter().filter(|v| value_is_place(v)).count();
+    (distinct, places)
+}
+
+/// A third of the distinct values are listed places, or the header says city. The
+/// list stops at towns of 15,000 people, so right columns of small towns fall
+/// well under half. One repeated value is judged only on holding a digit.
+fn city_supported(header: &str, values: &[&str]) -> bool {
+    const CITY: [&str; 14] = [
+        "city",
+        "cities",
+        "town",
+        "municipality",
+        "locality",
+        "village",
+        "suburb",
+        "commune",
+        "ciudad",
+        "ville",
+        "stadt",
+        "ort",
+        "cidade",
+        "gemeinde",
+    ];
+    if header_names(header, &CITY) {
+        return true;
+    }
+    let (distinct, places) = distinct_places(values);
+    if distinct.len() == 1 {
+        return places == 1 || !values[0].contains(|c: char| c.is_ascii_digit());
+    }
+    // Chinese and Japanese names end in the kind of place: `基隆市`, `彰化縣`.
+    let named = distinct
+        .iter()
+        .filter(|v| !value_is_place(v) && v.ends_with(['市', '縣', '县']))
+        .count();
+    (places + named) * 3 >= distinct.len()
+}
+
+/// Half the distinct values are country names or short forms (`USA`, `U.K.`), or
+/// the header says country, which keeps names in other languages.
+fn country_supported(header: &str, values: &[&str]) -> bool {
+    const COUNTRY: [&str; 9] = [
+        "country",
+        "countries",
+        "nation",
+        "nationality",
+        "land",
+        "pays",
+        "pais",
+        "país",
+        "paese",
+    ];
+    if header_names(header, &COUNTRY) {
+        return true;
+    }
+    let (distinct, _) = distinct_places(values);
+    let countries = distinct
+        .iter()
+        .filter(|v| {
+            let letters: String = v.chars().filter(|c| *c != '.').collect();
+            value_is_place(v)
+                || (letters.len() <= 3 && letters.chars().all(|c| c.is_ascii_uppercase()))
+        })
+        .count();
+    countries * 2 >= distinct.len()
+}
+
+/// Codes count as places only when four in five of them are state codes: seismic
+/// networks (`us`, `ak`, `nc`, `uw`) share some. One repeated value needs to be a
+/// listed place or to hold a word for one. Longer names were judged already, by
+/// `region_nonmembership_veto`.
+fn region_supported(header: &str, values: &[&str]) -> bool {
+    const REGION: [&str; 7] = [
+        "regione",
+        "región",
+        "região",
+        "provincia",
+        "província",
+        "bundesland",
+        "departamento",
+    ];
+    if header_corroborates_region(header)
+        || header_corroborates_state(header)
+        || header_names(header, &REGION)
+    {
+        return true;
+    }
+    let (distinct, places) = distinct_places(values);
+    if distinct.len() == 1 {
+        return places == 1
+            || values[0]
+                .split_whitespace()
+                .any(|w| PLACE_WORDS.contains(&w.to_lowercase().as_str()));
+    }
+    if distinct.iter().all(|v| v.len() == 2) {
+        return places * 5 >= distinct.len() * 4;
+    }
+    true
+}
+
+/// Genus and species: a capitalised word, then one or two in lower case
+/// (`Escherichia coli`).
+fn is_species_name_shaped(v: &str) -> bool {
+    let words: Vec<&str> = v.split_whitespace().collect();
+    let lower = |w: &str| w.len() >= 3 && w.bytes().all(|b| b.is_ascii_lowercase());
+    (2..=3).contains(&words.len())
+        && words[0].starts_with(|c: char| c.is_ascii_uppercase())
+        && lower(&words[0][1..])
+        && words[1..].iter().all(|w| lower(w))
+}
+
+/// A sign, an `AB`, or both `O` and another group. `A` and `B` alone are any
+/// two-way code.
+fn blood_type_supported(values: &[&str]) -> bool {
+    let distinct: HashSet<&str> = values.iter().copied().collect();
+    distinct.contains("AB")
+        || (distinct.contains("O") && distinct.len() > 1)
+        || distinct.iter().any(|v| v.ends_with(['+', '-', '\u{2212}']))
+}
