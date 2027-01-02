@@ -14,7 +14,7 @@ Install the CLI (see [Installation](#installation) for Cargo and source builds) 
 brew install meridian-online/tap/finetype
 ```
 
-Pipe a whole column into `finetype infer` for column-mode classification. Column mode is the accurate path because FineType samples the column (100 values by default, configurable with `--sample-size`) and runs its guards, vetoes, and recovery rules over that sample rather than guessing from one string:
+Pipe a whole column into `finetype infer` for column-mode classification. Column mode is the accurate path because FineType classifies a sample of the column (100 values by default, configurable with `--sample-size`) and then runs guards, vetoes, and recovery rules (some of which check every value in the column) rather than guessing from one string:
 
 ```bash
 printf '541511\n541512\n236220\n' | finetype infer
