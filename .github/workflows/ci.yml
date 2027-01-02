@@ -452,6 +452,8 @@ jobs:
         run: python3 scripts/test_paired_disagreement_gate.py
       - name: The real-file scorer counts as its tests expect and keeps held-out answers to counts
         run: python3 eval/real_files/test_score.py
+      - name: The gold harness reads a single-column profile by position even when the header is numeric
+        run: python3 scripts/test_score_gold_anchor.py
       - name: Build the extension
         # Just the cdylib + the metadata stamp — not the CLI, eval binaries or
         # trainer. `make build-release` would build all of them.

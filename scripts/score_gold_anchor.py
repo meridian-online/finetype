@@ -74,6 +74,35 @@ def load_gold(path: Path) -> list[dict]:
         return list(csv.DictReader(fh, delimiter="\t"))
 
 
+def _single_property_label(schema: object) -> str:
+    """Read x-finetype-label from a single-column json-schema by position.
+
+    DuckDB's CSV sniffer treats a header that parses as the column's own type
+    (for example a bare number on a headerless table, or an ISO timestamp) as a
+    data row and names the column `column0`. Looking up the original header name
+    returns nothing and records a blank, scored as wrong. A one-column CSV emits
+    one property, so taking it by position avoids the mismatch while failing
+    loudly if more than one property appears.
+    """
+    if not isinstance(schema, dict):
+        raise RuntimeError(
+            f"expected JSON object schema, got {type(schema).__name__}"
+        )
+    props = schema.get("properties")
+    if not isinstance(props, dict) or not props:
+        return ""
+    if len(props) != 1:
+        raise RuntimeError(
+            f"expected 1 property in single-column schema, got {len(props)}: "
+            f"{sorted(str(k) for k in props)}"
+        )
+    defn = next(iter(props.values()))
+    if not isinstance(defn, dict):
+        return ""
+    label = defn.get("x-finetype-label", "")
+    return label if isinstance(label, str) else ""
+
+
 def _profile_column(binary: Path, column_name: str, values: list[str],
                     raw_model: bool = False) -> str:
     """Run the REAL Sense pipeline: reconstruct a single-column CSV and profile
@@ -100,8 +129,7 @@ def _profile_column(binary: Path, column_name: str, values: list[str],
         if proc.returncode != 0:
             raise RuntimeError(f"profile failed: {proc.stderr.strip()[-200:]}")
         schema = json.loads(proc.stdout)
-    defn = schema.get("properties", {}).get(column_name, {})
-    return defn.get("x-finetype-label", "") if isinstance(defn, dict) else ""
+    return _single_property_label(schema)
 
 
 # Memo for _open_row_identity, module-level rather than an attribute hung off the
