@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Re-measure the README's DuckDB version table against the community registry.
+"""Re-measure the DuckDB version table in docs/DEVELOPMENT.md against the community registry.
 
-README.md carries a table: per DuckDB version, what the community build of
+docs/DEVELOPMENT.md carries a table: per DuckDB version, what the community build of
 finetype answered to SELECT ft_version() on osx_arm64, on a dated run. Nothing
 re-measured it after the registry republished, so a cell could go stale with
 no one noticing. This does the measuring, on a schedule, and reports.
@@ -23,7 +23,7 @@ A stale cell or a missing row is reported and the exit is 1. When the run
 itself falls short, a row whose probe failed or a release list that could
 not be fetched, the other cells are still compared, the report lists what
 could not be measured apart from the stale cells, and the exit is 3 (2 is
-argparse's usage error). The README is never edited: a cell is a measurement
+argparse's usage error). `docs/DEVELOPMENT.md` is never edited: a cell is a measurement
 with a date, and the fix is a new measurement a person commits.
 
 It is a signal, not a gate. The workflow that runs it is scheduled and never
@@ -54,7 +54,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.md"
+README = ROOT / "docs/DEVELOPMENT.md"
 RELEASES_URL = "https://api.github.com/repos/duckdb/duckdb/releases?per_page=100"
 
 ROW_RE = re.compile(r"^> \| (\d+\.\d+\.\d+) \| (.*) \|\s*$")
@@ -105,7 +105,7 @@ def parse_table(text: str) -> list[Row]:
         if m:
             rows.append(Row(m.group(1), m.group(2), classify_cell(m.group(2))))
     if not rows:
-        raise SystemExit("no version-table rows found; the README table shape changed")
+        raise SystemExit("no version-table rows found; the docs/DEVELOPMENT.md table shape changed")
     return rows
 
 
@@ -151,7 +151,7 @@ def missing_rows(rows: list[Row], releases: list[dict]) -> list[str]:
 
 def compare(rows: list[Row], measured: dict[str, Outcome]) -> list[str]:
     """The stale cells. A row whose probe failed is not compared: nothing in
-    the README is known to be wrong, see `unmeasured`."""
+    docs/DEVELOPMENT.md is known to be wrong, see `unmeasured`."""
     problems = []
     for r in rows:
         got = measured[r.duckdb]
@@ -163,7 +163,7 @@ def compare(rows: list[Row], measured: dict[str, Outcome]) -> list[str]:
                 f"{r.cell!r}; measured {got}"
             )
         elif got != r.outcome:
-            problems.append(f"{r.duckdb}: README says {r.outcome}, measured {got}")
+            problems.append(f"{r.duckdb}: docs/DEVELOPMENT.md says {r.outcome}, measured {got}")
     return problems
 
 
@@ -265,7 +265,7 @@ def measure_rows(rows: list[Row], prober) -> dict[str, Outcome]:
             measured[r.duckdb] = prober(r.duckdb)
         except Exception as e:  # noqa: BLE001 - one row's failure must not lose the reading
             measured[r.duckdb] = Outcome("error", f"{type(e).__name__}: {e}")
-        print(f"  {r.duckdb}: README {r.outcome}, measured {measured[r.duckdb]}")
+        print(f"  {r.duckdb}: docs/DEVELOPMENT.md {r.outcome}, measured {measured[r.duckdb]}")
     return measured
 
 
@@ -312,7 +312,7 @@ def render(
     if missing:
         lines += ["DuckDB releases with no row:"] + [f"- {v}" for v in missing] + [""]
     if failed:
-        lines += ["Rows that could not be measured (the README is not known to be wrong):"] + [f"- {f}" for f in failed] + [""]
+        lines += ["Rows that could not be measured (docs/DEVELOPMENT.md is not known to be wrong):"] + [f"- {f}" for f in failed] + [""]
     if releases_error:
         lines += [f"DuckDB release list unavailable ({releases_error}); releases with no row not checked.", ""]
     if not problems and not missing and not failed and not releases_error:
@@ -411,7 +411,7 @@ def self_test() -> int:
 
     text, code = render(4, "Darwin/arm64", [], [], None)
     case("render_clean_exits_0", code == 0 and "Every cell matches" in text, text)
-    text, code = render(4, "Darwin/arm64", ["1.5.6: README says version:0.6.57, measured version:0.6.61"], [], None)
+    text, code = render(4, "Darwin/arm64", ["1.5.6: docs/DEVELOPMENT.md says version:0.6.57, measured version:0.6.61"], [], None)
     case("render_stale_exits_1", code == 1 and "Stale cells:" in text, text)
     text, code = render(4, "Darwin/arm64", [], ["2.0.0"], None)
     case("render_missing_exits_1", code == 1 and "- 2.0.0" in text, text)

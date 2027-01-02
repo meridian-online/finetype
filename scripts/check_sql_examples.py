@@ -1030,14 +1030,14 @@ def self_test(root: Path, extension: Path) -> int:
         ),
         (
             "a documented JSON result names a key the query never returns",
-            _sub("README.md", '"duckdb_type":"DATE"', '"broad_type":"DATE"'),
+            _sub("docs/DEVELOPMENT.md", '"duckdb_type":"VARCHAR"', '"broad_type":"VARCHAR"'),
             "which the query never returns",
             None,
             None,
         ),
         (
             "the documented LOAD names an artifact no build produces",
-            _sub("README.md", "LOAD './target/release/finetype.duckdb_extension';",
+            _sub("docs/DEVELOPMENT.md", "LOAD './target/release/finetype.duckdb_extension';",
                  "LOAD './target/release/finetype_duckdb.duckdb_extension';"),
             "names an artifact no build produces",
             None,
@@ -1074,8 +1074,8 @@ def self_test(root: Path, extension: Path) -> int:
         ),
         (
             "STAYS GREEN: a predicted label changes",
-            _sub("README.md", '"type":"datetime.date.mdy_slash"',
-                 '"type":"datetime.date.dmy_slash"'),
+            _sub("docs/DEVELOPMENT.md", '"type":"identity.person.email"',
+                 '"type":"representation.text.plain_text"'),
             None,
             None,
             None,

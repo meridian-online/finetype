@@ -29,4 +29,4 @@ schemeForLabel("identity.commerce.upc");           // "gs1"
 
 ## What holds it to finetype
 
-`tests/vectors.json` lists every checksum label's taxonomy samples and each single-digit change to them, with the native verdict. `cargo test -p finetype-checksum-wasm` fails when the file differs from what the native code now says, and `tests/parity.mjs` fails when the built package disagrees with any vector. CI's `Checksum WebAssembly package` job runs both. A site that keeps its own worked arithmetic can test that working against the same file.
+`tests/vectors.json` lists every checksum label's taxonomy samples and each single-digit change to them, with the native verdict. `cargo test -p finetype-checksum-wasm` fails when the file differs from what the native code now says, and `tests/parity.mjs` fails when the built package disagrees with any vector. CI runs `cargo test` in its `Test` job and `tests/parity.mjs` in the `Checksum WebAssembly package` job. A site that keeps its own worked arithmetic can test that working against the same file.

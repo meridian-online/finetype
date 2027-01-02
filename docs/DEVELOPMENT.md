@@ -152,6 +152,30 @@ make test_release                         # runs test/sql/*.test via the DuckDB 
 
 The contract targets (`configure`, `release`, `debug`, `test_release`, `test_debug`) build the single workspace member `finetype_duckdb` — not the whole workspace — and copy the cdylib into `build/release/`. They include `extension-ci-tools/makefiles/c_api_extensions/base.Makefile` but **not** its `rust.Makefile`, because the stock rust.Makefile runs a whole-workspace `cargo build` that would pull in the heavy `finetype-train`/`finetype-eval` deps (bundled DuckDB, candle).
 
+### Community channel versions
+
+The DuckDB community channel builds per DuckDB version, so what you get from `INSTALL finetype FROM community; LOAD finetype;` depends on which DuckDB you run, and the DuckDB 1.x builds lag this repo. Measured 2026-12-19 on `osx_arm64`:
+
+> | DuckDB | `SELECT ft_version()` |
+> |---|---|
+> | 2.0.1 | `finetype 0.6.70` |
+> | 2.0.0 | `finetype 0.6.68` |
+> | 1.5.6 | `finetype 0.6.57` |
+> | 1.5.5 | `finetype 0.6.57` |
+> | 1.5.4 | `finetype 0.6.36` |
+> | 1.5.3 | `finetype 0.6.23` |
+> | 1.5.2 | no build published — `INSTALL` fails with HTTP 404 |
+> | 1.5.1 | `INSTALL` fails — the file served is the 1.5.0 build, which 1.5.1 refuses to load |
+> | 1.5.0 | `ft_version()` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
+> | 1.4.5 | no build published — `INSTALL` fails with HTTP 404 |
+> | 1.4.4 | `ft_version()` does not exist — the build is `finetype 0.2.0`, from before the `ft_` verbs; `SELECT finetype_version()` answers |
+> | 1.4.3 | no build published — `INSTALL` fails with HTTP 404 |
+> | 1.4.2 | no build published — `INSTALL` fails with HTTP 404 |
+> | 1.4.1 | no build published — `INSTALL` fails with HTTP 404 |
+> | 1.4.0 | no build published — `INSTALL` fails with HTTP 404 |
+
+Always check what you actually got with `SELECT finetype_version();` (on 0.6.69 onwards and 0.2.0) or `SELECT ft_version();` (on 0.6.23 to 0.6.68, and as a deprecated alias from 0.6.69) rather than assuming. The table header names `ft_version()` because it answers across 1.5.3 to 2.0.1. To run the latest, build from source with `make build-extension` and load it unsigned.
+
 ### One DuckDB release per build
 
 The extension registers through DuckDB 2.0's v2 C API. It is the API that lets a function carry its parameter names, a description, an example and a category into `duckdb_functions()`, and DuckDB ships it as unstable: its function table changed between 2.0.0 and 2.0.1. So `USE_UNSTABLE_C_API := 1` in the `Makefile`, the metadata is stamped `C_STRUCT_UNSTABLE` at `TARGET_DUCKDB_VERSION := v2.0.1`, and DuckDB loads the artifact on 2.0.1 only. Builds up to 0.6.68 used the stable C API and loaded on DuckDB 1.2 and later; DuckDB 1.x and 2.0.0 keep those builds. The cost is that a new DuckDB release has no finetype build until this repository moves to it: `weekly-duckdb-compat.yml` opens an issue when DuckDB's newest release is not the pinned one, and "Moving to a new DuckDB release" in [RELEASE.md](RELEASE.md) is the checklist.
@@ -268,6 +292,27 @@ SELECT * FROM finetype_profile('people');
 -- └─────────────┴───────────────────────────────────────┴────────────┴─────────────┘
 -- The macro bakes in USING SAMPLE 100 ROWS, so it reads a bounded number of
 -- rows rather than the whole table before grouping them by column.
+-- `confidence` is a raw DOUBLE (not rounded like `finetype_detail`'s JSON);
+-- do not expect its low-order digits to reproduce across builds or runs. The
+-- column names, `duckdb_type` values and type labels are the stable part.
+
+-- Ask WHY it typed the column that way (`finetype_detail` shares `finetype_profile`'s
+-- sample and also accepts the optional `header` argument; `LIMIT` on the statement
+-- does not change `samples`):
+SELECT finetype_detail(email) FROM people;
+-- → {"type": "identity.person.email", "confidence": 0.502, "duckdb_type": "VARCHAR", "samples": 3, "votes": {"identity.person.email": 0.502}}
+
+-- Normalize values for safe TRY_CAST (dates -> ISO, booleans -> true/false):
+SELECT finetype_cast('01/15/2024');
+
+-- Recursively classify JSON fields:
+SELECT finetype_unpack('{"host":"192.168.1.1","seen":"2024-01-15"}');
+
+-- Every function describes itself in DuckDB's catalog:
+SELECT function_name, function_type, parameters, description, examples
+FROM duckdb_functions()
+WHERE function_name LIKE 'finetype\_%' ESCAPE '\'
+ORDER BY function_name, function_type;
 ```
 
 ### profile → schema → validate
@@ -396,9 +441,9 @@ The hide mechanism is `#[command(hide = true)]` on the clap variant — no wrapp
 ```
 | Command | Purpose |
 |---|---|
-| `finetype infer` | Classify values (single/column/batch mode) |
+| `finetype infer` | Classify values (single `-i`, column default via stdin or `-f <file> --mode column`, or JSONL `--batch`). In `-o plain` output, `--confidence` adds the confidence score and sample count, and `disambiguation:` prints whenever a rule fires; `-o json` and `-o csv` always include confidence and sample count, and only `-o json` names the disambiguation rule (`-o csv` prints `label,confidence,samples_used`). |
 | `finetype profile -f <file>` | Profile all columns in CSV/Parquet (`-o plain\|json\|csv\|markdown\|arrow\|json-schema\|datapackage`, `--enum-threshold N`, `--verbose`). Emits **`x-finetype-enum`** per column — the observed OPEN bounded domain `{ open, domain, distinct, rows, cohesion }` for any non-denylisted column whose full-column cardinality is bounded (`distinct ≤ 32`, `distinct/rows ≤ 0.5`), **decoupled from the label** (a `country_code` column gets its domain too; choice 0102). It is DESCRIPTIVE — validators ignore `x-finetype-*`, so it never constrains `validate`; the closed validation-enforced `enum` keyword stays conservative (categorical/boolean). Present in `-o json` and `-o json-schema --stats`; json-schema and datapackage share one policy (`finetype_core::enum_domain`). **`-o datapackage`** (choice 0105) emits a conformant Frictionless **Data Package** descriptor — one Data Resource (`name`/`path`/`format`/`mediatype`/`encoding`/`bytes`/`sha256` hash) wrapping a Table Schema whose field `type`/`format` come from the authoritative per-leaf `frictionless:` map in the taxonomy (the canonical 244→16 fold FineType owns for the Meridian family; dovetail/arcform consume it via `finetype_core::frictionless_for`). Constraints come from the type's validation; a field whose `NA` cells were counted as missing declares `missingValues: ["", "NA"]`; FineType richness rides as `x-finetype-*` custom properties (`label`/`confidence`/`pii`/`locale`/`enum-domain`/`display`). `$schema` pins the v2.0 profile (vendored at `vendor/frictionless/`); descriptors validate against it (conformance test in `finetype-cli/tests/datapackage_conformance.rs`). Additive — the `json-schema` output is unchanged; the executable DuckDB `transform` is deliberately NOT in the descriptor (a Data Package *describes*, it does not *execute*). |
-| `finetype taxonomy [KEY]` | Print taxonomy summary, or filter to a single type / glob (`KEY` = `identity.person.email` or `identity.person.*`). Output formats: `-o plain\|json\|csv\|json-schema\|ossie`. Per-type JSON Schema export (formerly the `schema KEY` verb) lives here; output is always a JSON array even for single matches. Schema export carries `x-finetype-label` + `x-finetype-pii`, plus `x-finetype-icon` when the definition names an icon (no key otherwise), and `x-finetype-docs` / `x-finetype-docs-markdown` beside `$id`. `-o json` gives each type `schema_id`, `docs_url` and `docs_markdown_url`, and the plain listing prints `docs_url` under each type. The docs page is `https://meridian.online/docs/finetype/types/` plus the key with each dot made a slash; the markdown copy is that URL plus `.md`. **`-o ossie`** writes one Apache Ossie ontology document (spec `0.3.0.dev0`, a draft; schema vendored at `vendor/ossie/`, conformance test `finetype-cli/tests/ossie_conformance.rs`) with each type as a `ValueType` concept; the mapping is in `docs/ARCHITECTURE.md`. `profile -o ossie` is an error: the Ossie model across sources is dovetail's. |
+| `finetype taxonomy [KEY]` | Print taxonomy summary, filter by `--domain` / category, or filter to a single type / glob (`KEY` = `identity.person.email` or `identity.person.*`). Output formats: `-o plain\|json\|csv\|json-schema\|ossie`. Per-type JSON Schema export (formerly the `schema KEY` verb) lives here; output is always a JSON array even for single matches. Schema export carries `x-finetype-label` + `x-finetype-pii`, plus `x-finetype-icon` when the definition names an icon (no key otherwise), and `x-finetype-docs` / `x-finetype-docs-markdown` beside `$id`. `-o json` gives each type `schema_id`, `docs_url` and `docs_markdown_url`, and the plain listing prints `docs_url` under each type. The docs page is `https://meridian.online/docs/finetype/types/` plus the key with each dot made a slash; the markdown copy is that URL plus `.md`. **`-o ossie`** writes one Apache Ossie ontology document (spec `0.3.0.dev0`, a draft; schema vendored at `vendor/ossie/`, conformance test `finetype-cli/tests/ossie_conformance.rs`) with each type as a `ValueType` concept; the mapping is in `docs/ARCHITECTURE.md`. `profile -o ossie` is an error: the Ossie model across sources is dovetail's. |
 | `finetype validate <file> <schema>` | Schema-driven quality gate. Defaults to **check-only mode** — runs the validation engine, prints a summary, exits 0/1/2 (no rejects / rejects / error). Pass `--db <out.db> --table <name>` to also materialise the user's **typed** table (per-column transforms applied via TRY-wrapped projection from each column's `x-finetype-label`) plus `finetype_reject_errors` sidecar (13-col DuckDB `reject_errors` shape + FineType extensions `type_confidence`, `expected_type`, `constraint_failed`, `constraint_value`). Reject ontology: `error_type='SEMANTIC_TYPE'` for engine validation failures; `error_type='TRANSFORM_FAILED'` (`constraint_failed='transform'`) for cells that passed validation but failed the typed cast. Engine `constraint_failed` tokens: `pattern`, `min_length`, `max_length`, `enum`, `checksum`, `type`, `required`, `other`. `checksum` is emitted where the column's `x-finetype-label` names a taxonomy leaf carrying a `checksum:` directive and a shape-valid value's check digit does not verify — distinct from `pattern` because the value HAS the leaf's shape. Staging-NULL → typed-NULL is not a transform failure. `NA` is missing, and loads as NULL, in a column of numbers or dates: one whose `x-finetype-label` is a number, date, time or timestamp type, or whose other values are all plain numbers. It is a value in every other column (`finetype_core::na_missing_columns`). ENUM emission is dropped — low-cardinality columns retain the schema's `duckdb_type`. Flags: `--append` (reuse db, scan_id++; requires `--db`), `--lenient` (force exit 0). Both modes read the input through `duckdb`, which must be on PATH. See MADR 0064 (reject pipeline) and MADR 0071 (load fold). |
 | `finetype check` *(hidden)* | Validate taxonomy ↔ generator alignment. Used by `make ci`. |
 | `finetype generate` *(hidden)* | Generate synthetic training data. Used by training data prep. |
@@ -479,7 +524,7 @@ cargo test -p finetype-cli --test cli_golden -- --ignored
 
 The check-digit schemes (`isbn`, `iban`, `luhn`, `gs1` and the rest) live in `crates/finetype-checksum`, a crate with no dependencies. `finetype-core` re-exports it as `finetype_core::checksum`, so every caller in the workspace runs the same code. It is its own crate because `finetype-core` does not build for `wasm32-unknown-unknown`: the build stops at `getrandom`, which `rand` and `uuid` among others reach. `tokenizers`, which used to sit behind it, is now behind the off-by-default `tokenizer` feature.
 
-`crates/finetype-checksum-wasm` wraps it for JavaScript, so a web page gives the verdict finetype gives rather than a second implementation of it. Its README covers building with `wasm-pack`, the API (`verify`, `verifyLabel`, `schemeForLabel`, `schemes`, `checksumLabels`) and the parity check: `tests/vectors.json` holds native verdicts that `cargo test` keeps current, and `tests/parity.mjs` fails when the built package disagrees with any of them. CI's `Checksum WebAssembly package` job runs both. The package is not yet published to npm.
+`crates/finetype-checksum-wasm` wraps it for JavaScript, so a web page gives the verdict finetype gives rather than a second implementation of it. Its README covers building with `wasm-pack`, the API (`verify`, `verifyLabel`, `schemeForLabel`, `schemes`, `checksumLabels`) and the parity check: `tests/vectors.json` holds native verdicts that `cargo test` keeps current, and `tests/parity.mjs` fails when the built package disagrees with any of them. CI runs `cargo test` in its `Test` job and `tests/parity.mjs` in the `Checksum WebAssembly package` job. The package is not yet published to npm.
 
 ## Documentation gates
 

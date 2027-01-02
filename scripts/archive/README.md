@@ -1,7 +1,8 @@
 # scripts/archive
 
 Orphaned research/experiment scripts, relocated here in the 2026-07-10 code
-audit (`output/code-audit/findings.md`, Tier 1). Every script here had **zero
+audit (Tier 1; the audit findings report was an untracked local artefact). Every
+script here had **zero
 executable references** — nothing in any `.sh`, `.py` import, CI workflow,
 Makefile, launchd plist, or glob invocation ran them — verified four ways
 (reference scan over exec extensions, a git-grep filename pass, glob/dynamic
