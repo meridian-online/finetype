@@ -326,7 +326,7 @@ CLAIMS: list[tuple[str, str, dict[str, str]]] = [
     ),
     (
         "README.md",
-        r"recognizes \*\*(?P<n>\d+) types\*\* across \*\*(?P<d>\d+) domains\*\*",
+        r"recogni[sz]es \*\*(?P<n>\d+) types\*\* across \*\*(?P<d>\d+) domains\*\*",
         {"n": "total", "d": "domains"},
     ),
     (
