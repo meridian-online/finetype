@@ -1,9 +1,11 @@
 # Rotating external-data advisory band — v0 scaffold
 
 **Status:** SUPERSEDED by `scripts/external_band.py`. The runner was promoted to
-`scripts/external_band.py`, wired into the promotion order as an advisory band,
-and all three author sign-off items below were decided on 2026-07-11 (see
-`docs/RELEASE.md`). The files here remain on disk only as the original v0 stub.
+`scripts/external_band.py`, wired into the promotion order as an advisory band
+(see `docs/RELEASE.md`), and all three author sign-off items below were decided
+on 2026-07-11 (see `output/external-band/2026-07-11-first-reading.md`, "Growth
+policy (author-decided 2026-07-11)"). The files here remain on disk only as the
+original v0 stub.
 
 ## The gap this closes
 
