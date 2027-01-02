@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/meridian-online/finetype/actions/workflows/ci.yml/badge.svg)](https://github.com/meridian-online/finetype/actions/workflows/ci.yml)
 
-A CSV or text export carries no schema: every column arrives as plain text. FineType reads the values and column names, classifies each column against a taxonomy of 265 semantic types, and pairs each type with a DuckDB SQL cast expression that parses it (such as `strptime(value, '%m/%d/%Y')::DATE` for `datetime.date.mdy_slash`). Read the guides and full type reference at [meridian.online/docs/finetype](https://meridian.online/docs/finetype).
+A CSV or text export carries no schema: every column arrives as plain text. FineType reads the values and column names, classifies each column against a taxonomy of 265 semantic types, and pairs each type with a DuckDB target type and SQL expression (such as `strptime(value, '%m/%d/%Y')::DATE` for `datetime.date.mdy_slash`, keeping string-only formats as `VARCHAR`). Read the guides and full type reference at [meridian.online/docs/finetype](https://meridian.online/docs/finetype).
 
 > **Early Release:** FineType is under active development. Expect breaking changes to taxonomy labels, CLI arguments, library APIs, and model formats between releases. Pin to a specific version if stability matters for your use case.
 
@@ -14,7 +14,7 @@ Install the CLI (see [Installation](#installation) for Cargo and source builds) 
 brew install meridian-online/tap/finetype
 ```
 
-Pipe a whole column into `finetype infer` for column-mode classification. Column mode is the accurate path because FineType samples the distribution and runs its guards, vetoes, and recovery rules across all values rather than guessing from one string:
+Pipe a whole column into `finetype infer` for column-mode classification. Column mode is the accurate path because FineType samples the column (100 values by default, configurable with `--sample-size`) and runs its guards, vetoes, and recovery rules over that sample rather than guessing from one string:
 
 ```bash
 printf '541511\n541512\n236220\n' | finetype infer
@@ -42,7 +42,7 @@ identity.person.email
   disambiguation: deterministic_fast_path
 ```
 
-Every semantic type maps directly to a working DuckDB SQL cast. For example, once FineType labels a column `datetime.date.mdy_slash` or `datetime.timestamp.iso_8601`, the paired DuckDB expressions parse the raw strings into typed columns:
+Types with a native DuckDB target carry a SQL expression that parses matching strings, while string-only types stay `VARCHAR` (see [Known Limitations](#known-limitations) for non-English month and day names). For example, once FineType labels a column `datetime.date.mdy_slash` or `datetime.timestamp.iso_8601`, the paired DuckDB expressions parse the raw strings into typed columns:
 
 ```sql
 SELECT
@@ -62,7 +62,7 @@ SELECT
 ## Features
 
 - **265 semantic types** across 7 domains: dates, times, IPs, emails, UUIDs, financial identifiers, currencies, geospatial formats, medical codes, and more.
-- **Working DuckDB casts**: every type pairs with a DuckDB SQL expression that parses its values (such as `strptime(value, '%m/%d/%Y')::DATE`), measured at 99.9% actionability across 120 tested types.
+- **DuckDB SQL expressions**: each type pairs with a DuckDB target type and SQL expression (such as `strptime(value, '%m/%d/%Y')::DATE` for `datetime.date.mdy_slash`; string-only types stay `VARCHAR`), measured at 99.9% actionability across 120 tested types.
 - **Locale-aware validation**: validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names.
 - **DuckDB extension**: 5 scalar functions, 2 aggregates and 3 table macros providing a `profile -> schema -> validate` workflow in SQL. Use `finetype_profile()` to type a column or table, `finetype_detail()` to inspect why a column typed as it did, `finetype_validate()` to check a table against a JSON Schema, `finetype_infer()`, `finetype_cast()`, and `finetype_unpack()` for scalar operations, and `finetype_package_labels()` to read labels recorded in a `datapackage.json`. The full surface table, checked against the loaded extension's catalog, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#duckdb-extension).
 - **Schema-driven validation**: `finetype validate data.csv schema.json --db out.db --table orders` materialises typed DuckDB tables (with per-column casts applied) plus a `finetype_reject_errors` sidecar in one pass.
@@ -202,8 +202,9 @@ SELECT finetype_profile(value, header := 'value') FROM my_table;
 SELECT finetype_detail(value) FROM my_table;
 -- → {"type": "datetime.date.mdy_slash", "confidence": 0.833, "duckdb_type": "DATE", "samples": 4, "disambiguation": "date_slash_disambiguation", "votes": {"datetime.date.mdy_slash": 0.833}}
 
--- Validate a table against a JSON Schema (inline literal, variable, or file path)
-SELECT * FROM finetype_validate('my_table', 'schema.json');
+-- Validate a table against an inline JSON Schema literal (file paths and SQL
+-- variables work too); this pattern checks Q1 dates and flags 04/30/2024
+SELECT * FROM finetype_validate('my_table', '{"properties":{"value":{"type":"string","pattern":"^0[1-3]/\\d{2}/\\d{4}$"}}}');
 
 -- Probe a single literal. Without column context this is weaker than
 -- finetype_profile; use it to check one value, not to type a column.
@@ -292,7 +293,7 @@ FineType recognises **265 types** across **7 domains**:
 | `geography` | 27 | Lat/lon, countries, cities, postal codes (65 locales), WKT, native GEOMETRY, H3, geohash, Plus Codes, MGRS |
 | `container` | 17 | JSON objects, CSV rows, query strings, native DuckDB STRUCT, LIST, MAP, UNION, VARIANT |
 
-Every type definition carries the DuckDB target type and SQL cast expression that parses matching strings:
+Each type definition pairs with a DuckDB target type and SQL expression (types with a native DuckDB form are parsed into it; string-only types stay `VARCHAR`; see [Known Limitations](#known-limitations) for non-English dates):
 
 | Predicted type | DuckDB type | Cast expression |
 |----------------|-------------|-----------------|
@@ -306,7 +307,7 @@ Browse [`labels/`](labels/) for the YAML definitions or explore every type inter
 
 ## Performance
 
-FineType runs a two-stage pipeline: a **semantic** classifier (the multi-branch model) predicts a broad type, then a **deterministic** refinement layer of value-based rules and vetoes sharpens it to a leaf type whose DuckDB cast parses the column.
+FineType runs a two-stage pipeline: a **semantic** classifier (the multi-branch model) predicts a broad type, then a **deterministic** refinement layer of value-based rules and vetoes sharpens it to a leaf type and validates the column's values against that type's rules.
 
 | Metric | Value |
 |--------|-------|
