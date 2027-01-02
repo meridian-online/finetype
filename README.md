@@ -4,7 +4,7 @@
 
 > **Early Release**: FineType is under active development. Expect breaking changes to taxonomy labels, CLI arguments, library APIs, and model formats between releases. Pin to a specific version if stability matters for your use case.
 
-Precision format detection for text data. FineType classifies columns into a taxonomy of 265 semantic types, pairing text-format types with JSON Schema validation rules and DuckDB SQL expressions (DuckDB-native nested and spatial types are recognised from the column's logical type and pass through unchanged).
+Precision format detection for text data. FineType classifies columns into a taxonomy of 265 semantic types, pairing text-format types with JSON Schema validation rules and DuckDB SQL expressions (the DuckDB extension also recognises DuckDB-native nested and spatial types from the column's logical type and passes them through unchanged).
 
 Documentation, guides and type reference: **[meridian.online/docs/finetype](https://meridian.online/docs/finetype)**.
 
