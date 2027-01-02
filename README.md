@@ -4,7 +4,7 @@
 
 > **Early Release**: FineType is under active development. Expect breaking changes to taxonomy labels, CLI arguments, library APIs, and model formats between releases. Pin to a specific version if stability matters for your use case.
 
-Precision format detection for text data. FineType classifies strings into a rich taxonomy of 265 semantic types: each type pairs a validation rule with a DuckDB cast expression.
+Precision format detection for text data. FineType classifies columns into a taxonomy of 265 semantic types, pairing text-format types with JSON Schema validation rules and DuckDB SQL expressions (DuckDB-native nested and spatial types are recognised from the column's logical type and pass through unchanged).
 
 Documentation, guides and type reference: **[meridian.online/docs/finetype](https://meridian.online/docs/finetype)**.
 
@@ -32,7 +32,7 @@ identity.person.email
 ## Features
 
 - **265 semantic types** across 7 domains: dates, times, IPs, emails, UUIDs, financial identifiers, currencies, geospatial formats, medical codes, and more.
-- **Transformation contracts**: each type pairs a validation rule with a DuckDB SQL cast expression (99.9% actionability across 120 tested types).
+- **Transformation contracts**: every type defines a DuckDB SQL expression, and every text-format type carries a JSON Schema validation rule (99.9% actionability across 120 tested types).
 - **Locale-aware**: validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names.
 - **DuckDB extension**: 5 scalar functions, 2 aggregates and 3 table macros for profiling and validating tables in SQL ([extension docs](https://meridian.online/docs/finetype/duckdb-extension), [function table](docs/ARCHITECTURE.md#duckdb-extension)).
 - **Schema-driven validation**: validate CSV and Parquet against JSON Schema with typed DuckDB output and a `finetype_reject_errors` sidecar.
