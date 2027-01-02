@@ -412,7 +412,7 @@ Whole-table `FROM finetype_profile('tbl')` returns one row per top-level column 
 | Public | `infer`, `profile`, `validate`, `taxonomy` |
 | Internal (hidden) | `check`, `generate`, `resharpen`, `validate-value`, `extract-features`, `mcp`, `train-multi-branch`* |
 
-\* `train-multi-branch` is feature-gated behind `train` (or `cuda`/`metal`, which enable it transitively). It is the only subcommand that links `finetype-train` (which bundles DuckDB's C++ library), so distributed CPU binaries omit it to keep releases small and avoid Windows MSVC build failures. Train from source with `cargo run -p finetype-cli --features train -- train-multi-branch ...`; GPU training scripts pass `-p finetype-cli --features metal` or `--features cuda`.
+\* `train-multi-branch` is feature-gated behind `train` (or `cuda`/`metal`, which enable it transitively). It is the only subcommand that links `finetype-train` (which bundles DuckDB's C++ library), so distributed CPU binaries omit it to keep releases small and avoid Windows MSVC build failures. Train from source with `cargo run -p finetype-cli --features train -- train-multi-branch ...`; GPU training scripts build the `finetype` binary with `--features metal` or `--features cuda` (for example, `--bin finetype --no-default-features --features metal`).
 
 `FINETYPE_INJECT_LABEL=<label>` replaces the model's prediction before Sharpen runs, only when compiled with the non-default `inject-label` feature. `scripts/compose_predictions.py` builds a binary under `target/inject-label` to score another model's predictions through FineType's real Sharpen stack. No shipped CLI or extension binary reads this variable.
 

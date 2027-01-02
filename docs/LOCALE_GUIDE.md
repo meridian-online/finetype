@@ -490,7 +490,7 @@ To correct an existing rule that is wrong, follow steps 1, 2, 4, and 6.
 
 ## Locales by Region
 
-Regions represented across FineType's locale rules (exact per-type locale counts and keys live in `labels/definitions_*.yaml`, summarised under [Types with per-locale validation](#types-with-per-locale-validation)):
+Selected regions represented across FineType's `validation_by_locale` rules (not an exhaustive list; additional keys such as `DA`/`DK`, `EN_IE`/`IE`, `EN_KE`, `IS`, `LU`, `MT`, `SR`, `UR`, `VI`, `AR_MA`, and `BN` also appear in `labels/definitions_*.yaml`, summarised under [Types with per-locale validation](#types-with-per-locale-validation)):
 
 ### Western Europe (14 locales)
 
@@ -518,13 +518,13 @@ Regions represented across FineType's locale rules (exact per-type locale counts
 - **SK** (Slovakia)
 - **BG** (Bulgaria)
 - **HR** (Croatia)
-- **SI** (Slovenia)
+- **SL** (Slovenia)
 - **UA** (Ukraine)
 - **LT** (Lithuania)
 - **LV** (Latvia)
-- **EE** (Estonia)
+- **ET** (Estonia)
 
-### Asia-Pacific (12 locales)
+### Asia-Pacific (11 locales)
 
 - **JA** (Japan)
 - **KO** (South Korea)
@@ -537,7 +537,6 @@ Regions represented across FineType's locale rules (exact per-type locale counts
 - **SG** (Singapore)
 - **NZ** (New Zealand)
 - **TW** (Taiwan)
-- **HK** (Hong Kong)
 
 ### Americas (8 locales)
 
