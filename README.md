@@ -2,37 +2,67 @@
 
 [![CI](https://github.com/meridian-online/finetype/actions/workflows/ci.yml/badge.svg)](https://github.com/meridian-online/finetype/actions/workflows/ci.yml)
 
+A CSV or text export carries no schema: every column arrives as plain text. FineType classifies columns into a taxonomy of 265 semantic types, pairing text-format types with JSON Schema validation rules and DuckDB SQL expressions (such as `strptime(value, '%m/%d/%Y')::DATE` for `datetime.date.mdy_slash`, keeping string-only types as `VARCHAR`; the DuckDB extension also recognises DuckDB-native nested and spatial types from the column's logical type and passes them through unchanged). Read the guides and full type reference at [meridian.online/docs/finetype](https://meridian.online/docs/finetype).
+
 > **Early Release**: FineType is under active development. Expect breaking changes to taxonomy labels, CLI arguments, library APIs, and model formats between releases. Pin to a specific version if stability matters for your use case.
 
-Precision format detection for text data. FineType classifies columns into a taxonomy of 265 semantic types, pairing text-format types with JSON Schema validation rules and DuckDB SQL expressions (the DuckDB extension also recognises DuckDB-native nested and spatial types from the column's logical type and passes them through unchanged).
+## Quick Start
 
-Documentation, guides and type reference: **[meridian.online/docs/finetype](https://meridian.online/docs/finetype)**.
+Install the CLI (see [Installation](#installation) for Cargo and source builds) with the `duckdb` CLI on your `PATH`:
 
 ```bash
-# Point it at a whole column (the accurate path: FineType samples the column
-# and runs its guard -> veto -> recovery stack over the distribution):
-$ printf '541511\n541512\n236220\n' | finetype infer
+brew install meridian-online/tap/finetype
+```
+
+Pipe a whole column into `finetype infer` for column-mode classification. Column mode is the accurate path because FineType classifies a sample of the column (100 values by default, configurable with `--sample-size`) and then runs guards, vetoes, and recovery rules (some of which check every value in the column) rather than guessing from one string:
+
+```bash
+printf '541511\n541512\n236220\n' | finetype infer
+```
+
+```text
 representation.numeric.integer_number
   disambiguation: feature_no_leading_zero:0.00
+```
 
-# Single values work too for value-determinable types:
-$ finetype infer -i "192.168.1.1"
+Single values work too when the format is self-identifying, such as IP addresses, ISO timestamps, or email addresses:
+
+```bash
+finetype infer -i "192.168.1.1"
+finetype infer -i "2024-01-15T10:30:00Z"
+finetype infer -i "hello@example.com"
+```
+
+```text
 technology.internet.ip_v4
   disambiguation: deterministic_fast_path
-
-$ finetype infer -i "2024-01-15T10:30:00Z"
 datetime.timestamp.iso_8601
   disambiguation: deterministic_fast_path
-
-$ finetype infer -i "hello@example.com"
 identity.person.email
   disambiguation: deterministic_fast_path
+```
+
+Types with a native DuckDB target carry a SQL expression that parses matching strings, while string-only types stay `VARCHAR` (see [Known Limitations](#known-limitations) for non-English month and day names). For example, once FineType labels a column `datetime.date.mdy_slash` or `datetime.timestamp.iso_8601`, the paired DuckDB expressions parse the raw text into typed columns:
+
+```sql
+SELECT
+  strptime('01/15/2024', '%m/%d/%Y')::DATE AS order_date,
+  strptime('2024-01-15T10:30:00Z', '%Y-%m-%dT%H:%M:%SZ') AS created_at;
+```
+
+```text
+┌────────────┬─────────────────────┐
+│ order_date │     created_at      │
+│    date    │      timestamp      │
+├────────────┼─────────────────────┤
+│ 2024-01-15 │ 2024-01-15 10:30:00 │
+└────────────┴─────────────────────┘
 ```
 
 ## Features
 
 - **265 semantic types** across 7 domains: dates, times, IPs, emails, UUIDs, financial identifiers, currencies, geospatial formats, medical codes, and more.
-- **Transformation contracts**: every type defines a DuckDB SQL expression, and every text-format type carries a JSON Schema validation rule (99.9% actionability across 120 tested types).
+- **DuckDB SQL expressions and JSON Schema rules**: each type defines a DuckDB target type and SQL expression (such as `strptime(value, '%m/%d/%Y')::DATE` for `datetime.date.mdy_slash`; string-only types stay `VARCHAR`), and every text-format type carries a JSON Schema validation rule (99.9% actionability across 120 tested types).
 - **Locale-aware**: validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names.
 - **DuckDB extension**: 5 scalar functions, 2 aggregates and 3 table macros for profiling and validating tables in SQL ([extension docs](https://meridian.online/docs/finetype/duckdb-extension), [function table](docs/ARCHITECTURE.md#duckdb-extension)).
 - **Schema-driven validation**: validate CSV and Parquet against JSON Schema with typed DuckDB output and a `finetype_reject_errors` sidecar.
@@ -43,14 +73,23 @@ identity.person.email
 
 > **Runtime dependency:** `finetype profile` and `finetype validate` shell out to the [`duckdb`](https://duckdb.org/docs/installation) CLI on `PATH` (`brew install duckdb` or your platform package manager).
 
+### Homebrew (macOS / Linux)
+
 ```bash
-# Homebrew (macOS / Linux)
 brew install meridian-online/tap/finetype
+```
 
-# Cargo
+### Cargo
+
+```bash
 cargo install finetype-cli
+```
 
-# From source (see CONTRIBUTING.md for full setup)
+### From Source
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor setup:
+
+```bash
 git clone https://github.com/meridian-online/finetype
 cd finetype
 .github/scripts/download-model.sh
@@ -61,24 +100,38 @@ cargo build --release
 
 ### CLI
 
-```bash
-# Classify a column from stdin or a file (default column mode)
-printf '541511\n541512\n236220\n' | finetype infer --confidence
-finetype infer -f column_values.txt --mode column
+Classify a column from `stdin` (with `--confidence` to print the score and sample count) or from a one-value-per-line file:
 
-# Profile a CSV or Parquet file, or export a JSON Schema
+```bash
+printf '541511\n541512\n236220\n' | finetype infer --confidence
+```
+
+```text
+representation.numeric.integer_number
+  confidence: 0.7933 (3 samples)
+  disambiguation: feature_no_leading_zero:0.00
+```
+
+```bash
+finetype infer -f column_values.txt --mode column
+```
+
+Profile a CSV or Parquet file, export a JSON Schema, and validate into a typed DuckDB database with a `finetype_reject_errors` sidecar:
+
+```bash
 finetype profile -f data.csv
 finetype profile -f data.csv -o json-schema > schema.json
-
-# Browse or export the taxonomy (plain, json, csv, json-schema, ossie)
-finetype taxonomy --domain datetime
-finetype taxonomy "datetime.date.*" -o json-schema
-
-# Validate a file against a schema and materialise typed output + reject sidecar
 finetype validate data.csv schema.json --db out.db --table orders
 ```
 
-See the [CLI reference](https://meridian.online/docs/finetype/cli) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#cli-surface) for all flags, reject sidecar rules, checksum checks, and Data Package / Ossie export.
+Browse or export the taxonomy (`plain`, `json`, `csv`, `json-schema`, `ossie`):
+
+```bash
+finetype taxonomy --domain datetime
+finetype taxonomy "datetime.date.*" -o json-schema
+```
+
+See the [CLI reference](https://meridian.online/docs/finetype/cli) and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#cli-surface) for all flags, reject sidecar rules, checksum checks, and Data Package or Ossie export.
 
 ### DuckDB Extension
 
@@ -119,17 +172,25 @@ See [docs.rs/finetype-model](https://docs.rs/finetype-model) for the Rust API.
 
 ## Taxonomy
 
-FineType recognizes **265 types** across **7 domains** (`{domain}.{category}.{type}`; a locale is reported alongside the label when per-locale validation uniquely identifies one - see [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md)):
+FineType recognises **265 types** across **7 domains** (`{domain}.{category}.{type}`; a locale is reported alongside the label when per-locale validation uniquely identifies one - see [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md)):
 
 | Domain | Types | Examples |
 |--------|-------|----------|
 | `datetime` | 95 | ISO 8601, RFC 2822, Unix timestamps, CJK dates, month/day names (27 locales) |
 | `identity` | 35 | Names, emails, phone numbers (46 locales), SSNs, VINs, ICD-10, SOC |
-| `representation` | 32 | Integers, floats, booleans, hex colors, UUIDs, CAS, SMILES |
+| `representation` | 32 | Integers, floats, booleans, hex colours, UUIDs, CAS, SMILES |
 | `technology` | 30 | IPv4/v6, MAC, URLs, ULIDs, DOIs, hashes, JWTs, AWS ARNs, CIDRs |
 | `finance` | 29 | IBAN, SWIFT/BIC, ISIN, CUSIP, SEDOL, LEI, FIGI, currencies |
 | `geography` | 27 | Lat/lon, countries, cities, postal codes (65 locales), WKT, GEOMETRY, H3 |
 | `container` | 17 | JSON objects, CSV rows, query strings, DuckDB STRUCT, LIST, MAP, UNION, VARIANT |
+
+Each type definition pairs with a DuckDB target type and SQL expression (types with a native DuckDB form are parsed into it; string-only types stay `VARCHAR`; see [Known Limitations](#known-limitations) for non-English dates):
+
+| Predicted type | DuckDB type | Cast expression |
+|----------------|-------------|-----------------|
+| `datetime.date.mdy_slash` | `DATE` | `strptime({col}, '%m/%d/%Y')::DATE` |
+| `datetime.timestamp.iso_8601` | `TIMESTAMP` | `strptime({col}, '%Y-%m-%dT%H:%M:%SZ')` |
+| `datetime.epoch.unix_seconds` | `TIMESTAMPTZ` | `to_timestamp({col}::BIGINT)` |
 
 Browse every type at [meridian.online/docs/finetype/types](https://meridian.online/docs/finetype/types) or in [`labels/`](labels/).
 
@@ -146,7 +207,7 @@ FineType pairs a multi-branch neural classifier with a deterministic refinement 
 
 ## Known Limitations
 
-DuckDB's `strptime` accepts English month and day names only, so non-English dates (such as `6 janvier 2025`) are detected with their locale but require month/day normalisation before casting. See [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md).
+DuckDB's `strptime` accepts English month and day names only, so non-English dates (such as `6 janvier 2025`) require month and day names normalised to English before casting. The CLI reports a locale alongside the type when per-locale validation uniquely identifies one (for example, `datetime.date.long_full_month` in French); types without per-locale validation and the DuckDB extension do not report a locale. See [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md).
 
 ## Documentation & Development
 
@@ -156,12 +217,12 @@ DuckDB's `strptime` accepts English month and day names only, so non-English dat
 - **[CONTRIBUTING.md](CONTRIBUTING.md)**: setup, checks, and adding a locale
 
 ```bash
-cargo build --release          # Build
-cargo test --all               # Run tests
-cargo run --release -- check   # Validate taxonomy alignment
+cargo build --release
+cargo test --all
+cargo run --release -- check
 ```
 
-## License & Credits
+## Licence & Credits
 
 MIT - see [`LICENSE`](LICENSE). Part of the [Meridian](https://meridian.online) project.
 
