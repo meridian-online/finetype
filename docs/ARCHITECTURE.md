@@ -269,7 +269,7 @@ Key implementation files: `crates/finetype-model/src/column/mod.rs` (Sharpen rul
 
 Every row below is checked against `duckdb_functions()` of a loaded local build by `scripts/check_duckdb_catalog.py`: name, kind, return type, parameter names, description, example, and category. `finetype_profile` appears twice because it is registered both as an aggregate over a column and as a table macro DuckDB routes to when the call sits in `FROM`.
 
-This table lists the preferred surface. Each function also answers to its deprecated `ft_` alias (the surface from 0.6.23 to 0.6.68) with the same implementation; the catalog gate verifies every `ft_` alias matches its `finetype_` twin in kind, return type, and parameters. `finetype_validate` and `finetype_detail` reuse names of scalars removed in 0.6.57 with new shapes; see [CHANGELOG.md](../CHANGELOG.md) for the migration mapping.
+This table lists the preferred surface. Every function except `finetype_package_labels` (the eight functions shipped as the primary surface from 0.6.23 to 0.6.68) also answers to its deprecated `ft_` alias with the same implementation; the catalog gate verifies every `ft_` alias matches its `finetype_` twin in kind, return type, and parameters. `finetype_package_labels` was added later and has no `ft_` alias. `finetype_validate` and `finetype_detail` reuse names of scalars removed in 0.6.57 with new shapes; see [CHANGELOG.md](../CHANGELOG.md) for the migration mapping.
 
 | Function | Kind | Returns | Purpose |
 |---|---|---|---|
@@ -329,7 +329,7 @@ Research scripts, comparison queries, and post-hoc analyses should read `results
 
 **Standing gate baseline freshness.** When `scripts/eval_rule.sh` runs without `--gate-baseline`, it compares against `output/corpus-honest-gate/standing/baseline_m2v8m-s43.parquet` (the shipped default's composed labels on the stratified sample). Any Sharpen rule, taxonomy, or model change merged after that baseline was built appears in later runs as an unrelated transition and can trigger a false NO-GO. `scripts/build_standing_baseline.sh` writes `baseline_<tag>.provenance.json` beside the parquet recording the newest commit touching `crates/`, `labels/`, or `models/default`, and `scripts/standing_baseline_check.sh` warns when `main` has moved on those paths since. Rebuild from a clean checkout of current `main` (about 20 minutes) when it warns; without an explicit binary argument the script builds the release binary itself so the recorded commit matches the binary that produced the labels. Passing a binary by path records commit `unknown` and triggers a warning.
 
-The CLI uses the `FINETYPE_MODEL` environment variable (default: `models/default`), which the evaluation scripts pass via `--model`. `FINETYPE_MODEL_DIR` is a separate variable read by the DuckDB extension only; see [DEVELOPMENT.md](DEVELOPMENT.md#model-name-env-vars).
+The CLI reads `FINETYPE_MODEL` from the environment (default: `models/default`) and exposes no `--model` CLI flag; evaluation wrapper scripts such as `scripts/eval.sh --model <dir>` select a model by repointing `models/default` or setting `FINETYPE_MODEL`. `FINETYPE_MODEL_DIR` is a separate variable read by the DuckDB extension only; see [DEVELOPMENT.md](DEVELOPMENT.md#model-name-env-vars).
 
 - **Actionability evaluation:** 578,903/578,949 (100%) transform success rate, with 2 below-target columns remaining (`multilingual/date`, `tech_systems/version`).
 - **External benchmarks:** GitTables 1M (47.1% label) and SOTAB CTA (43.6% label) on the format-detectable subset only.

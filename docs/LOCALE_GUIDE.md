@@ -150,15 +150,15 @@ For a per-value or per-column locale, use the CLI: `finetype infer --output json
 
 ### Phone numbers
 
-Each locale enforces region-specific formatting rules:
+Each locale defines country-specific prefix, digit-group, and length rules (`validation_by_locale` in `labels/definitions_identity.yaml`):
 
-| Region | Format | Example | Invalid Example |
-|---|---|---|---|
-| **US** | (XXX) XXX-XXXX or +1 XXX XXX XXXX | (202) 555-0100 | +1 202-555-0100 (no parentheses) |
-| **UK** | +44 20 XXXX XXXX or 020 XXXX XXXX | +44 20 7946 0958 | +44(0)207946 0958 (wrong parentheses format) |
-| **DE** | +49 30 XXXXXXX or 030 XXXXXXX | +49 30 12345678 | 049 30 12345678 (no + sign) |
-| **FR** | +33 1 XX XX XX XX or 01 XX XX XX XX | +33 1 42 68 53 00 | +33 142 685300 (wrong spacing) |
-| **JP** | +81-XX-XXXX-XXXX or 09X-XXXX-XXXX | +81-90-1234-5678 | 090-1234-5678 (missing + for international) |
+| Region | Locale Key | Typical Format | Valid Example | Rejected Example |
+|---|---|---|---|---|
+| **US** | `EN_US` | `(XXX) XXX-XXXX` or `+1 XXX XXX XXXX` | `(202) 555-0100` | `555-0100` (too short) |
+| **UK** | `EN_GB` | `+44 20 XXXX XXXX` or `020 XXXX XXXX` | `+44 20 7946 0958` | `020 794` (too short) |
+| **DE** | `DE` | `+49 30 XXXXXXX` or `030 XXXXXXX` | `+49 30 12345678` | `030 123` (too short) |
+| **FR** | `FR` | `+33 1 XX XX XX XX` or `01 XX XX XX XX` | `+33 1 42 68 53 00` | `+33 0 42 68 53 00` (invalid subscriber prefix `0`) |
+| **JP** | `JA` | `+81-XX-XXXX-XXXX` or `09X-XXXX-XXXX` | `+81-90-1234-5678` | `090-1234` (too short) |
 
 When you classify a column in plain output, FineType prints the 3-level label and, when one locale uniquely wins above 50%, an indented `locale:` line.
 
@@ -387,7 +387,7 @@ Classify a multi-country customer table and extract detected locales:
 
 ```bash
 finetype profile -f <customers_file> --output json > profile.json
-jq '.columns[] | {column, detected_locale: .locale}' profile.json
+jq -c '.columns[] | {column, detected_locale: .locale}' profile.json
 ```
 
 ```json
@@ -490,74 +490,76 @@ To correct an existing rule that is wrong, follow steps 1, 2, 4, and 6.
 
 ## Locales by Region
 
+Regions represented across FineType's locale rules (exact per-type locale counts and keys live in `labels/definitions_*.yaml`, summarised under [Types with per-locale validation](#types-with-per-locale-validation)):
+
 ### Western Europe (14 locales)
 
-- **GB** (United Kingdom: phone, postal, month, day)
-- **FR** (France: phone, postal, month, day)
-- **DE** (Germany: phone, postal, month, day)
-- **ES** (Spain: phone, month, day)
-- **IT** (Italy: phone, month, day)
-- **NL** (Netherlands: phone, postal)
-- **PL** (Poland: phone, postal, month, day)
-- **PT** (Portugal: month, day)
-- **BE** (Belgium: postal)
-- **AT** (Austria: postal)
-- **CH** (Switzerland: postal)
-- **SE** (Sweden: postal, month, day)
-- **NO** (Norway: postal, month, day)
-- **FI** (Finland: postal, month, day)
+- **GB** (United Kingdom)
+- **FR** (France)
+- **DE** (Germany)
+- **ES** (Spain)
+- **IT** (Italy)
+- **NL** (Netherlands)
+- **PL** (Poland)
+- **PT** (Portugal)
+- **BE** (Belgium)
+- **AT** (Austria)
+- **CH** (Switzerland)
+- **SE** (Sweden)
+- **NO** (Norway)
+- **FI** (Finland)
 
 ### Eastern Europe (12 locales)
 
-- **RU** (Russia: phone, postal, month, day)
-- **RO** (Romania: postal, month, day)
-- **HU** (Hungary: postal, month, day)
-- **CZ** (Czech Republic: postal, month, day)
-- **SK** (Slovakia: postal, month, day)
-- **BG** (Bulgaria: postal, month, day)
-- **HR** (Croatia: postal, month, day)
-- **SI** (Slovenia: postal, month, day)
-- **UA** (Ukraine: month, day)
-- **LT** (Lithuania: postal, month, day)
-- **LV** (Latvia: postal, month, day)
-- **EE** (Estonia: postal, month, day)
+- **RU** (Russia)
+- **RO** (Romania)
+- **HU** (Hungary)
+- **CZ** (Czech Republic)
+- **SK** (Slovakia)
+- **BG** (Bulgaria)
+- **HR** (Croatia)
+- **SI** (Slovenia)
+- **UA** (Ukraine)
+- **LT** (Lithuania)
+- **LV** (Latvia)
+- **EE** (Estonia)
 
 ### Asia-Pacific (12 locales)
 
-- **JA** (Japan: phone, postal, calling code)
-- **KO** (South Korea: phone, calling code)
-- **ZH** (China: phone, calling code)
-- **AU** (Australia: phone, postal, calling code)
-- **ID** (Indonesia: postal)
-- **PH** (Philippines: postal)
-- **TH** (Thailand: postal)
-- **MY** (Malaysia: postal)
-- **SG** (Singapore: postal)
+- **JA** (Japan)
+- **KO** (South Korea)
+- **ZH** (China)
+- **AU** (Australia)
+- **ID** (Indonesia)
+- **PH** (Philippines)
+- **TH** (Thailand)
+- **MY** (Malaysia)
+- **SG** (Singapore)
 - **NZ** (New Zealand)
-- **TW** (Taiwan: postal)
-- **HK** (Hong Kong: postal)
+- **TW** (Taiwan)
+- **HK** (Hong Kong)
 
 ### Americas (8 locales)
 
-- **US** (United States: phone, postal, calling code)
-- **CA** (Canada: phone, postal, calling code)
-- **MX** (Mexico: postal)
-- **BR** (Brazil: postal)
-- **AR** (Argentina: postal, month, day)
-- **CL** (Chile: postal)
-- **PE** (Peru: postal)
-- **CO** (Colombia: postal)
+- **US** (United States)
+- **CA** (Canada)
+- **MX** (Mexico)
+- **BR** (Brazil)
+- **AR** (Argentina)
+- **CL** (Chile)
+- **PE** (Peru)
+- **CO** (Colombia)
 
 ### Africa & Middle East (8 locales)
 
-- **ZA** (South Africa: phone, postal, calling code)
-- **NG** (Nigeria: postal)
-- **EG** (Egypt: postal, month, day)
-- **IN** (India: postal)
-- **IL** (Israel: postal, calling code)
-- **GR** (Greece: postal, month, day)
-- **TR** (Turkey: postal, month, day)
-- **SA** (Saudi Arabia: postal, month, day)
+- **ZA** (South Africa)
+- **NG** (Nigeria)
+- **EG** (Egypt)
+- **IN** (India)
+- **IL** (Israel)
+- **GR** (Greece)
+- **TR** (Turkey)
+- **SA** (Saudi Arabia)
 
 ## Troubleshooting Locale Detection
 

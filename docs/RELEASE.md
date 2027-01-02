@@ -18,7 +18,7 @@ No macOS 27 host loads the extension before publication. The tag build runs SQL 
 
 A pushed tag starts a release only when it matches `v[0-9]+.[0-9]+.[0-9]+` (for example, `v0.6.63`). Both `release.yml` and `MainDistributionPipeline.yml` filter on that pattern, so tags such as `v19-train-state` or `v0.7.0-rc1` start neither workflow.
 
-`MainDistributionPipeline.yml` builds all five extension binaries on every push to `main` and every version tag, and on pull requests only when the diff touches paths the extension build reads: `crates/finetype-duckdb`, `crates/finetype-checksum`, `crates/finetype-core`, `crates/finetype-model`, `labels/`, `models/default`, `.github/model-revision`, `test/sql/`, the workspace manifests and toolchain files, `Makefile`, `extension-ci-tools`, `scripts/check_extension_stamp.py`, or the workflow itself. Adding a new workspace crate to the extension's dependency graph requires adding it to that `paths` filter. No required check comes from this workflow, so a pull request it skips can still merge.
+`MainDistributionPipeline.yml` builds all five extension binaries on version tags, and the three Linux and Windows binaries on pushes to `main` and on pull requests touching paths the extension build reads: `crates/finetype-duckdb`, `crates/finetype-duckdb-sys`, `crates/finetype-checksum`, `crates/finetype-core`, `crates/finetype-model`, `labels/`, `models/default`, `test/sql/`, `test/data/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.cargo/`, `Makefile`, `.github/model-revision`, `extension-ci-tools`, `.gitmodules`, `scripts/check_extension_stamp.py`, or the workflow itself. Adding a new workspace crate to the extension's dependency graph requires adding it to that `paths` filter. No required check comes from this workflow, so a pull request it skips can still merge.
 
 A version tag must pass `release.yml`'s first job, `tag-guard`, before any build or publish job starts. `scripts/check_release_tag.py` refuses the tag when:
 
@@ -57,7 +57,7 @@ Ship steps 2 to 4 in one pull request. CI fails if any of the five pins disagree
 
 **Quality gates before promotion.** A candidate model clears the promotion scoreboard before flipping pins: gold-anchor efficacy -> destination-drift proxy pre-check -> gold corpus and rare-type scoreboard -> representative accuracy (advisory) -> external-data band (advisory) -> paired-disagreement gate (advisory, model retrains only) -> corpus-honest gate (blocking).
 
-- The **representative band** (`eval/repr/representative_corpus.tsv`, scored with `score_gold_anchor.py ... --reframe`) reports the candidate-vs-baseline delta alongside gold and flags drops advisories without blocking on its own.
+- The **representative band** (`eval/repr/representative_corpus.tsv`, scored with `score_gold_anchor.py ... --reframe`) reports the candidate-vs-baseline delta alongside gold and flags a drop as advisory, never blocking on its own.
 - The **external-data band** (`scripts/external_band.py` over `eval/datasets/gold_external/`, held labels derived from `gold_corpus.tsv`) profiles unseen external tables and reports the same advisory delta.
 - The **paired-disagreement gate** (`scripts/paired_disagreement_gate.py`; see [PAIRED_DISAGREEMENT_GATE.md](PAIRED_DISAGREEMENT_GATE.md)) evaluates a stratified sample of disagreements with a blind panel, reports a 95% win-rate interval, and waits on the project owner's review of `spot_check.tsv`.
 - Only **gold** and the **corpus-honest relocation gate** block promotion.
