@@ -207,7 +207,7 @@ FineType pairs a multi-branch neural classifier with a deterministic refinement 
 
 ## Known Limitations
 
-DuckDB's `strptime` accepts English month and day names only, so non-English dates (such as `6 janvier 2025`) are detected with their locale but require month/day normalisation before casting. See [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md).
+DuckDB's `strptime` accepts English month and day names only, so non-English dates (such as `6 janvier 2025`) require month and day names normalised to English before casting. The CLI reports a locale alongside the type when per-locale validation uniquely identifies one (for example, `datetime.date.long_full_month` in French); types without per-locale validation and the DuckDB extension do not report a locale. See [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md).
 
 ## Documentation & Development
 
