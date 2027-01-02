@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Re-measure the README's DuckDB version table against the community registry.
+"""Re-measure the DuckDB version table in docs/DEVELOPMENT.md against the community registry.
 
-README.md carries a table: per DuckDB version, what the community build of
+docs/DEVELOPMENT.md carries a table: per DuckDB version, what the community build of
 finetype answered to SELECT ft_version() on osx_arm64, on a dated run. Nothing
 re-measured it after the registry republished, so a cell could go stale with
 no one noticing. This does the measuring, on a schedule, and reports.
@@ -54,7 +54,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.md"
+README = ROOT / "docs/DEVELOPMENT.md"
 RELEASES_URL = "https://api.github.com/repos/duckdb/duckdb/releases?per_page=100"
 
 ROW_RE = re.compile(r"^> \| (\d+\.\d+\.\d+) \| (.*) \|\s*$")

@@ -28,8 +28,8 @@ Inference needs trained model weights (a multi-branch model directory with
 `model.safetensors`, `config.json`, and `label_map.json`). The shipped
 default is published at
 [meridian-online/finetype-model](https://huggingface.co/meridian-online/finetype-model)
-on Hugging Face; the `FINETYPE_MODEL` environment variable points the loader
-at a model directory.
+on Hugging Face; pass the model directory path to `MultiBranchClassifier::load`
+(the `finetype` CLI reads `FINETYPE_MODEL`).
 
 Most users want the `finetype` CLI rather than this library — it bundles the
 model, the taxonomy, and the DuckDB-based CSV/Parquet ingestion:

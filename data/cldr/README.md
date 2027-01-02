@@ -9,10 +9,9 @@ locale-specific type validation in FineType.
 **License:** Apache License 2.0
 **Used in:** `labels/definitions_geography.yaml` → `geography.address.postal_code` → `validation_by_locale`
 
-Postal code regex patterns for 14 locales (EN_US, EN_GB, EN_AU, EN_CA, DE,
-FR, ES, IT, NL, PL, RU, JA, ZH, KO) were sourced from Google's
-libaddressinput project, which maintains authoritative address validation
-data for 249 countries.
+Postal code regex patterns for 65 locales (starting from 14 sourced from
+Google's libaddressinput project, which maintains authoritative address
+validation data for 249 countries).
 
 The patterns are embedded directly in the YAML taxonomy definitions rather
 than downloaded at build time. This ensures deterministic builds and avoids
@@ -46,8 +45,7 @@ If libaddressinput updates its postal code patterns:
 **License:** Apache License 2.0
 **Used in:** `labels/definitions_identity.yaml` → `identity.person.phone_number` → `validation_by_locale`
 
-Phone number validation patterns for 14 locales (EN_US, EN_CA, EN_GB, EN_AU,
-DE, FR, ES, IT, NL, PL, RU, JA, ZH, KO) were derived from Google's
+Phone number validation patterns for 46 locales were derived from Google's
 libphonenumber project, which maintains authoritative phone number metadata
 for 300+ regions.
 
@@ -73,9 +71,8 @@ If libphonenumber updates its phone number metadata:
 **Source:** [ITU-T E.164](https://www.itu.int/rec/T-REC-E.164) country calling codes (public domain)
 **Used in:** `labels/definitions_geography.yaml` → `geography.contact.calling_code` → `validation_by_locale`
 
-Per-locale regex patterns for 17 locales (EN, EN_US, EN_CA, EN_GB, EN_AU, DE, FR,
-ES, IT, NL, PL, RU, JA, ZH, KO, AR, ZA). Each pattern validates the exact calling
-code for that country. Added.
+Per-locale regex patterns for 47 locales. Each pattern validates the exact calling
+code for that country.
 
 ## Month Name and Day of Week Enumerations
 
@@ -85,10 +82,10 @@ code for that country. Added.
 - `labels/definitions_datetime.yaml` → `datetime.component.month_name` → `validation_by_locale`
 - `labels/definitions_datetime.yaml` → `datetime.component.day_of_week` → `validation_by_locale`
 
-Full month name enumerations (12 values per locale) and full weekday name
-enumerations (7 values per locale) for 6 locales (EN, FR, DE, ES, IT, PT).
-Sourced from `cldr-json/cldr-dates-full/main/{locale}/ca-gregorian.json`,
-wide format sections. Added.
+Full month name and weekday name enumerations for 27 locales (12 months and
+7 weekdays per locale, plus stand-alone forms where they differ). Sourced
+from `cldr-json/cldr-dates-full/main/{locale}/ca-gregorian.json`, wide
+format sections.
 
 CS, EL, FI, HR, LT, PL, RU, SK and UK month names, and FI weekday names, also list
 the wide `stand-alone` form where it differs from the `format` one (`январь` beside
@@ -150,9 +147,9 @@ Total: 2824 time patterns, all mapped.
 
 ### CJK Exclusion
 
-CJK date formats (e.g., `y年M月d日` in Japanese/Chinese/Korean) are excluded because
-they require new taxonomy types with CJK structural patterns. 19 CJK locales are
-filtered out. This may be revisited when CJK datetime types are added to the taxonomy.
+19 CJK locales remain filtered out by `scripts/extract_cldr_patterns.py`, though
+`datetime.date.chinese_ymd` and `datetime.date.korean_ymd` now exist in the
+taxonomy.
 
 ### Scripts
 

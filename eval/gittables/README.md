@@ -26,19 +26,16 @@ The **1M stratified sample** is the primary benchmark. It samples 50 tables per 
 
 1. **GitTables 1M corpus** downloaded and extracted:
    ```
-   ~/git-tables/topics/{topic}/{parquet files}
+   ~/datasets/gittables/topics/{topic}/{parquet files}
    ```
 
 2. **DuckDB extension** built:
    ```bash
-   cargo build --release
-   # Extension at target/release/finetype_duckdb.duckdb_extension
+   make build-extension
+   # Extension at target/release/finetype.duckdb_extension
    ```
 
-3. **Python dependencies** (for metadata extraction):
-   ```bash
-   pip install pyarrow pandas
-   ```
+3. **Tools**: `duckdb` and `envsubst` on `PATH` (`make eval-extract` and `make eval-values` run Rust binaries from `crates/finetype-eval`).
 
 ## Running the Evaluation
 
@@ -52,14 +49,14 @@ make eval-all
 Or step by step:
 
 ```bash
-# Step 1: Extract metadata from parquet files (generates catalog.csv, metadata.csv)
-python3 eval/gittables/extract_metadata_1m.py
+# Step 1: Extract metadata from parquet files (runs Rust binary eval-extract; generates catalog.csv, metadata.csv)
+make eval-extract
 
-# Step 2: Extract column values from sampled tables (generates column_values.parquet)
-python3 eval/gittables/prepare_1m_values.py
+# Step 2: Extract column values from sampled tables (runs Rust binary eval-prepare-values; generates column_values.parquet)
+make eval-values
 
-# Step 3: Run evaluation (classifies with FineType, compares to ground truth)
-duckdb -unsigned < eval/gittables/eval_1m.sql
+# Step 3: Run evaluation (substitutes ${EXTENSION_PATH} and ${EVAL_OUTPUT} via envsubst and pipes to duckdb -unsigned)
+make eval-1m
 ```
 
 ### Re-run After Model Changes
@@ -92,7 +89,7 @@ If a run stops without a message, read the `.log` files under `eval/gittables/co
 
 ## Output Files
 
-Generated in `~/git-tables/eval_output/`:
+Generated in `~/datasets/gittables/eval_output/`:
 
 | File | Size | Description |
 |------|------|-------------|
@@ -105,9 +102,7 @@ Generated in `~/git-tables/eval_output/`:
 
 | File | Description |
 |------|-------------|
-| `eval_1m.sql` | **Primary evaluation** — 1M stratified sample |
-| `eval.sql` | Legacy benchmark — 1,101 table subset |
-| `extract_metadata_1m.py` | Metadata extraction from parquet KV metadata |
-| `prepare_1m_values.py` | Column value sampling and unpivoting |
+| `eval_1m.sql` | **Primary evaluation** - 1M stratified sample (uses `${EXTENSION_PATH}` and `${EVAL_OUTPUT}` via `make eval-1m`) |
+| `eval.sql` | Legacy benchmark - 1,101 table subset |
 | `investigate_tech.sql` | Technology domain regression analysis |
 | `REPORT.md` | Full evaluation report with analysis |
