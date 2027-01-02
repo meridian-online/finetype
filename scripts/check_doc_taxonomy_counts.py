@@ -478,27 +478,27 @@ CLAIMS: list[tuple[str, str, dict[str, str]]] = [
     # fires.
     (
         "docs/LOCALE_GUIDE.md",
-        r"`street_name`\) — (?P<n>\d+) declared locales each",
+        r"`street_name`\)\s*(?:—|-|:)\s*(?P<n>\d+) declared locales each",
         {"n": "declared:geography.address.full_address"},
     ),
     (
         "docs/LOCALE_GUIDE.md",
-        r"`street_name`\) — (?P<n>\d+) declared locales each",
+        r"`street_name`\)\s*(?:—|-|:)\s*(?P<n>\d+) declared locales each",
         {"n": "declared:geography.address.street_name"},
     ),
     (
         "docs/LOCALE_GUIDE.md",
-        r"`last_name`\) — (?P<n>\d+) declared locales each",
+        r"`last_name`\)\s*(?:—|-|:)\s*(?P<n>\d+) declared locales each",
         {"n": "declared:identity.person.full_name"},
     ),
     (
         "docs/LOCALE_GUIDE.md",
-        r"`last_name`\) — (?P<n>\d+) declared locales each",
+        r"`last_name`\)\s*(?:—|-|:)\s*(?P<n>\d+) declared locales each",
         {"n": "declared:identity.person.first_name"},
     ),
     (
         "docs/LOCALE_GUIDE.md",
-        r"`last_name`\) — (?P<n>\d+) declared locales each",
+        r"`last_name`\)\s*(?:—|-|:)\s*(?P<n>\d+) declared locales each",
         {"n": "declared:identity.person.last_name"},
     ),
     (
