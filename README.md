@@ -4,7 +4,7 @@
 
 > **Early Release**: FineType is under active development. Expect breaking changes to taxonomy labels, CLI arguments, library APIs, and model formats between releases. Pin to a specific version if stability matters for your use case.
 
-Precision format detection for text data. FineType classifies strings into a rich taxonomy of 265 semantic types: each type is a **transformation contract** that guarantees a DuckDB cast expression will succeed.
+Precision format detection for text data. FineType classifies strings into a rich taxonomy of 265 semantic types: each type pairs a validation rule with a DuckDB cast expression.
 
 Documentation, guides and type reference: **[meridian.online/docs/finetype](https://meridian.online/docs/finetype)**.
 
@@ -32,7 +32,7 @@ identity.person.email
 ## Features
 
 - **265 semantic types** across 7 domains: dates, times, IPs, emails, UUIDs, financial identifiers, currencies, geospatial formats, medical codes, and more.
-- **Transformation contracts**: each type maps to a DuckDB SQL expression that guarantees parsing (99.9% actionability across 120 tested types).
+- **Transformation contracts**: each type pairs a validation rule with a DuckDB SQL cast expression (99.9% actionability across 120 tested types).
 - **Locale-aware**: validates 65 locales for postal codes, 46 for phone numbers, 27 for month/day names.
 - **DuckDB extension**: 5 scalar functions, 2 aggregates and 3 table macros for profiling and validating tables in SQL ([extension docs](https://meridian.online/docs/finetype/duckdb-extension), [function table](docs/ARCHITECTURE.md#duckdb-extension)).
 - **Schema-driven validation**: validate CSV and Parquet against JSON Schema with typed DuckDB output and a `finetype_reject_errors` sidecar.
@@ -50,9 +50,11 @@ brew install meridian-online/tap/finetype
 # Cargo
 cargo install finetype-cli
 
-# From source
+# From source (see CONTRIBUTING.md for full setup)
 git clone https://github.com/meridian-online/finetype
-cd finetype && cargo build --release
+cd finetype
+.github/scripts/download-model.sh
+cargo build --release
 ```
 
 ## Usage
@@ -117,7 +119,7 @@ See [docs.rs/finetype-model](https://docs.rs/finetype-model) for the Rust API.
 
 ## Taxonomy
 
-FineType recognizes **265 types** across **7 domains** (`{domain}.{category}.{type}`, with locale reported beside locale-specific types):
+FineType recognizes **265 types** across **7 domains** (`{domain}.{category}.{type}`; a locale is reported alongside the label when per-locale validation uniquely identifies one - see [docs/LOCALE_GUIDE.md](docs/LOCALE_GUIDE.md)):
 
 | Domain | Types | Examples |
 |--------|-------|----------|
@@ -133,7 +135,7 @@ Browse every type at [meridian.online/docs/finetype/types](https://meridian.onli
 
 ## Performance
 
-FineType pairs a multi-branch neural classifier with a deterministic refinement layer; value-determinable inputs take a deterministic fast path (~50 ms) that skips model loading.
+FineType pairs a multi-branch neural classifier with a deterministic refinement layer. Non-batch `finetype infer` without `--header` takes a deterministic fast path (~50 ms) that skips model loading when values match a value-determinable type conclusively.
 
 | Metric | Value |
 |--------|-------|

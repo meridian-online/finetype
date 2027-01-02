@@ -29,13 +29,14 @@ The **1M stratified sample** is the primary benchmark. It samples 50 tables per 
    ~/datasets/gittables/topics/{topic}/{parquet files}
    ```
 
-2. **DuckDB extension** built:
+2. **Submodule and DuckDB extension** built (the `Makefile` includes `extension-ci-tools`, and the extension is stamped for DuckDB `TARGET_DUCKDB_VERSION`, currently `2.0.1`; see [`docs/DEVELOPMENT.md`](../../docs/DEVELOPMENT.md#duckdb-extension-build)):
    ```bash
+   git submodule update --init
    make build-extension
    # Extension at target/release/finetype.duckdb_extension
    ```
 
-3. **Tools**: `duckdb` and `envsubst` on `PATH` (`make eval-extract` and `make eval-values` run Rust binaries from `crates/finetype-eval`).
+3. **Tools**: the `duckdb` CLI matching `TARGET_DUCKDB_VERSION` (`2.0.1`) and `envsubst` on `PATH` (`make eval-extract` and `make eval-values` run Rust binaries from `crates/finetype-eval`).
 
 ## Running the Evaluation
 
