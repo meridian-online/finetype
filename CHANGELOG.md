@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.73] - 2027-01-02
+
 ### Changed
 
 - **The DuckDB extension now loads the same 244-label dual-encoder default model (`m2v8m-s43`) as the CLI.** Earlier extension builds downloaded the retired 240-label single-encoder model from the root of `meridian-online/finetype-model`; the extension now follows `models/default` at the pinned `.github/model-revision` commit and fetches both encoders (`model2vec/` and `m2v8m-s43/value_model2vec/`). First use downloads the new model weights and value encoder (~26 MB across both), inferred labels from `finetype_infer`, `finetype_profile`, and `finetype_detail` can differ from earlier extension builds, and any custom `FINETYPE_MODEL_REVISION` must name a commit carrying the `m2v8m-s43/` directory. `MultiBranchClassifier::load` also resolves a sibling `<model_dir>/../model2vec/` directory so local `FINETYPE_MODEL_DIR` overrides find the shared header encoder regardless of working directory.
