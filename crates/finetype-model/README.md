@@ -24,12 +24,16 @@ airport list.
 
 ## Usage
 
-Inference needs trained model weights (a multi-branch model directory with
-`model.safetensors`, `config.json`, and `label_map.json`). The shipped
-default is published at
+Inference needs trained model weights: a multi-branch model directory with
+`model.safetensors`, `config.json`, `label_map.json`, and (for the shipped
+dual-encoder default) `value_model2vec/` (`model.safetensors`, `tokenizer.json`),
+together with the shared `model2vec/` header encoder (`model.safetensors`,
+`tokenizer.json`) inside the model directory or as a sibling directory. The
+shipped default is published at
 [meridian-online/finetype-model](https://huggingface.co/meridian-online/finetype-model)
-on Hugging Face; the `FINETYPE_MODEL` environment variable points the loader
-at a model directory.
+on Hugging Face (`.github/scripts/download-model.sh` in the repository fetches
+the full layout into `models/default`); pass the model directory path to
+`MultiBranchClassifier::load` (the `finetype` CLI reads `FINETYPE_MODEL`).
 
 Most users want the `finetype` CLI rather than this library — it bundles the
 model, the taxonomy, and the DuckDB-based CSV/Parquet ingestion:

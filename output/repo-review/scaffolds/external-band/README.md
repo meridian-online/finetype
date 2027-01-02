@@ -1,8 +1,11 @@
 # Rotating external-data advisory band — v0 scaffold
 
-**Status:** SCAFFOLD (runnable stub). Not wired into the promotion order yet —
-needs the author sign-off below on external-row label provenance/tier before it
-prints a headline anyone acts on.
+**Status:** SUPERSEDED by `scripts/external_band.py`. The runner was promoted to
+`scripts/external_band.py`, wired into the promotion order as an advisory band
+(see `docs/RELEASE.md`), and all three author sign-off items below were decided
+on 2026-07-11 (see `output/external-band/2026-07-11-first-reading.md`, "Growth
+policy (author-decided 2026-07-11)"). The files here remain on disk only as the
+original v0 stub.
 
 ## The gap this closes
 
@@ -28,11 +31,12 @@ rest.**
   `eval/datasets/gold_external/` (openflights, ourairports, usgs_earthquakes,
   seattle_checkouts, nyc_dob_permits, nyc_payroll, chicago_crimes, sf_businesses,
   uk_price_paid, majestic_million). No fetch needed for v0.
-- **Held labels — already signed.** `held_labels_v0.tsv` (56 columns / 10 tables)
-  is mechanically extracted from the `external:*` rows of the canonical gold
-  corpus (`eval/gold/gold_corpus.tsv`). Those labels are already author/panel
-  adjudicated — v0 scores against ground truth that needs no fresh sign-off *to
-  reuse*. The `provenance` column records the originating gold family.
+- **Held labels (frozen v0 snapshot).** `held_labels_v0.tsv` (56 columns / 10
+  tables) is a frozen v0 snapshot mechanically extracted from the `external:*`
+  rows of `eval/gold/gold_corpus.tsv`. It is superseded by live derivation in
+  `scripts/external_band.py`, which derives held labels directly from
+  `eval/gold/gold_corpus.tsv` across all vendored CSVs in
+  `eval/datasets/gold_external/`.
 - **Harness — mirrors the representative band.** `run_external_band.py` profiles
   each full table (`finetype profile -f <table>.csv -o json-schema`, sibling
   context live), reads `x-finetype-label` per column, joins to the held labels,
@@ -118,5 +122,6 @@ NO-GO.
 
 - `run_external_band.py` — the runner (profile -> join -> advisory report).
 - `run_external_band.sh` — wrapper with a concrete first-run command.
-- `held_labels_v0.tsv` — 56 adjudicated external labels (table, column, label,
-  provenance), extracted from `eval/gold/gold_corpus.tsv` `external:*` rows.
+- `held_labels_v0.tsv` - frozen v0 snapshot of 56 external labels (table,
+  column, label, provenance) from `eval/gold/gold_corpus.tsv` `external:*` rows,
+  superseded by live derivation in `scripts/external_band.py`.

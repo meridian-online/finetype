@@ -2,8 +2,9 @@
 
 Every dataset that contributes to FineType training or evaluation is
 recorded in `eval/datasets/sources.yaml` with verifiable integrity. This
-folder holds the contract (this README) and the per-source snapshot JSONs
-referenced from there. Per spec `2026-05-24-dataset-provenance-registry`.
+folder holds the contract (this README); per-source snapshot JSONs live
+under `eval/datasets/snapshots/`. Per spec
+`2026-05-24-dataset-provenance-registry`.
 
 ## What the registry tracks
 
@@ -12,7 +13,7 @@ Each entry in `eval/datasets/sources.yaml` records, for one dataset:
 | Field | Purpose | Examples |
 |-------|---------|----------|
 | `source_url` | Canonical key — URL, `repo://…` URI, or `dataset://<name>` sentinel for external paths | `https://download.geonames.org/export/dump/`, `repo://output/distillation-v3/sherlock_distilled.csv.gz`, `dataset://gittables` |
-| `role` | Leakage role (per choice 0056). One of `train`, `eval`, `validate`, `both-forbidden` | `train` |
+| `role` | Leakage role (per choice 0056). One of `train`, `eval`, `validate`, `both-forbidden`, `gold` | `train` |
 | `licence` | SPDX identifier where possible | `CC-BY-4.0`, `Unicode-DFS-2016`, `PDDL-1.0` |
 | `attribution` | Human-readable credit + usage note | "GeoNames gazetteer … CC-BY 4.0" |
 | `fetched_date` | When the data was first registered | `2026-05-24` |
@@ -110,7 +111,7 @@ The two modes are not interchangeable; a snapshot records its
 |------|------|-------|
 | `sherlock` | full | `repo://output/distillation-v3/sherlock_distilled.csv.gz` |
 | `cldr` | full | `repo://data/cldr/` |
-| `gittables` | index-only | `/Users/hugh/datasets/gittables/` (index at `eval/gittables/corpus_paths.txt`) |
+| `gittables` | index-only | `$HOME/datasets/gittables/` (index at `eval/gittables/corpus_paths.txt`) |
 
 Smaller per-file eval datasets (the 35+ entries under
 `repo://eval/datasets/csv/`) keep their leakage-role fields but do not

@@ -9,8 +9,10 @@ This crate carries the pieces that don't need model weights:
 
 - **The type taxonomy** — 265 semantic type definitions across seven domains
   (datetime, finance, geography, identity, representation, technology,
-  container), each with a JSON-Schema validation fragment, DuckDB transform
-  expressions, and format metadata. Load from YAML with [`Taxonomy`].
+  container), each with a DuckDB transform expression and metadata, plus a
+  JSON Schema validation fragment for every text-format type (DuckDB-native
+  nested and spatial types have `validation: null`). Load from YAML with
+  [`Taxonomy`].
 - **Validators** — pre-compiled per-type validation (`CompiledValidator`),
   plus substance checks the shape patterns can't provide: real check-digit
   algorithms (`checksum`: ISBN, ISIN, LEI, IBAN, FIGI, CUSIP, SEDOL, ABA,
